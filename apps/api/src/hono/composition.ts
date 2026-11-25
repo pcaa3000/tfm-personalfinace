@@ -108,6 +108,23 @@ import {
   handleVoiceDraft,
   type VoiceDraftJobDeps,
 } from "../jobs/voice-draft.js";
+import { DrizzleSavingsPlanRepository } from "../modules/savings/infrastructure/drizzle-savings-plan.repository.js";
+import { DrizzleSavingsActivityAdapter } from "../modules/savings/infrastructure/drizzle-savings-activity.adapter.js";
+import { EnsureSavingsPlanUseCase } from "../modules/savings/application/ensure-savings-plan.use-case.js";
+import { GetSavingsSummaryUseCase } from "../modules/savings/application/get-savings-summary.use-case.js";
+import { UpdateSavingsPlanUseCase } from "../modules/savings/application/update-savings-plan.use-case.js";
+import { DistributeSavingsUseCase } from "../modules/savings/application/distribute-savings.use-case.js";
+import type { SavingsTransferRunnerPort } from "../modules/savings/application/ports/savings-transfer-runner.port.js";
+import {
+  DomainError,
+  err,
+  ok,
+  type Result,
+} from "../modules/shared-kernel/index.js";
+import type {
+  RecordManualTransactionCommand,
+  TransactionView,
+} from "../modules/ledger/index.js";
 import { UploadVoiceNoteUseCase } from "../modules/voices/application/upload-voice-note.use-case.js";
 import { GetVoiceNoteUseCase } from "../modules/voices/application/get-voice-note.use-case.js";
 import { GetVoiceFileUseCase } from "../modules/voices/application/get-voice-file.use-case.js";
@@ -305,6 +322,55 @@ export function buildApp(env: AppEnv): BuiltApp {
   );
   const createCategory = new CreateCategoryUseCase(categories, ids);
 
+  // savings-plan-accounts T1–T4 (S1–S6): plan persistence + activity
+  // reads + the three use cases. The distribution runner executes the
+  // real RecordManualTransactionUseCase inside ONE db transaction
+  // (tx-scoped repositories) so the N transfer legs commit or roll
+  // back together — every ledger invariant is reused, none re-implemented.
+  const savingsPlans = new DrizzleSavingsPlanRepository(db);
+  const savingsActivity = new DrizzleSavingsActivityAdapter(db);
+  const listAccounts = new ListAccountsUseCase(accounts);
+  const createAccount = new CreateAccountUseCase(accounts, currencies, ids);
+  const ensureSavingsPlan = new EnsureSavingsPlanUseCase(
+    savingsPlans,
+    listAccounts,
+    createAccount,
+    ids,
+  );
+  const savingsTransferRunner: SavingsTransferRunnerPort = {
+    async run(
+      commands: readonly RecordManualTransactionCommand[],
+    ): Promise<Result<TransactionView[], DomainError>> {
+      try {
+        return await db.transaction(async (tx) => {
+          const recordInTx = new RecordManualTransactionUseCase(
+            new DrizzleTransactionRepository(tx),
+            new DrizzleAccountRepository(tx),
+            new DrizzleCategoryValidationAdapter(tx),
+            clock,
+            ids,
+          );
+          const views: TransactionView[] = [];
+          for (const command of commands) {
+            const result = await recordInTx.execute(command);
+            if (!result.ok) {
+              // Throwing inside the tx rolls back every leg already
+              // saved — atomic distribution (S6).
+              throw result.error;
+            }
+            views.push(result.value);
+          }
+          return ok(views);
+        });
+      } catch (error) {
+        if (error instanceof DomainError) {
+          return err(error);
+        }
+        throw error;
+      }
+    },
+  };
+
   // reports-monthly T3–T6 (S1–S4): one instance per report use case,
   // shared by the JSON endpoints and the T10 export orchestrator.
   const cashFlowReport = new GetCashFlowReportUseCase(
@@ -374,8 +440,8 @@ export function buildApp(env: AppEnv): BuiltApp {
     // balance aggregate (GET /api/v1/balance)
     getBalance: new GetWorkspaceBalanceUseCase(new DrizzleBalanceAdapter(db)),
     // accounts
-    createAccount: new CreateAccountUseCase(accounts, currencies, ids),
-    listAccounts: new ListAccountsUseCase(accounts),
+    createAccount,
+    listAccounts,
     reviseAccount: new ReviseAccountUseCase(accounts),
     archiveAccount: new ArchiveAccountUseCase(accounts),
     // categories
@@ -409,6 +475,24 @@ export function buildApp(env: AppEnv): BuiltApp {
     // period resolution.
     avoidableExpenses,
     monthlySavings,
+    // savings-plan-accounts T2–T4 (S3–S6): summary, plan update and
+    // the atomic mass distribution.
+    getSavingsSummary: new GetSavingsSummaryUseCase(
+      ensureSavingsPlan,
+      savingsActivity,
+      clock,
+    ),
+    updateSavingsPlan: new UpdateSavingsPlanUseCase(
+      ensureSavingsPlan,
+      savingsPlans,
+    ),
+    distributeSavings: new DistributeSavingsUseCase(
+      ensureSavingsPlan,
+      listAccounts,
+      savingsTransferRunner,
+      clock,
+      ids,
+    ),
     // reports-monthly T10 (S9): the export orchestrates the four
     // reports; exceljs stays behind the XLSX serializer port.
     exportReport: new ExportMonthlyReportUseCase(

@@ -413,6 +413,73 @@ export const periodCloses = pgTable(
   ],
 );
 
+/**
+ * Per-workspace savings plan (savings-plan-accounts T1, S1–S4): one row
+ * per workspace holds the recommendation target percent. Percents are
+ * exact integer units with 0.01 resolution — 10 000 units = 100.00%
+ * (docs/04 "Porcentaje"); the default target is 1 000 = 10%.
+ */
+export const savingsPlans = pgTable(
+  "savings_plans",
+  {
+    id: text("id").primaryKey(),
+    workspaceId: text("workspaceId").notNull(),
+    targetPercentUnits: integer("targetPercentUnits")
+      .notNull()
+      .default(1000),
+    createdAt: timestamp("createdAt", { mode: "date", precision: 3 })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updatedAt", { mode: "date", precision: 3 })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("savings_plans_workspaceId_key").on(table.workspaceId),
+  ],
+);
+
+/**
+ * Allocation of the plan's 100.00% across the real `kind="savings"`
+ * accounts (S2/S4). `percentUnits` uses the same 0.01-unit scale; the
+ * domain enforces that the rows of a plan sum exactly 10 000.
+ * `position` keeps the template order stable for views and the
+ * deterministic distribution residue.
+ */
+export const savingsPlanAllocations = pgTable(
+  "savings_plan_allocations",
+  {
+    id: text("id").primaryKey(),
+    planId: text("planId").notNull(),
+    accountId: text("accountId").notNull(),
+    percentUnits: integer("percentUnits").notNull(),
+    position: integer("position").notNull(),
+    createdAt: timestamp("createdAt", { mode: "date", precision: 3 })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("savings_plan_allocations_planId_accountId_key").on(
+      table.planId,
+      table.accountId,
+    ),
+    uniqueIndex("savings_plan_allocations_planId_position_key").on(
+      table.planId,
+      table.position,
+    ),
+    foreignKey({
+      name: "savings_plan_allocations_planId_fkey",
+      columns: [table.planId],
+      foreignColumns: [savingsPlans.id],
+    }).onDelete("cascade").onUpdate("cascade"),
+    foreignKey({
+      name: "savings_plan_allocations_accountId_fkey",
+      columns: [table.accountId],
+      foreignColumns: [accounts.id],
+    }).onDelete("cascade").onUpdate("cascade"),
+  ],
+);
+
 /** Consumer output of the ledger-events queue (S2/S3). */
 export const notifications = pgTable(
   "notifications_notifications",
