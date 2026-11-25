@@ -350,7 +350,7 @@ function ConfigDialog({
   return (
     <Dialog open onClose={submitting ? undefined : onClose} maxWidth="xs" fullWidth>
       <DialogTitle>{t("savings.config.title")}</DialogTitle>
-      <DialogContent sx={{ display: "grid", gap: 2, pt: 1 }}>
+      <DialogContent sx={{ display: "grid", gap: 2, pt: 2 }}>
         <TextField
           label={t("savings.config.targetPercent")}
           value={target}
