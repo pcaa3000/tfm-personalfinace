@@ -38,6 +38,7 @@ individuales desde la cuenta corriente.
 | T4 | `POST /api/v1/savings/distribute`: transferencia masiva desde cuenta origen, distribuye monto por % con redondeo determinista; individual vía `POST /transactions` existente | S6 | worker | done | 64065f3; 101→41/30/10/10/5/5 atómico en una db.tx; 51/51 specs savings; suite 1452 |
 | T5 | Página web `features/savings/`: ruta `#/ahorro`, grid 6 cuentas, acciones masiva/individual, i18n es/en, nav | S5, S6 | worker | done | 76f9b04; RED→GREEN spec impl ausente→14/14; suite web 532; contrato real: Minor strings, targetPercent/currency top-level, PATCH requiere set completo |
 | T6 | Verificar compra/inversión desde cuenta savings end-to-end (spec) | S7 | inline | done | spec e2e agregado: expense desde `savings` 201, balanceMinor 400→0, transferredThisMonth intacto; 7/7 e2e |
+| T7 | Fix visual: label "% objetivo de ahorro" recortado en ConfigDialog (`DialogContent` pt 1→2) | S5 | inline | done | 0d71f05; spec savings 6/6 |
 
 ## Log
 
@@ -58,3 +59,6 @@ individuales desde la cuenta corriente.
   meses con datos; el % es configurable desde la primera vez (el usuario decide
   el %, la recomendación es informativa); «Ingreso del mes» muestra ambos:
   sugerido según % y transferido real.
+- L4: «En el form de configuracion de ahorro en el label de "% objetivo de
+  ahorro", se ve recortado.» — corregido en T7 (`pt: 1` → `pt: 2` en el
+  `DialogContent` del ConfigDialog, `0d71f05`).
