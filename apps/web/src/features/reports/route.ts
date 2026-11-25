@@ -7,17 +7,25 @@ import { useSyncExternalStore } from "react";
  * page. Kept dependency-free so `LedgerPage` can import it without a
  * module cycle (ReportsPage imports ledger chrome).
  */
-export type AppRoute = "panel" | "reports";
+export type AppRoute = "panel" | "reports" | "savings";
 
 const REPORTS_HASH = "#/reports";
+// savings-plan T5: the six-account savings plan lives at '#/ahorro'.
+const SAVINGS_HASH = "#/ahorro";
 
 export function currentAppRoute(): AppRoute {
   if (typeof window === "undefined") return "panel";
-  return window.location.hash === REPORTS_HASH ? "reports" : "panel";
+  if (window.location.hash === REPORTS_HASH) return "reports";
+  if (window.location.hash === SAVINGS_HASH) return "savings";
+  return "panel";
 }
 
 export function navigateToReports(): void {
   window.location.hash = "/reports";
+}
+
+export function navigateToSavings(): void {
+  window.location.hash = "/ahorro";
 }
 
 export function navigateToPanel(): void {

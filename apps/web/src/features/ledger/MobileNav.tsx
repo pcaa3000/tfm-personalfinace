@@ -1,8 +1,10 @@
 import { ButtonBase, Fab, Paper, Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
 
+import { navigateToSavings } from "../reports/route";
 import {
   ChartIcon,
+  CoinIcon,
   HomeIcon,
   ListIcon,
   PlusIcon,
@@ -17,8 +19,11 @@ interface Props {
   onNewMovement?: () => void;
   /** reports-monthly T7: navigates to the '#/reports' route. */
   onNavigateReports?: () => void;
+  /** savings-plan T5: navigates to '#/ahorro' (defaults to the shared
+   * hash helper when omitted). */
+  onNavigateSavings?: () => void;
   /** Nav item rendered as current; defaults to the ledger panel. */
-  active?: "panel" | "reports";
+  active?: "panel" | "reports" | "savings";
 }
 
 /**
@@ -29,6 +34,7 @@ export function MobileNav({
   onNavigateList,
   onNewMovement,
   onNavigateReports,
+  onNavigateSavings,
   active = "panel",
 }: Props) {
   const { t } = useTranslation();
@@ -102,6 +108,12 @@ export function MobileNav({
           t("nav.reports"),
           active === "reports",
           onNavigateReports,
+        )}
+        {item(
+          <CoinIcon sx={{ fontSize: 20 }} />,
+          t("nav.savings"),
+          active === "savings",
+          onNavigateSavings ?? navigateToSavings,
         )}
       </Paper>
       {onNewMovement ? <Fab

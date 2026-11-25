@@ -8,6 +8,7 @@ import { LoginPage } from "./features/auth/LoginPage";
 import { LedgerPage } from "./features/ledger/LedgerPage";
 import { ReportsPage } from "./features/reports/ReportsPage";
 import { useAppRoute } from "./features/reports/route";
+import { SavingsPage } from "./features/savings/SavingsPage";
 import { buildAppTheme } from "./theme";
 import { queryClient } from "./query-client";
 import { ThemeModeProvider, useThemeMode } from "./theme-mode";
@@ -24,12 +25,16 @@ function ThemedApp() {
 }
 
 /**
- * reports-monthly T7 (S7): two top-level views behind a hash route —
- * '#/reports' renders the reports page, anything else the ledger.
- * The app has no router dependency; the hash keeps deep-linking free.
+ * reports-monthly T7 (S7) + savings-plan T5: top-level views behind a
+ * hash route — '#/reports' renders reports, '#/ahorro' the savings
+ * plan, anything else the ledger. The app has no router dependency;
+ * the hash keeps deep-linking free.
  */
 function RoutedPage() {
-  return useAppRoute() === "reports" ? <ReportsPage /> : <LedgerPage />;
+  const route = useAppRoute();
+  if (route === "reports") return <ReportsPage />;
+  if (route === "savings") return <SavingsPage />;
+  return <LedgerPage />;
 }
 
 /**

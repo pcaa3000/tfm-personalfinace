@@ -7,6 +7,7 @@ import {
 } from "@mui/material";
 import { useTranslation } from "react-i18next";
 
+import { navigateToSavings } from "../reports/route";
 import { BrandMark } from "./BrandMark";
 import { RailToggle, type ManagementSection } from "./TopBar";
 import {
@@ -63,8 +64,14 @@ interface Props {
   onNavigateList: () => void;
   /** reports-monthly T7: navigates to the '#/reports' route. */
   onNavigateReports?: () => void;
+  /**
+   * savings-plan T5: navigates to '#/ahorro'. Optional — when omitted
+   * the item still routes through the shared hash helper so pages that
+   * predate the savings nav keep a working link.
+   */
+  onNavigateSavings?: () => void;
   /** Nav item rendered as current; defaults to the ledger panel. */
-  active?: "panel" | "reports";
+  active?: "panel" | "reports" | "savings";
 }
 
 interface NavItem {
@@ -88,6 +95,7 @@ export function Sidebar({
   onOpenManagement,
   onNavigateList,
   onNavigateReports,
+  onNavigateSavings,
   active = "panel",
 }: Props) {
   const { t } = useTranslation();
@@ -112,6 +120,13 @@ export function Sidebar({
       label: t("nav.reports"),
       current: active === "reports",
       onClick: onNavigateReports,
+    },
+    {
+      key: "savings",
+      icon: <CoinIcon fontSize="small" />,
+      label: t("nav.savings"),
+      current: active === "savings",
+      onClick: onNavigateSavings ?? navigateToSavings,
     },
   ];
 

@@ -76,6 +76,25 @@ vi.mock("./features/reports/api", () => {
   };
 });
 
+// savings-plan T5: the summary endpoint is stubbed so the '#/ahorro'
+// route can render without a network.
+vi.mock("./features/savings/api", () => ({
+  fetchSavingsSummary: vi.fn(async () => ({
+    currency: "PEN",
+    targetPercent: 10,
+    excludedAccounts: [],
+    recommendation: {
+      recommendedPercent: 10,
+      recommendedMinor: "0",
+      basis: "reference",
+      monthsWithData: 0,
+    },
+    accounts: [],
+  })),
+  patchSavingsPlan: vi.fn(),
+  distributeSavings: vi.fn(),
+}));
+
 import { App } from "./App";
 
 afterEach(() => {
@@ -197,6 +216,29 @@ describe("App auth gate (T6-web)", () => {
     render(<App />);
 
     expect(await screen.findByText("Gastos evitables")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Iniciar sesión" })).toBeNull();
+  });
+
+  // savings-plan T5 (S5+S6): "#/ahorro" renders the savings page.
+  it("renders SavingsPage on the '#/ahorro' hash for a signed-in session", async () => {
+    window.location.hash = "#/ahorro";
+    isAuthConfigured.mockReturnValue(true);
+    useAuth.mockReturnValue(
+      authValue({
+        session: {
+          access_token: "tok",
+          user: { id: "u", email: "a@b.c" },
+        },
+      }),
+    );
+
+    render(<App />);
+
+    expect(
+      await screen.findByText(
+        "Distribución del ahorro en las seis cuentas",
+      ),
+    ).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Iniciar sesión" })).toBeNull();
   });
 
