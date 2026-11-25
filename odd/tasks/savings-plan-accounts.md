@@ -1,0 +1,60 @@
+# Feature: plan de ahorro con 6 cuentas reales (`kind="savings"`)
+
+Cuentas de ahorro reales (decisión B del usuario: no proyección virtual) con
+porcentajes configurables, recomendación de ahorro y transferencias masivas/
+individuales desde la cuenta corriente.
+
+## Specs
+
+- S1 (L2): las cuentas de ahorro son cuentas reales `kind="savings"` (no la
+  proyección virtual de `docs/04` §Siete particiones).
+- S2 (L2 + `docs/04` plantilla base ~L384-398): al iniciarse la funcionalidad de
+  ahorro se crean las 6 cuentas con la plantilla base: Independencia Financiera
+  40%, Millonaria 30%, Año Sabático 10%, Compras Grandes 10%, Generosidad 5%,
+  Impuestos 5%.
+- S3 (L1 + L3): recomendación de ahorro = porcentaje configurable del usuario
+  (referencia inicial 10%) sobre ingresos confirmados del período; con ≥3 meses
+  con datos se recomienda el promedio ahorrado de los meses anteriores. La
+  recomendación es informativa: el usuario decide el monto/porcentaje.
+- S4 (L1): el porcentaje de cada cuenta es configurable; los porcentajes activos
+  deben sumar 100%.
+- S5 (L2 + L3): la vista muestra el cuadro con las 6 cuentas con: saldo actual,
+  porcentaje configurado, ingreso del mes **sugerido** (según % × recomendación)
+  e ingreso del mes **transferido** (real, acumulado del mes).
+- S6 (L1): desde esta ventana se transfiere desde la cuenta corriente (o cuenta
+  de ingresos) hacia las cuentas de ahorro, de manera masiva (distribución por
+  porcentajes configurados, con redondeo determinista del residuo según
+  `docs/04` ~L47-49) o individual (una cuenta, monto libre).
+- S7 (L1): las cuentas de ahorro se pueden usar para realizar compras o
+  inversiones (path de gasto existente acepta cualquier cuenta como fuente).
+
+## Tasks
+
+| ID | Corte | S# | Ruta | Estado | Commit / Evidencia |
+|----|-------|----|------|--------|--------------------|
+| T1 | Módulo `savings` api: tabla de plan (porcentajes por cuenta, % objetivo), bootstrap idempotente que crea las 6 cuentas `savings` al iniciar | S1, S2 | worker | pending | — |
+| T2 | `GET /api/v1/savings/summary`: por cuenta → saldo actual, %, sugerido y transferido del mes; recomendación (10% configurable vs promedio ≥3 meses) | S3, S5 | worker | pending | — |
+| T3 | `PATCH /api/v1/savings/plan`: actualizar % objetivo y porcentajes por cuenta, validando suma 100% | S4 | worker | pending | — |
+| T4 | `POST /api/v1/savings/distribute`: transferencia masiva desde cuenta origen, distribuye monto por % con redondeo determinista; individual vía `POST /transactions` existente | S6 | worker | pending | — |
+| T5 | Página web `features/savings/`: ruta `#/ahorro`, grid 6 cuentas, acciones masiva/individual, i18n es/en, nav | S5, S6 | worker | pending | — |
+| T6 | Verificar compra/inversión desde cuenta savings end-to-end (spec) | S7 | inline | pending | — |
+
+## Log
+
+- L1: «Explora la opcion de la feature de ahorro, como referencia inicial 10% de
+  Ingresos, este monto es configurable y de acuerdo a mas data se tenga se debe
+  recomendar el promedio ahorrado de los meses anteriores. El monto ahorrado
+  esta distribuido en las 6 cuentas de ahorro, el porcentaje de cada cuenta es
+  configurable. desde esta ventana puedes transferir desde la cuenta de
+  corriente o de ingresos hacia estas cuentas de ahorro, de manera masiva o
+  individual. Asi mismo estas cuentas se deberian poder usar realizar compras o
+  inversiones.»
+- L2: «Vamos por la B, pero las cuentas se crearan cuando se de inicio desde la
+  cuenta de ahorro, por defecto aplicar los porcentajes del doc/04 de las
+  cuentas millonaria, sabatica,etc... la vista debe mostrar el cuadro con las 6
+  cuentas, saldo Actual, porcentaje, Ingreso del mes» — decisión: cuentas
+  reales `kind="savings"` (B), no proyección virtual.
+- L3: respuestas del usuario: promedio reemplaza al 10% de referencia con ≥3
+  meses con datos; el % es configurable desde la primera vez (el usuario decide
+  el %, la recomendación es informativa); «Ingreso del mes» muestra ambos:
+  sugerido según % y transferido real.
