@@ -36,8 +36,8 @@ individuales desde la cuenta corriente.
 | T2 | `GET /api/v1/savings/summary`: por cuenta → saldo actual, %, sugerido y transferido del mes; recomendación (10% configurable vs promedio ≥3 meses) | S3, S5 | worker | done | 64065f3; basis reference/average ≥3 meses; % en unidades 10000=100.00% |
 | T3 | `PATCH /api/v1/savings/plan`: actualizar % objetivo y porcentajes por cuenta, validando suma 100% | S4 | worker | done | 64065f3; PATCH rechaza suma≠10000 |
 | T4 | `POST /api/v1/savings/distribute`: transferencia masiva desde cuenta origen, distribuye monto por % con redondeo determinista; individual vía `POST /transactions` existente | S6 | worker | done | 64065f3; 101→41/30/10/10/5/5 atómico en una db.tx; 51/51 specs savings; suite 1452 |
-| T5 | Página web `features/savings/`: ruta `#/ahorro`, grid 6 cuentas, acciones masiva/individual, i18n es/en, nav | S5, S6 | worker | pending | — |
-| T6 | Verificar compra/inversión desde cuenta savings end-to-end (spec) | S7 | inline | pending | — |
+| T5 | Página web `features/savings/`: ruta `#/ahorro`, grid 6 cuentas, acciones masiva/individual, i18n es/en, nav | S5, S6 | worker | done | 76f9b04; RED→GREEN spec impl ausente→14/14; suite web 532; contrato real: Minor strings, targetPercent/currency top-level, PATCH requiere set completo |
+| T6 | Verificar compra/inversión desde cuenta savings end-to-end (spec) | S7 | inline | done | spec e2e agregado: expense desde `savings` 201, balanceMinor 400→0, transferredThisMonth intacto; 7/7 e2e |
 
 ## Log
 

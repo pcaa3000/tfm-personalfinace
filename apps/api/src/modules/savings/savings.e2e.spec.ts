@@ -331,3 +331,41 @@ describe("POST /api/v1/savings/distribute (S6)", () => {
     expect(after.accounts[1]?.balanceMinor).toBe("7550");
   });
 });
+
+describe("expenses and investments from savings accounts (S7)", () => {
+  it("records a purchase paid from a savings account and reduces its balance", async () => {
+    const summary = await getSummary();
+    const target = summary.accounts[0]!; // Cuenta Independencia Financiera
+    const source = await createSourceAccount();
+
+    const fund = await api<DistributeBody>("/api/v1/savings/distribute", {
+      method: "POST",
+      headers: ALICE,
+      body: { sourceAccountId: source.id, amountMinor: 1000 },
+    });
+    expect(fund.status).toBe(201);
+
+    const purchase = await api<TxView>("/api/v1/transactions", {
+      method: "POST",
+      headers: ALICE,
+      body: {
+        type: "expense",
+        amount: "4.00",
+        currency: "PEN",
+        businessDate: new Date().toISOString().slice(0, 10),
+        timezone: "UTC",
+        concept: "Investment from savings",
+        accountId: target.accountId,
+        idempotencyKey: `exp-${randomUUID()}`,
+      },
+    });
+    expect(purchase.status).toBe(201);
+    expect(purchase.body.type).toBe("expense");
+
+    const after = await getSummary();
+    // 40% of 1000 = 400 funded; 400 - 400 = 0 remaining on account[0].
+    expect(after.accounts[0]?.balanceMinor).toBe("0");
+    // Transfers-in monthly total is unaffected by the expense.
+    expect(after.accounts[0]?.transferredThisMonthMinor).toBe("400");
+  });
+});
