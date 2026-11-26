@@ -131,11 +131,12 @@ export class GetForecastUseCase {
     }
     const snapshotDate = window.value.to;
 
-    // S3 natural key: the ledger-head hash decides hit vs miss.
+    // S3 key: ledger-head hash + horizon (R1-1/R3).
     const head = await this.ledgerHead.head(command.workspaceId, code);
     const hashInput =
       `${FORECAST_HEAD_HASH_INPUT_PREFIX}|${head.confirmedCount}|` +
-      `${head.latestConfirmedTransactionId ?? "none"}|${head.revisionCount}`;
+      `${head.latestConfirmedTransactionId ?? "none"}|${head.revisionCount}|` +
+      `h${horizonDays}`;
     const lastTxHash = this.hasher.sha256Hex(
       new TextEncoder().encode(hashInput),
     );
@@ -148,12 +149,14 @@ export class GetForecastUseCase {
 
     const stored = await this.snapshots.find(key);
     if (stored) {
-      // The stored payload is the ForecastView computed on the miss
-      // path — returned untouched, marked as a cache hit.
-      return ok({
-        cached: true,
-        forecast: stored.payload as ForecastView,
-      });
+      const cachedForecast = stored.payload as ForecastView;
+      // Pre-fix horizon-agnostic payloads fall through to a recompute.
+      if (cachedForecast.horizonDays === horizonDays) {
+        return ok({
+          cached: true,
+          forecast: cachedForecast,
+        });
+      }
     }
 
     const lines = await this.flowsQuery.confirmedFlowLines(

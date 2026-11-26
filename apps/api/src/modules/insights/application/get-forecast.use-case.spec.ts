@@ -50,7 +50,7 @@ const HEAD: LedgerHead = {
 // canonical ledger-head string — a new confirmed transaction changes
 // confirmedCount/latestId, a void or a revision changes revisionCount.
 const HEAD_INPUT = "tfm-forecast-head:v1|3|tx-head-3|1";
-const EXPECTED_HASH = `h:${HEAD_INPUT}`;
+const EXPECTED_HASH = `h:${HEAD_INPUT}|h30`; // horizon in key (R1-1/R3)
 
 const START_TOTALS: CurrencyTotals = {
   currency: "EUR",
@@ -136,7 +136,7 @@ function dec(value: string): number {
 
 describe("GetForecastUseCase", () => {
   it("returns the stored snapshot payload marked cached:true without recomputing", async () => {
-    const payload = { sentinel: "stored-forecast", days: [] };
+    const payload = { sentinel: "stored-forecast", days: [], horizonDays: 30 };
     const snapshot: ForecastSnapshot = {
       workspaceId: ws,
       currency: "EUR",
@@ -169,6 +169,32 @@ describe("GetForecastUseCase", () => {
     expect(snapshots.save).not.toHaveBeenCalled();
   });
 
+  it("does not serve a 30-day snapshot for a 60-day request (R1-1/R3 horizon in key)", async () => {
+    const { useCase, snapshots } = makeUseCase({
+      snapshot: {
+        workspaceId: ws,
+        currency: "EUR",
+        snapshotDate: SNAPSHOT_DATE,
+        lastTxHash: EXPECTED_HASH,
+        payload: { horizonDays: 30, days: [] },
+        createdAt: new Date(),
+      },
+      lines: salaryLines(),
+      totals: [START_TOTALS],
+    });
+
+    const result = await useCase.execute({ ...baseCommand, horizonDays: 60 });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.forecast.horizonDays).toBe(60);
+    // Horizon-aware hash + payload guard force a recompute.
+    expect(snapshots.find).toHaveBeenCalledWith(
+      expect.objectContaining({ lastTxHash: `h:${HEAD_INPUT}|h60` }),
+    );
+    expect(result.value.forecast.days.length).toBe(60);
+  });
+
   it("computes, persists and returns cached:false on a snapshot miss", async () => {
     const { useCase, snapshots } = makeUseCase({
       lines: salaryLines(),
@@ -198,7 +224,7 @@ describe("GetForecastUseCase", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     const encoded = hasher.sha256Hex.mock.calls[0]?.[0];
-    expect(new TextDecoder().decode(encoded)).toBe(HEAD_INPUT);
+    expect(new TextDecoder().decode(encoded)).toBe(`${HEAD_INPUT}|h30`);
     expect(result.value.forecast.lastTxHash).toBe(EXPECTED_HASH);
   });
 
@@ -214,11 +240,11 @@ describe("GetForecastUseCase", () => {
     if (!result.ok) return;
     expect(snapshots.find).toHaveBeenCalledWith(
       expect.objectContaining({
-        lastTxHash: "h:tfm-forecast-head:v1|2|tx-head-2|2",
+        lastTxHash: "h:tfm-forecast-head:v1|2|tx-head-2|2|h30",
       }),
     );
     expect(result.value.forecast.lastTxHash).toBe(
-      "h:tfm-forecast-head:v1|2|tx-head-2|2",
+      "h:tfm-forecast-head:v1|2|tx-head-2|2|h30",
     );
   });
 
@@ -603,7 +629,7 @@ describe("GetForecastUseCase", () => {
         currency: "EUR",
         snapshotDate: SNAPSHOT_DATE,
         lastTxHash: EXPECTED_HASH,
-        payload: { cached: "payload" },
+        payload: { cached: "payload", horizonDays: 30 },
         createdAt: new Date(),
       },
     });
@@ -612,7 +638,7 @@ describe("GetForecastUseCase", () => {
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.value.forecast).toEqual({ cached: "payload" });
+    expect(result.value.forecast).toEqual({ cached: "payload", horizonDays: 30 });
     expect(snapshots.save).not.toHaveBeenCalled();
   });
 });
