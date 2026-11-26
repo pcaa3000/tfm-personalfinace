@@ -5,7 +5,9 @@ import type {
   WorkspaceContext,
 } from "../../modules/identity-workspace/index.js";
 import type {
+  ForecastResponse,
   ForecastSnapshot,
+  ForecastView,
   RecurringFlowsView,
 } from "../../modules/insights/index.js";
 import {
@@ -45,6 +47,24 @@ const RECURRING_FLOWS_VIEW: RecurringFlowsView = {
       transactionIds: ["tx-1", "tx-2", "tx-3"],
     },
   ],
+};
+
+const FORECAST_VIEW: ForecastView = {
+  currency: "EUR",
+  snapshotDate: "2026-09-15",
+  horizonDays: 30,
+  seed: 12345,
+  trajectories: 1000,
+  lastTxHash: "hash-a",
+  window: { from: "2025-09-15", to: "2026-09-15" },
+  lookbackMonths: 12,
+  startBalance: "1000.00",
+  groups: [],
+  fixedProjections: [],
+  variableGroups: [],
+  days: [],
+  negativeTrajectories: 0,
+  probabilityBelowZero: "0.0000",
 };
 
 const SNAPSHOT: ForecastSnapshot = {
@@ -140,6 +160,12 @@ function makeDeps(options: { authenticated?: boolean } = {}) {
     forecastSnapshots: {
       find: vi.fn(async (): Promise<ForecastSnapshot | null> => SNAPSHOT),
       save: vi.fn(async () => undefined),
+    },
+    forecast: {
+      execute: vi.fn(
+        async (): Promise<Result<ForecastResponse, DomainError>> =>
+          ok({ cached: false, forecast: FORECAST_VIEW }),
+      ),
     },
   };
 }
@@ -291,12 +317,109 @@ describe("GET /api/v1/insights/forecast-snapshot", () => {
   });
 });
 
+describe("GET /api/v1/insights/forecast", () => {
+  it("returns 200 with the computed forecast and its cached flag", async () => {
+    const deps = makeDeps();
+    const app = createApp(deps);
+
+    const res = await app.request(
+      "/api/v1/insights/forecast?currency=EUR&horizonDays=30",
+    );
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      cached: false,
+      forecast: FORECAST_VIEW,
+    });
+  });
+
+  it("passes currency, horizonDays and the server-resolved timezone to the use case", async () => {
+    const deps = makeDeps();
+    const app = createApp(deps);
+
+    await app.request(
+      "/api/v1/insights/forecast?currency=PEN&horizonDays=60",
+    );
+
+    expect(deps.forecast.execute).toHaveBeenCalledWith({
+      workspaceId: WS,
+      currency: "PEN",
+      horizonDays: 60,
+      timezone: "UTC",
+    });
+  });
+
+  it("omits horizonDays from the command when the client omits it", async () => {
+    const deps = makeDeps();
+    const app = createApp(deps);
+
+    const res = await app.request("/api/v1/insights/forecast?currency=EUR");
+
+    expect(res.status).toBe(200);
+    expect(deps.forecast.execute).toHaveBeenCalledWith({
+      workspaceId: WS,
+      currency: "EUR",
+      timezone: "UTC",
+    });
+  });
+
+  it("rejects requests without an authenticated caller", async () => {
+    const deps = makeDeps({ authenticated: false });
+    const app = createApp(deps);
+
+    const res = await app.request(
+      "/api/v1/insights/forecast?currency=EUR&horizonDays=30",
+    );
+
+    expect(res.status).toBe(401);
+    expect(deps.forecast.execute).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["missing currency", "horizonDays=30"],
+    ["invalid currency length", "currency=EU&horizonDays=30"],
+    ["non-integer horizonDays", "currency=EUR&horizonDays=1.5"],
+    ["non-numeric horizonDays", "currency=EUR&horizonDays=abc"],
+    ["zero horizonDays", "currency=EUR&horizonDays=0"],
+    ["horizonDays above the cap", "currency=EUR&horizonDays=121"],
+  ])("responds 400 INVALID_QUERY when %s", async (_label, query) => {
+    const deps = makeDeps();
+    const app = createApp(deps);
+
+    const res = await app.request(`/api/v1/insights/forecast?${query}`);
+
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { code: string };
+    expect(body.code).toBe("INVALID_QUERY");
+    expect(deps.forecast.execute).not.toHaveBeenCalled();
+  });
+
+  it("maps a domain HORIZON_INVALID to the {code, message} envelope", async () => {
+    const deps = makeDeps();
+    deps.forecast.execute.mockResolvedValue(
+      err(new DomainError("HORIZON_INVALID", "horizon must be 30 or 60")),
+    );
+    const app = createApp(deps);
+
+    const res = await app.request(
+      "/api/v1/insights/forecast?currency=EUR&horizonDays=45",
+    );
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({
+      code: "HORIZON_INVALID",
+      message: "horizon must be 30 or 60",
+    });
+  });
+});
+
 describe("insights routes when deps are absent", () => {
   it("does not mount the endpoints (fail-closed 404)", async () => {
     const deps = makeDeps();
     const {
       recurringFlows: _rf,
       forecastSnapshots: _fs,
+      forecast: _f,
       ...rest
     } = deps;
     const app = createApp(rest);
@@ -307,8 +430,12 @@ describe("insights routes when deps are absent", () => {
     const snap = await app.request(
       "/api/v1/insights/forecast-snapshot?currency=EUR&date=2026-09-15&hash=hash-a",
     );
+    const forecast = await app.request(
+      "/api/v1/insights/forecast?currency=EUR&horizonDays=30",
+    );
 
     expect(flows.status).toBe(404);
     expect(snap.status).toBe(404);
+    expect(forecast.status).toBe(404);
   });
 });

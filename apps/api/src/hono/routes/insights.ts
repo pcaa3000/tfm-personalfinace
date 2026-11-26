@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import type {
   ForecastSnapshotRepositoryPort,
+  GetForecastUseCase,
   GetRecurringFlowsUseCase,
 } from "../../modules/insights/index.js";
 import { DomainError } from "../../modules/shared-kernel/index.js";
@@ -29,6 +30,14 @@ const snapshotQuerySchema = z.object({
   hash: z.string().min(1),
 });
 
+// `horizonDays` is optional: the use case applies its 30-day default
+// and owns the {30,60} membership rule (HORIZON_INVALID). The route
+// only guarantees a sane integer reaches it.
+const forecastQuerySchema = z.object({
+  currency: z.string().length(3),
+  horizonDays: z.coerce.number().int().min(1).max(120).optional(),
+});
+
 function toHttpError(error: DomainError): HttpError {
   return new HttpError(400, {
     code: error.code,
@@ -42,6 +51,7 @@ export interface InsightsRouteDeps extends AuthDeps {
     ForecastSnapshotRepositoryPort,
     "find"
   >;
+  readonly forecast?: Pick<GetForecastUseCase, "execute">;
 }
 
 /**
@@ -115,6 +125,36 @@ export function registerInsightsRoutes(
         payload: found.payload,
         createdAt: found.createdAt.toISOString(),
       });
+    });
+  }
+
+  const forecast = deps.forecast;
+  if (forecast) {
+    // T2 (S2+S3): the use case resolves the ledger-head hash, honours
+    // the snapshot cache (cached:true on a hit) and recomputes on a
+    // miss — no worker dependency.
+    app.get("/api/v1/insights/forecast", auth, async (c) => {
+      const parsed = forecastQuerySchema.safeParse(c.req.query());
+      if (!parsed.success) {
+        throw new HttpError(400, {
+          code: "INVALID_QUERY",
+          message: "Invalid forecast filters",
+          details: sanitizeZodIssues(parsed.error.issues),
+        });
+      }
+      const { workspace } = authContext(c);
+      const result = await forecast.execute({
+        workspaceId: workspace.workspaceId,
+        currency: parsed.data.currency,
+        timezone: workspace.timezone,
+        ...(parsed.data.horizonDays === undefined
+          ? {}
+          : { horizonDays: parsed.data.horizonDays }),
+      });
+      if (!result.ok) {
+        throw toHttpError(result.error);
+      }
+      return c.json(result.value);
     });
   }
 }

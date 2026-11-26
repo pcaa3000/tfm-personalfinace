@@ -31,3 +31,37 @@ export {
   type RecurringFlowGroupView,
   type RecurringFlowsView,
 } from "./application/recurring-flows.view.js";
+export {
+  LEDGER_HEAD_QUERY,
+  type LedgerHead,
+  type LedgerHeadQueryPort,
+} from "./application/ports/ledger-head-query.port.js";
+export {
+  FORECAST_TRAJECTORIES,
+  addDaysUtc,
+  dayDiffUtc,
+  deriveForecastSeed,
+  runMonteCarloForecast,
+  type ForecastDayBandMinor,
+  type ForecastFixedFlowInput,
+  type ForecastVariableGroupInput,
+  type MonteCarloForecastInput,
+  type MonteCarloForecastResult,
+  type ProjectedFixedFlow,
+} from "./domain/forecast-engine.js";
+export {
+  DEFAULT_HORIZON_DAYS,
+  FORECAST_HEAD_HASH_INPUT_PREFIX,
+  FORECAST_HORIZON_DAYS,
+  GetForecastUseCase,
+  type GetForecastCommand,
+} from "./application/get-forecast.use-case.js";
+export {
+  formatRatio,
+  toForecastView,
+  type FixedFlowProjectionView,
+  type ForecastDayView,
+  type ForecastResponse,
+  type ForecastView,
+  type VariableGroupForecastView,
+} from "./application/forecast.view.js";
