@@ -163,16 +163,21 @@ export class GetOptimizationUseCase {
     }
 
     const accounts = await this.accounts.execute(command.workspaceId);
+    // Per-currency only (INV-DIN-06): savings balances in other
+    // currencies must not net against this currency's floor target.
     const savingsIds = accounts
-      .filter((account) => account.kind === "savings")
+      .filter(
+        (account) =>
+          account.kind === "savings" && account.currency === code,
+      )
       .map((account) => account.id);
     const balances = await this.activity.accountBalancesMinor(
       command.workspaceId,
       savingsIds,
     );
     let savingsBalanceMinor = 0n;
-    for (const balance of balances.values()) {
-      savingsBalanceMinor += balance;
+    for (const id of savingsIds) {
+      savingsBalanceMinor += balances.get(id) ?? 0n;
     }
     const floorNeedMinor =
       floorTargetMinor > savingsBalanceMinor

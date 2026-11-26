@@ -273,6 +273,34 @@ describe("GetOptimizationUseCase — inputs traceability (T6, S6)", () => {
     expect(view.debtAllocations[0]?.amount).toBe("500.00");
   });
 
+  it("ignores savings balances in other currencies for the floor (per-currency, no FX)", async () => {
+    const avoidable = avoidableWith("500.00");
+    const radar = radarWith([
+      flowGroup({ key: "renta", typicalAmount: "1500.00" }),
+    ]);
+    const debts = new FakeDebtRepository();
+    debts.stored.set("debt-1", makeDebt());
+    const useCase = new GetOptimizationUseCase(
+      avoidable.fake,
+      radar,
+      debts,
+      new FakeGoalRepository(),
+      accountsLister([
+        { id: "acc-pen", name: "Fondo PEN", currency: "PEN", kind: "savings" },
+        { id: "acc-usd", name: "Fondo USD", currency: "USD", kind: "savings" },
+      ]),
+      // USD balance 2000.00 must NOT cover the 1500.00 PEN floor; only the
+      // 1000.00 PEN account counts → need 500.00, reserve=min(500,500)=500.00.
+      activityWith({ "acc-pen": 100_000n, "acc-usd": 200_000n }),
+      clock(),
+    );
+    const view = unwrap(await useCase.execute(COMMAND));
+    expect(view.inputs.emergencyFloor.need).toBe("500.00");
+    expect(view.reserve.amount).toBe("500.00");
+    expect(view.debtAllocations).toEqual([]);
+    expect(view.unallocated).toBe("0.00");
+  });
+
   it("ignores debts declared in other currencies (per-currency, no FX)", async () => {
     const avoidable = avoidableWith("500.00");
     const radar = radarWith([]);
