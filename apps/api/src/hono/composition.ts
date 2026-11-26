@@ -119,10 +119,15 @@ import {
 } from "../jobs/voice-draft.js";
 import { DrizzleSavingsPlanRepository } from "../modules/savings/infrastructure/drizzle-savings-plan.repository.js";
 import { DrizzleSavingsActivityAdapter } from "../modules/savings/infrastructure/drizzle-savings-activity.adapter.js";
+import { DrizzleGoalRepository } from "../modules/savings/infrastructure/drizzle-goal.repository.js";
 import { EnsureSavingsPlanUseCase } from "../modules/savings/application/ensure-savings-plan.use-case.js";
 import { GetSavingsSummaryUseCase } from "../modules/savings/application/get-savings-summary.use-case.js";
 import { UpdateSavingsPlanUseCase } from "../modules/savings/application/update-savings-plan.use-case.js";
 import { DistributeSavingsUseCase } from "../modules/savings/application/distribute-savings.use-case.js";
+import { CreateGoalUseCase } from "../modules/savings/application/create-goal.use-case.js";
+import { ListGoalsUseCase } from "../modules/savings/application/list-goals.use-case.js";
+import { UpdateGoalUseCase } from "../modules/savings/application/update-goal.use-case.js";
+import { DeleteGoalUseCase } from "../modules/savings/application/delete-goal.use-case.js";
 import type { SavingsTransferRunnerPort } from "../modules/savings/application/ports/savings-transfer-runner.port.js";
 import {
   DomainError,
@@ -380,6 +385,7 @@ export function buildApp(env: AppEnv): BuiltApp {
   // back together — every ledger invariant is reused, none re-implemented.
   const savingsPlans = new DrizzleSavingsPlanRepository(db);
   const savingsActivity = new DrizzleSavingsActivityAdapter(db);
+  const savingsGoals = new DrizzleGoalRepository(db);
   const listAccounts = new ListAccountsUseCase(accounts);
   const createAccount = new CreateAccountUseCase(accounts, currencies, ids);
   const ensureSavingsPlan = new EnsureSavingsPlanUseCase(
@@ -544,6 +550,27 @@ export function buildApp(env: AppEnv): BuiltApp {
       clock,
       ids,
     ),
+    // analytics-insights T9 (S6): goal CRUD anchored to the savings
+    // accounts — the same lister port enforces the kind="savings"
+    // invariant on every mutation path, the shared activity adapter
+    // projects progress = account balance vs target.
+    listGoals: new ListGoalsUseCase(
+      savingsGoals,
+      listAccounts,
+      savingsActivity,
+    ),
+    createGoal: new CreateGoalUseCase(
+      savingsGoals,
+      listAccounts,
+      savingsActivity,
+      ids,
+    ),
+    updateGoal: new UpdateGoalUseCase(
+      savingsGoals,
+      listAccounts,
+      savingsActivity,
+    ),
+    deleteGoal: new DeleteGoalUseCase(savingsGoals),
     // analytics-insights T1 (S1+S3): liquidity radar + the on-demand
     // forecast snapshot cache (no worker dependency).
     recurringFlows: new GetRecurringFlowsUseCase(

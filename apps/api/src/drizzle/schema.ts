@@ -481,6 +481,44 @@ export const savingsPlanAllocations = pgTable(
 );
 
 /**
+ * Savings goals (analytics-insights T9, S6 — L5): a named target amount
+ * anchored to one real `kind="savings"` account — the anchor invariant
+ * is enforced by the use cases on every mutation path, the FK keeps the
+ * row attached to the account. `targetAmountMinor` is integer minor
+ * units of `currency` (INV-DIN-02/03); `deadline` is the ISO day of the
+ * optional BusinessDate. The LP no-debt fallback reads this table to
+ * weight goal progress.
+ */
+export const savingsGoals = pgTable(
+  "savings_goals",
+  {
+    id: text("id").primaryKey(),
+    workspaceId: text("workspaceId").notNull(),
+    name: text("name").notNull(),
+    accountId: text("accountId").notNull(),
+    targetAmountMinor: bigint("targetAmountMinor", {
+      mode: "bigint",
+    }).notNull(),
+    currency: text("currency").notNull(),
+    deadline: date("deadline", { mode: "string" }),
+    createdAt: timestamp("createdAt", { mode: "date", precision: 3 })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updatedAt", { mode: "date", precision: 3 })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("savings_goals_workspaceId_idx").on(table.workspaceId),
+    foreignKey({
+      name: "savings_goals_accountId_fkey",
+      columns: [table.accountId],
+      foreignColumns: [accounts.id],
+    }).onDelete("cascade").onUpdate("cascade"),
+  ],
+);
+
+/**
  * On-demand forecast cache (analytics-insights T1, S3): the forecast
  * payload keyed by (workspaceId, currency, snapshotDate, lastTxHash) —
  * a new confirmed/voided transaction changes the ledger-head hash and

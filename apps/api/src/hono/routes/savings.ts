@@ -2,8 +2,12 @@ import type { Hono } from "hono";
 import { z } from "zod";
 
 import type {
+  CreateGoalUseCase,
+  DeleteGoalUseCase,
   DistributeSavingsUseCase,
   GetSavingsSummaryUseCase,
+  ListGoalsUseCase,
+  UpdateGoalUseCase,
   UpdateSavingsPlanUseCase,
 } from "../../modules/savings/index.js";
 import { DomainError } from "../../modules/shared-kernel/index.js";
@@ -34,6 +38,30 @@ const updatePlanSchema = z
   .refine(
     (data) =>
       data.targetPercent !== undefined || data.percentages !== undefined,
+  );
+
+const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+const createGoalSchema = z.object({
+  name: z.string().min(1).max(64),
+  accountId: z.string().min(1),
+  target: z.string().min(1).max(48),
+  deadline: isoDay.optional(),
+});
+
+const updateGoalSchema = z
+  .object({
+    name: z.string().min(1).max(64).optional(),
+    accountId: z.string().min(1).optional(),
+    target: z.string().min(1).max(48).optional(),
+    deadline: isoDay.nullable().optional(),
+  })
+  .refine(
+    (data) =>
+      data.name !== undefined ||
+      data.accountId !== undefined ||
+      data.target !== undefined ||
+      data.deadline !== undefined,
   );
 
 const distributeSchema = z.object({
@@ -67,6 +95,14 @@ export interface SavingsRouteDeps extends AuthDeps {
   readonly getSavingsSummary?: Pick<GetSavingsSummaryUseCase, "execute">;
   readonly updateSavingsPlan?: Pick<UpdateSavingsPlanUseCase, "execute">;
   readonly distributeSavings?: Pick<DistributeSavingsUseCase, "execute">;
+  // analytics-insights T9 (S6): goal CRUD under the SAME /api/v1/savings
+  // prefix — goals are anchored to the savings accounts and surface in
+  // the savings feature, so they extend this surface rather than
+  // opening a parallel /api/v1/goals one.
+  readonly listGoals?: Pick<ListGoalsUseCase, "execute">;
+  readonly createGoal?: Pick<CreateGoalUseCase, "execute">;
+  readonly updateGoal?: Pick<UpdateGoalUseCase, "execute">;
+  readonly deleteGoal?: Pick<DeleteGoalUseCase, "execute">;
 }
 
 /**
@@ -173,6 +209,100 @@ export function registerSavingsRoutes(
         throw toHttpError(result.error);
       }
       return c.json(result.value, 201);
+    });
+  }
+
+  if (deps.listGoals) {
+    const listGoals = deps.listGoals;
+    app.get("/api/v1/savings/goals", auth, async (c) => {
+      const { workspace } = authContext(c);
+      return c.json(
+        await listGoals.execute({ workspaceId: workspace.workspaceId }),
+      );
+    });
+  }
+
+  if (deps.createGoal) {
+    const createGoal = deps.createGoal;
+    app.post("/api/v1/savings/goals", auth, async (c) => {
+      const parsed = createGoalSchema.safeParse(
+        await c.req.json().catch(() => undefined),
+      );
+      if (!parsed.success) {
+        throw new HttpError(400, {
+          code: "INVALID_BODY",
+          message: "Invalid goal payload",
+          details: sanitizeZodIssues(parsed.error.issues),
+        });
+      }
+      const { workspace } = authContext(c);
+      const result = await createGoal.execute({
+        workspaceId: workspace.workspaceId,
+        timezone: workspace.timezone,
+        name: parsed.data.name,
+        accountId: parsed.data.accountId,
+        target: parsed.data.target,
+        ...(parsed.data.deadline !== undefined
+          ? { deadline: parsed.data.deadline }
+          : {}),
+      });
+      if (!result.ok) {
+        throw toHttpError(result.error);
+      }
+      return c.json(result.value, 201);
+    });
+  }
+
+  if (deps.updateGoal) {
+    const updateGoal = deps.updateGoal;
+    app.patch("/api/v1/savings/goals/:id", auth, async (c) => {
+      const parsed = updateGoalSchema.safeParse(
+        await c.req.json().catch(() => undefined),
+      );
+      if (!parsed.success) {
+        throw new HttpError(400, {
+          code: "INVALID_BODY",
+          message: "Invalid goal revision payload",
+          details: sanitizeZodIssues(parsed.error.issues),
+        });
+      }
+      const { workspace } = authContext(c);
+      const result = await updateGoal.execute({
+        workspaceId: workspace.workspaceId,
+        goalId: c.req.param("id"),
+        timezone: workspace.timezone,
+        ...(parsed.data.name !== undefined
+          ? { name: parsed.data.name }
+          : {}),
+        ...(parsed.data.accountId !== undefined
+          ? { accountId: parsed.data.accountId }
+          : {}),
+        ...(parsed.data.target !== undefined
+          ? { target: parsed.data.target }
+          : {}),
+        ...(parsed.data.deadline !== undefined
+          ? { deadline: parsed.data.deadline }
+          : {}),
+      });
+      if (!result.ok) {
+        throw toHttpError(result.error);
+      }
+      return c.json(result.value);
+    });
+  }
+
+  if (deps.deleteGoal) {
+    const deleteGoal = deps.deleteGoal;
+    app.delete("/api/v1/savings/goals/:id", auth, async (c) => {
+      const { workspace } = authContext(c);
+      const result = await deleteGoal.execute({
+        workspaceId: workspace.workspaceId,
+        goalId: c.req.param("id"),
+      });
+      if (!result.ok) {
+        throw toHttpError(result.error);
+      }
+      return c.body(null, 204);
     });
   }
 }

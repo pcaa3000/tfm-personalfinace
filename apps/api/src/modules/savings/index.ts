@@ -15,6 +15,36 @@ export {
 } from "./domain/savings-plan.js";
 export { distributeMinorUnits } from "./domain/distribution.js";
 export {
+  Goal,
+  type CreateGoalInput,
+  type GoalState,
+  type ReviseGoalInput,
+} from "./domain/goal.js";
+export {
+  GOAL_REPOSITORY,
+  type GoalRepositoryPort,
+} from "./application/ports/goal-repository.port.js";
+export {
+  CreateGoalUseCase,
+  type CreateGoalCommand,
+} from "./application/create-goal.use-case.js";
+export {
+  ListGoalsUseCase,
+  type ListGoalsCommand,
+} from "./application/list-goals.use-case.js";
+export {
+  UpdateGoalUseCase,
+  type UpdateGoalCommand,
+} from "./application/update-goal.use-case.js";
+export {
+  DeleteGoalUseCase,
+  type DeleteGoalCommand,
+} from "./application/delete-goal.use-case.js";
+export {
+  toGoalView,
+  type GoalView,
+} from "./application/goal.view.js";
+export {
   SAVINGS_PLAN_REPOSITORY,
   type SavingsPlanRepositoryPort,
 } from "./application/ports/savings-plan-repository.port.js";

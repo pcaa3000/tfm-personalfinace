@@ -7,6 +7,7 @@ import type {
 } from "../../modules/identity-workspace/index.js";
 import type {
   DistributeSavingsView,
+  GoalView,
   SavingsSummaryView,
 } from "../../modules/savings/index.js";
 import {
@@ -54,6 +55,22 @@ function distributeView(): DistributeSavingsView {
     businessDate: "2026-03-15",
     amountMinor: "100",
     transfers: [],
+  };
+}
+
+function goalView(): GoalView {
+  return {
+    id: "goal-1",
+    name: "Viaje",
+    accountId: "acc-sav",
+    accountName: "Año Sabático",
+    currency: "EUR",
+    target: "2000.00",
+    deadline: null,
+    progress: "500.00",
+    remaining: "1500.00",
+    progressPercent: 25,
+    reached: false,
   };
 }
 
@@ -132,6 +149,10 @@ function makeDeps(options: { authenticated?: boolean } = {}) {
     distributeSavings: {
       execute: vi.fn(async () => ok(distributeView())),
     },
+    listGoals: { execute: vi.fn(async () => [goalView()]) },
+    createGoal: { execute: vi.fn(async () => ok(goalView())) },
+    updateGoal: { execute: vi.fn(async () => ok(goalView())) },
+    deleteGoal: { execute: vi.fn(async () => ok(undefined)) },
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } as any;
 }
@@ -217,5 +238,65 @@ describe("POST /api/v1/savings/distribute", () => {
     });
     expect(res.status).toBe(201);
     expect(((await res.json()) as { distributionId: string }).distributionId).toBe("dist-1");
+  });
+});
+
+describe("goal routes — /api/v1/savings/goals (analytics-insights T9, S6)", () => {
+  it("GET lists the workspace goals with progress", async () => {
+    const app = createApp(makeDeps());
+    const res = await app.request("/api/v1/savings/goals");
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { id: string; progress: string }[];
+    expect(body[0]?.id).toBe("goal-1");
+    expect(body[0]?.progress).toBe("500.00");
+  });
+
+  it("POST validates the payload envelope and returns 201", async () => {
+    const app = createApp(makeDeps());
+    const invalid = await app.request("/api/v1/savings/goals", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: "" }),
+    });
+    expect(invalid.status).toBe(400);
+    expect(((await invalid.json()) as { code: string }).code).toBe("INVALID_BODY");
+
+    const res = await app.request("/api/v1/savings/goals", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        name: "Viaje",
+        accountId: "acc-sav",
+        target: "2000.00",
+        deadline: "2027-12-31",
+      }),
+    });
+    expect(res.status).toBe(201);
+    expect(((await res.json()) as { id: string }).id).toBe("goal-1");
+  });
+
+  it("PATCH maps domain errors and DELETE answers 204", async () => {
+    const deps = makeDeps();
+    deps.updateGoal.execute = vi.fn(async () =>
+      err(
+        new DomainError(
+          "GOAL_ACCOUNT_NOT_SAVINGS",
+          "A goal must anchor to a kind=\"savings\" account",
+        ),
+      ),
+    );
+    const app = createApp(deps);
+    const res = await app.request("/api/v1/savings/goals/goal-1", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ accountId: "acc-bank" }),
+    });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { code: string }).code).toBe("GOAL_ACCOUNT_NOT_SAVINGS");
+
+    const del = await app.request("/api/v1/savings/goals/goal-1", {
+      method: "DELETE",
+    });
+    expect(del.status).toBe(204);
   });
 });
