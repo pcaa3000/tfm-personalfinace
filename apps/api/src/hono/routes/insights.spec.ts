@@ -6,6 +6,7 @@ import type {
 } from "../../modules/identity-workspace/index.js";
 import type {
   AnomaliesView,
+  ElasticityView,
   ForecastExplanationResponse,
   ForecastResponse,
   ForecastSnapshot,
@@ -87,6 +88,30 @@ const ANOMALIES_VIEW: AnomaliesView = {
       secondDate: "2026-09-12",
       daysApart: 2,
       transactionIds: ["tx-dup-a", "tx-dup-b"],
+    },
+  ],
+};
+
+const ELASTICITY_VIEW: ElasticityView = {
+  currency: "EUR",
+  window: { from: "2025-09-01", to: "2026-08-31" },
+  lookbackMonths: 12,
+  categories: [
+    {
+      categoryId: "cat-food",
+      key: "food",
+      label: "Comida",
+      nature: "discretionary",
+      elasticity: "flexible",
+      confidence: "full",
+      flexibility: "55.00",
+      suggestedCutCeiling: "80.00",
+      typicalMonth: "150.00",
+      minMonth: "70.00",
+      maxMonth: "400.00",
+      monthsObserved: 12,
+      monthsInWindow: 12,
+      months: [{ month: "2026-08", total: "400.00" }],
     },
   ],
 };
@@ -205,6 +230,12 @@ function makeDeps(options: { authenticated?: boolean } = {}) {
       execute: vi.fn(
         async (): Promise<Result<AnomaliesView, DomainError>> =>
           ok(ANOMALIES_VIEW),
+      ),
+    },
+    elasticity: {
+      execute: vi.fn(
+        async (): Promise<Result<ElasticityView, DomainError>> =>
+          ok(ELASTICITY_VIEW),
       ),
     },
     forecastExplanation: {
@@ -552,6 +583,100 @@ describe("GET /api/v1/insights/anomalies", () => {
   });
 });
 
+describe("GET /api/v1/insights/elasticity", () => {
+  it("returns 200 with the elasticity payload", async () => {
+    const deps = makeDeps();
+    const app = createApp(deps);
+
+    const res = await app.request(
+      "/api/v1/insights/elasticity?currency=EUR",
+    );
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual(ELASTICITY_VIEW);
+  });
+
+  it("passes the currency, lookbackMonths and the server-resolved timezone to the use case", async () => {
+    const deps = makeDeps();
+    const app = createApp(deps);
+
+    await app.request(
+      "/api/v1/insights/elasticity?currency=PEN&lookbackMonths=6",
+    );
+
+    expect(deps.elasticity.execute).toHaveBeenCalledWith({
+      workspaceId: WS,
+      currency: "PEN",
+      lookbackMonths: 6,
+      timezone: "UTC",
+    });
+  });
+
+  it("omits lookbackMonths from the command when the client omits it", async () => {
+    const deps = makeDeps();
+    const app = createApp(deps);
+
+    const res = await app.request(
+      "/api/v1/insights/elasticity?currency=EUR",
+    );
+
+    expect(res.status).toBe(200);
+    expect(deps.elasticity.execute).toHaveBeenCalledWith({
+      workspaceId: WS,
+      currency: "EUR",
+      timezone: "UTC",
+    });
+  });
+
+  it("rejects requests without an authenticated caller", async () => {
+    const deps = makeDeps({ authenticated: false });
+    const app = createApp(deps);
+
+    const res = await app.request(
+      "/api/v1/insights/elasticity?currency=EUR",
+    );
+
+    expect(res.status).toBe(401);
+    expect(deps.elasticity.execute).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["missing currency", "lookbackMonths=6"],
+    ["invalid currency length", "currency=EU"],
+    ["zero lookbackMonths", "currency=EUR&lookbackMonths=0"],
+    ["non-integer lookbackMonths", "currency=EUR&lookbackMonths=1.5"],
+    ["lookbackMonths above the cap", "currency=EUR&lookbackMonths=61"],
+  ])("responds 400 INVALID_QUERY when %s", async (_label, query) => {
+    const deps = makeDeps();
+    const app = createApp(deps);
+
+    const res = await app.request(`/api/v1/insights/elasticity?${query}`);
+
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { code: string };
+    expect(body.code).toBe("INVALID_QUERY");
+    expect(deps.elasticity.execute).not.toHaveBeenCalled();
+  });
+
+  it("maps domain errors to the {code, message} envelope", async () => {
+    const deps = makeDeps();
+    deps.elasticity.execute.mockResolvedValue(
+      err(new DomainError("TIMEZONE_INVALID", "bad tz")),
+    );
+    const app = createApp(deps);
+
+    const res = await app.request(
+      "/api/v1/insights/elasticity?currency=EUR",
+    );
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({
+      code: "TIMEZONE_INVALID",
+      message: "bad tz",
+    });
+  });
+});
+
 describe("GET /api/v1/insights/forecast/explanation", () => {
   it("returns 200 with {cached, forecast, explanation}", async () => {
     const deps = makeDeps();
@@ -660,6 +785,7 @@ describe("insights routes when deps are absent", () => {
       forecast: _f,
       anomalies: _a,
       forecastExplanation: _fe,
+      elasticity: _e,
       ...rest
     } = deps;
     const app = createApp(rest);
@@ -679,11 +805,15 @@ describe("insights routes when deps are absent", () => {
     const explanation = await app.request(
       "/api/v1/insights/forecast/explanation?currency=EUR",
     );
+    const elasticity = await app.request(
+      "/api/v1/insights/elasticity?currency=EUR",
+    );
 
     expect(flows.status).toBe(404);
     expect(snap.status).toBe(404);
     expect(forecast.status).toBe(404);
     expect(anomalies.status).toBe(404);
     expect(explanation.status).toBe(404);
+    expect(elasticity.status).toBe(404);
   });
 });

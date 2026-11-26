@@ -68,6 +68,8 @@ import { UpdateDebtUseCase } from "../modules/insights/application/update-debt.u
 import { ListDebtsUseCase } from "../modules/insights/application/list-debts.use-case.js";
 import { DeleteDebtUseCase } from "../modules/insights/application/delete-debt.use-case.js";
 import { GetOptimizationUseCase } from "../modules/insights/application/get-optimization.use-case.js";
+import { GetElasticityUseCase } from "../modules/insights/application/get-elasticity.use-case.js";
+import { DrizzleCategoryMonthlyTotalsAdapter } from "../modules/insights/infrastructure/drizzle-category-monthly-totals.adapter.js";
 import { DrizzleDebtRepository } from "../modules/insights/infrastructure/drizzle-debt.repository.js";
 import { GeminiInsightNarratorAdapter } from "../modules/insights/infrastructure/gemini-insight-narrator.adapter.js";
 import type { InsightNarratorPort } from "../modules/insights/application/ports/insight-narrator.port.js";
@@ -596,6 +598,13 @@ export function buildApp(env: AppEnv): BuiltApp {
     // analytics-insights T4 (S4): anomaly detection over the same T1
     // confirmed-flow universe — flagged, never removed.
     anomalies,
+    // analytics-insights T7 (S7): category elasticity — rigid vs
+    // flexible classification from the last complete months; a
+    // split-aware grouped query (INV-TRX-SPLIT-01), read-only.
+    elasticity: new GetElasticityUseCase(
+      new DrizzleCategoryMonthlyTotalsAdapter(db),
+      clock,
+    ),
     // analytics-insights T5 (S5): forecast explanation — the LLM only
     // narrates verified figures; the template fallback keeps the
     // endpoint working with no key and on provider errors.

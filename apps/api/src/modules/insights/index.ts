@@ -3,9 +3,20 @@
 // layers (domain/, application/, infrastructure/) are not importable.
 export {
   resolveLookbackWindow,
+  resolveCompletedMonthsWindow,
   shiftCalendarMonths,
+  type CompletedMonthsWindow,
   type LookbackWindow,
 } from "./domain/lookback-window.js";
+export {
+  assessCategoryElasticity,
+  ELASTICITY_FLEXIBLE_MIN_CV_HUNDREDTHS,
+  ELASTICITY_RIGID_MAX_CV_HUNDREDTHS,
+  type CategoryElasticity,
+  type CategoryElasticityAssessment,
+  type CategoryMonthSample,
+  type ElasticityConfidence,
+} from "./domain/category-elasticity.js";
 export {
   RECURRING_FLOWS_QUERY,
   type RecurringFlowLine,
@@ -174,3 +185,18 @@ export {
   GetOptimizationUseCase,
   type GetOptimizationCommand,
 } from "./application/get-optimization.use-case.js";
+export {
+  CATEGORY_MONTHLY_TOTALS_QUERY,
+  type CategoryMonthlyTotalsQueryPort,
+  type CategoryMonthTotalRow,
+} from "./application/ports/category-monthly-totals.port.js";
+export {
+  toElasticityView,
+  type CategoryElasticityView,
+  type ElasticityMonthView,
+  type ElasticityView,
+} from "./application/elasticity.view.js";
+export {
+  GetElasticityUseCase,
+  type GetElasticityCommand,
+} from "./application/get-elasticity.use-case.js";

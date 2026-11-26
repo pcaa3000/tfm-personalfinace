@@ -7,6 +7,7 @@ import {
   type DeleteDebtUseCase,
   type ForecastSnapshotRepositoryPort,
   type GetAnomaliesUseCase,
+  type GetElasticityUseCase,
   type GetForecastExplanationUseCase,
   type GetForecastUseCase,
   type GetOptimizationUseCase,
@@ -27,7 +28,7 @@ import { sanitizeZodIssues } from "../middleware/zod-details.js";
 // Zod schemas at the top, same convention as the other route files.
 // `lookbackMonths` is optional: the use case applies its 12-month
 // default when the client omits it. Shared by the lookback-window
-// endpoints (recurring-flows, anomalies).
+// endpoints (recurring-flows, anomalies, elasticity).
 const lookbackQuerySchema = z.object({
   currency: z.string().length(3),
   lookbackMonths: z.coerce.number().int().min(1).max(60).optional(),
@@ -126,6 +127,9 @@ export interface InsightsRouteDeps extends AuthDeps {
   readonly updateDebt?: Pick<UpdateDebtUseCase, "execute">;
   readonly deleteDebt?: Pick<DeleteDebtUseCase, "execute">;
   readonly getOptimization?: Pick<GetOptimizationUseCase, "execute">;
+  // analytics-insights T7 (S7): the elasticity surface — rigid vs
+  // flexible categories from the last complete months of history.
+  readonly elasticity?: Pick<GetElasticityUseCase, "execute">;
 }
 
 /**
@@ -382,6 +386,35 @@ export function registerInsightsRoutes(
         workspaceId: workspace.workspaceId,
         currency: parsed.data.currency,
         timezone: workspace.timezone,
+      });
+      if (!result.ok) {
+        throw toHttpError(result.error);
+      }
+      return c.json(result.value);
+    });
+  }
+
+  const elasticity = deps.elasticity;
+  if (elasticity) {
+    // T7 (S7): statistical rigid-vs-flexible classification — a read
+    // over confirmed ledger rows, never a mutation (docs/04).
+    app.get("/api/v1/insights/elasticity", auth, async (c) => {
+      const parsed = lookbackQuerySchema.safeParse(c.req.query());
+      if (!parsed.success) {
+        throw new HttpError(400, {
+          code: "INVALID_QUERY",
+          message: "Invalid insights filters",
+          details: sanitizeZodIssues(parsed.error.issues),
+        });
+      }
+      const { workspace } = authContext(c);
+      const result = await elasticity.execute({
+        workspaceId: workspace.workspaceId,
+        currency: parsed.data.currency,
+        timezone: workspace.timezone,
+        ...(parsed.data.lookbackMonths === undefined
+          ? {}
+          : { lookbackMonths: parsed.data.lookbackMonths }),
       });
       if (!result.ok) {
         throw toHttpError(result.error);
