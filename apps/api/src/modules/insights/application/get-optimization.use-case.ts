@@ -15,6 +15,10 @@ import type {
   GoalRepositoryPort,
   SavingsActivityPort,
 } from "../../savings/index.js";
+import {
+  CADENCE_STEP_DAYS,
+  monthlyEquivalentMinor,
+} from "../domain/cadence.js";
 import { dayDiffUtc } from "../domain/forecast-engine.js";
 import {
   optimizeSavingsSurplus,
@@ -24,7 +28,6 @@ import {
 import type { DebtRepositoryPort } from "./ports/debt-repository.port.js";
 import type { DebtAccountListerPort } from "./ports/debt-account-directory.port.js";
 import type { GetRecurringFlowsUseCase } from "./get-recurring-flows.use-case.js";
-import type { RecurringFlowCadence } from "./recurring-flows.view.js";
 import {
   toOptimizationView,
   type OptimizationGoalLine,
@@ -36,35 +39,6 @@ export interface GetOptimizationCommand {
   readonly currency: string;
   /** Workspace timezone resolved server-side; never client input. */
   readonly timezone: string;
-}
-
-/**
- * Day-step per radar cadence band used to normalize a fixed expense to
- * a 30-day month — the same deterministic day-steps the forecast
- * engine uses (monthly=30d, quarterly=91d).
- */
-const CADENCE_STEP_DAYS: Readonly<
-  Record<Exclude<RecurringFlowCadence, "irregular">, number>
-> = {
-  weekly: 7,
-  biweekly: 14,
-  monthly: 30,
-  quarterly: 91,
-};
-
-/**
- * Monthly-equivalent of a fixed expense group's typical amount:
- * `amount × 30 / cadenceDays`, half-up. A weekly 70.00 habit counts as
- * 300.00 of monthly essential spend, a quarterly charge as ~1/3.
- */
-function monthlyEquivalentMinor(
-  typicalMinor: bigint,
-  cadence: RecurringFlowCadence,
-): bigint {
-  const stepDays = BigInt(
-    cadence === "irregular" ? 30 : CADENCE_STEP_DAYS[cadence],
-  );
-  return (typicalMinor * 30n + stepDays / 2n) / stepDays;
 }
 
 /**
@@ -158,7 +132,12 @@ export class GetOptimizationUseCase {
       }
       floorTargetMinor += monthlyEquivalentMinor(
         typical.value.minorUnits,
-        group.cadence,
+        // An irregular cadence has no canonical step; a fixed group
+        // always lands in a band, but the 30-day fallback keeps the
+        // normalization total.
+        group.cadence === "irregular"
+          ? 30
+          : CADENCE_STEP_DAYS[group.cadence],
       );
     }
 

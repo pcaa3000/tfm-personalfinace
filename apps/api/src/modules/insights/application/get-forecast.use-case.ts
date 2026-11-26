@@ -20,6 +20,7 @@ import {
   type ForecastFixedFlowInput,
   type ForecastVariableGroupInput,
 } from "../domain/forecast-engine.js";
+import { CADENCE_STEP_DAYS } from "../domain/cadence.js";
 import { resolveLookbackWindow } from "../domain/lookback-window.js";
 import type { ForecastSnapshotRepositoryPort } from "./ports/forecast-snapshot-repository.port.js";
 import type { LedgerHeadQueryPort } from "./ports/ledger-head-query.port.js";
@@ -39,7 +40,6 @@ import {
 } from "./get-recurring-flows.use-case.js";
 import {
   toRecurringFlowsView,
-  type RecurringFlowCadence,
 } from "./recurring-flows.view.js";
 
 export interface GetForecastCommand {
@@ -63,21 +63,6 @@ export const DEFAULT_HORIZON_DAYS = 30;
  * the revision count, so every ledger mutation invalidates the cache.
  */
 export const FORECAST_HEAD_HASH_INPUT_PREFIX = "tfm-forecast-head:v1";
-
-/**
- * Day-step per cadence band used to project `fixed` flows (T2, S2):
- * deterministic calendar steps — monthly is 30 days, quarterly 91 —
- * chosen over month-arithmetic so the same seed + ledger always yields
- * the same projection (no variable month lengths).
- */
-const CADENCE_STEP_DAYS: Readonly<
-  Record<Exclude<RecurringFlowCadence, "irregular">, number>
-> = {
-  weekly: 7,
-  biweekly: 14,
-  monthly: 30,
-  quarterly: 91,
-};
 
 /**
  * Monte Carlo cash-flow forecast (analytics-insights T2, S2+S3):

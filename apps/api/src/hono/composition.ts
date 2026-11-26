@@ -69,6 +69,7 @@ import { ListDebtsUseCase } from "../modules/insights/application/list-debts.use
 import { DeleteDebtUseCase } from "../modules/insights/application/delete-debt.use-case.js";
 import { GetOptimizationUseCase } from "../modules/insights/application/get-optimization.use-case.js";
 import { GetElasticityUseCase } from "../modules/insights/application/get-elasticity.use-case.js";
+import { EvaluateScenarioUseCase } from "../modules/insights/application/evaluate-scenario.use-case.js";
 import { DrizzleCategoryMonthlyTotalsAdapter } from "../modules/insights/infrastructure/drizzle-category-monthly-totals.adapter.js";
 import { DrizzleDebtRepository } from "../modules/insights/infrastructure/drizzle-debt.repository.js";
 import { GeminiInsightNarratorAdapter } from "../modules/insights/infrastructure/gemini-insight-narrator.adapter.js";
@@ -402,6 +403,13 @@ export function buildApp(env: AppEnv): BuiltApp {
   const savingsGoals = new DrizzleGoalRepository(db);
   // analytics-insights T6 (S6): the declared-debt registry.
   const debtsRepository = new DrizzleDebtRepository(db);
+  // analytics-insights T7+T8 (S7+S8): the elasticity use case is
+  // shared between the read endpoint and the scenario engine's
+  // cut-ceiling clamp.
+  const elasticityUseCase = new GetElasticityUseCase(
+    new DrizzleCategoryMonthlyTotalsAdapter(db),
+    clock,
+  );
   const listAccounts = new ListAccountsUseCase(accounts);
   const createAccount = new CreateAccountUseCase(accounts, currencies, ids);
   const ensureSavingsPlan = new EnsureSavingsPlanUseCase(
@@ -601,8 +609,16 @@ export function buildApp(env: AppEnv): BuiltApp {
     // analytics-insights T7 (S7): category elasticity — rigid vs
     // flexible classification from the last complete months; a
     // split-aware grouped query (INV-TRX-SPLIT-01), read-only.
-    elasticity: new GetElasticityUseCase(
-      new DrizzleCategoryMonthlyTotalsAdapter(db),
+    elasticity: elasticityUseCase,
+    // analytics-insights T8 (S8): counterfactual scenario engine —
+    // deterministic month-by-month viability over the T1 flows, cuts
+    // clamped to the T7 elasticity ceilings, mandatory debt minimums
+    // from the T6 registry. Read-only, per-currency.
+    evaluateScenario: new EvaluateScenarioUseCase(
+      new DrizzleRecurringFlowsQueryAdapter(db),
+      elasticityUseCase,
+      new DrizzleBalanceAdapter(db),
+      debtsRepository,
       clock,
     ),
     // analytics-insights T5 (S5): forecast explanation — the LLM only

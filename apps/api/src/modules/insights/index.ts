@@ -200,3 +200,43 @@ export {
   GetElasticityUseCase,
   type GetElasticityCommand,
 } from "./application/get-elasticity.use-case.js";
+export {
+  CADENCE_STEP_DAYS,
+  monthlyEquivalentMinor,
+  type FixedFlowCadence,
+} from "./domain/cadence.js";
+export {
+  evaluateScenario,
+  expectedMonthlyVariableMinor,
+  SCENARIO_MAX_CUTS,
+  SCENARIO_MAX_HORIZON_MONTHS,
+  SCENARIO_MAX_INSTALLMENTS,
+  SCENARIO_MAX_PLANS,
+  type ResolvedCategoryCut,
+  type ResolvedInstallmentPlan,
+  type ScenarioBaseline,
+  type ScenarioCategoryCutInput,
+  type ScenarioEngineInput,
+  type ScenarioEvaluationResult,
+  type ScenarioInstallmentPayment,
+  type ScenarioInstallmentPlanInput,
+  type ScenarioMonthAttribution,
+  type ScenarioMonthResult,
+} from "./domain/scenario-engine.js";
+export {
+  toScenarioView,
+  type ResolvedCutView,
+  type ResolvedPlanView,
+  type ScenarioAttributionView,
+  type ScenarioBaselineView,
+  type ScenarioEvaluationView,
+  type ScenarioMonthView,
+  type ScenarioPaymentView,
+} from "./application/scenario.view.js";
+export {
+  DEFAULT_SCENARIO_HORIZON_MONTHS,
+  EvaluateScenarioUseCase,
+  type EvaluateScenarioCommand,
+  type ScenarioCategoryCutCommand,
+  type ScenarioInstallmentPlanCommand,
+} from "./application/evaluate-scenario.use-case.js";

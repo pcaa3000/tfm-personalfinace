@@ -3,8 +3,13 @@ import { z } from "zod";
 
 import {
   DEBT_KINDS,
+  SCENARIO_MAX_CUTS,
+  SCENARIO_MAX_HORIZON_MONTHS,
+  SCENARIO_MAX_INSTALLMENTS,
+  SCENARIO_MAX_PLANS,
   type CreateDebtUseCase,
   type DeleteDebtUseCase,
+  type EvaluateScenarioUseCase,
   type ForecastSnapshotRepositoryPort,
   type GetAnomaliesUseCase,
   type GetElasticityUseCase,
@@ -95,6 +100,51 @@ const optimizeQuerySchema = z.object({
   currency: z.string().length(3),
 });
 
+// T8 (S8): counterfactual scenario body — an array of installment
+// plans ("buy in 6 vs 12") plus per-category cuts ("restaurants
+// -25% for 4 months"). The route guarantees transport bounds; the
+// use case owns the semantic rules (positive amounts, known
+// elasticity categories, percent units). Cuts reference the T7
+// elasticity `key`.
+const scenarioBodySchema = z.object({
+  currency: z.string().length(3),
+  horizonMonths: z
+    .number()
+    .int()
+    .min(1)
+    .max(SCENARIO_MAX_HORIZON_MONTHS)
+    .optional(),
+  installments: z
+    .array(
+      z.object({
+        label: z.string().min(1).max(64),
+        amount: z.string().min(1).max(48),
+        installments: z
+          .number()
+          .int()
+          .min(1)
+          .max(SCENARIO_MAX_INSTALLMENTS),
+        startMonth: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+      }),
+    )
+    .max(SCENARIO_MAX_PLANS)
+    .optional(),
+  cuts: z
+    .array(
+      z.object({
+        category: z.string().min(1).max(128),
+        percent: z.number().gt(0).max(100),
+        durationMonths: z
+          .number()
+          .int()
+          .min(1)
+          .max(SCENARIO_MAX_HORIZON_MONTHS),
+      }),
+    )
+    .max(SCENARIO_MAX_CUTS)
+    .optional(),
+});
+
 function toHttpError(error: DomainError): HttpError {
   // Same envelope policy as the other route files (T6): *_NOT_FOUND
   // codes map to 404 — no existing insights error uses the suffix, so
@@ -130,6 +180,9 @@ export interface InsightsRouteDeps extends AuthDeps {
   // analytics-insights T7 (S7): the elasticity surface — rigid vs
   // flexible categories from the last complete months of history.
   readonly elasticity?: Pick<GetElasticityUseCase, "execute">;
+  // analytics-insights T8 (S8): the counterfactual scenario engine —
+  // deterministic month-by-month viability + feature attribution.
+  readonly evaluateScenario?: Pick<EvaluateScenarioUseCase, "execute">;
 }
 
 /**
@@ -415,6 +468,43 @@ export function registerInsightsRoutes(
         ...(parsed.data.lookbackMonths === undefined
           ? {}
           : { lookbackMonths: parsed.data.lookbackMonths }),
+      });
+      if (!result.ok) {
+        throw toHttpError(result.error);
+      }
+      return c.json(result.value);
+    });
+  }
+
+  const evaluateScenario = deps.evaluateScenario;
+  if (evaluateScenario) {
+    // T8 (S8): "if this happens, does the balance break" — a
+    // counterfactual read over verified figures, never a mutation.
+    app.post("/api/v1/insights/scenarios", auth, async (c) => {
+      const parsed = scenarioBodySchema.safeParse(
+        await c.req.json().catch(() => undefined),
+      );
+      if (!parsed.success) {
+        throw new HttpError(400, {
+          code: "INVALID_BODY",
+          message: "Invalid scenario payload",
+          details: sanitizeZodIssues(parsed.error.issues),
+        });
+      }
+      const { workspace } = authContext(c);
+      const result = await evaluateScenario.execute({
+        workspaceId: workspace.workspaceId,
+        currency: parsed.data.currency,
+        timezone: workspace.timezone,
+        ...(parsed.data.horizonMonths === undefined
+          ? {}
+          : { horizonMonths: parsed.data.horizonMonths }),
+        ...(parsed.data.installments === undefined
+          ? {}
+          : { installments: parsed.data.installments }),
+        ...(parsed.data.cuts === undefined
+          ? {}
+          : { cuts: parsed.data.cuts }),
       });
       if (!result.ok) {
         throw toHttpError(result.error);
