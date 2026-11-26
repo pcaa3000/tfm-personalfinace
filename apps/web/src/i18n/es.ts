@@ -522,6 +522,28 @@ export const es = {
       categories_other: "{{count}} categorías",
     },
   },
+  insights: {
+    forecast: {
+      title: "Proyección del saldo",
+      horizon: "Horizonte",
+      horizonOption: "{{days}} días",
+      probability: "Probabilidad de saldo negativo",
+      negativeTrajectories:
+        "{{negative}} de {{total}} trayectorias tocaron saldo negativo",
+      summaryProbability: "prob. saldo negativo",
+      textSummary:
+        "P50 al día {{day}}: {{amount}} · probabilidad de saldo negativo: {{probability}}",
+      cached: "en caché",
+      band: "Banda P20-P90",
+      p50: "Mediana (P50)",
+      chartAria:
+        "Gráfico de la proyección del saldo: banda P20-P90 con la mediana",
+      empty: "No hay proyección disponible para esta moneda.",
+      table: {
+        date: "Fecha",
+      },
+    },
+  },
   savings: {
     title: "Plan de ahorro",
     subtitle: "Distribución del ahorro en las seis cuentas",

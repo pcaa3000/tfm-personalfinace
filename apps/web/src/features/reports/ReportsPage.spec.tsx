@@ -71,6 +71,32 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("./api", () => mocks);
 
+// analytics-insights T3: the page mounts the forecast section, so its
+// insights query is stubbed too — an empty-days forecast resolves into
+// the section's empty state (no error alert, no extra assertions).
+vi.mock("../insights/api", () => ({
+  fetchForecast: vi.fn(async () => ({
+    cached: false,
+    forecast: {
+      currency: "PEN",
+      snapshotDate: "2026-11-12",
+      horizonDays: 30,
+      seed: 42,
+      trajectories: 1000,
+      lastTxHash: "hash",
+      window: { from: "2026-11-12", to: "2026-12-12" },
+      lookbackMonths: 12,
+      startBalance: "0.00",
+      groups: [],
+      fixedProjections: [],
+      variableGroups: [],
+      days: [],
+      negativeTrajectories: 0,
+      probabilityBelowZero: "0.0000",
+    },
+  })),
+}));
+
 const PERIOD: ReportPeriod = {
   from: "2026-11-01",
   to: "2026-11-12",

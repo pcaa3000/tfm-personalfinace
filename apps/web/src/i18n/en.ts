@@ -526,6 +526,28 @@ export const en: TranslationShape = {
       categories_other: "{{count}} categories",
     },
   },
+  insights: {
+    forecast: {
+      title: "Balance forecast",
+      horizon: "Horizon",
+      horizonOption: "{{days}} days",
+      probability: "Probability of negative balance",
+      negativeTrajectories:
+        "{{negative}} of {{total}} trajectories touched a negative balance",
+      summaryProbability: "neg. balance prob.",
+      textSummary:
+        "P50 on day {{day}}: {{amount}} · probability of negative balance: {{probability}}",
+      cached: "cached",
+      band: "P20-P90 band",
+      p50: "Median (P50)",
+      chartAria:
+        "Balance forecast chart: P20-P90 band with the median line",
+      empty: "No forecast available for this currency.",
+      table: {
+        date: "Date",
+      },
+    },
+  },
   savings: {
     title: "Savings plan",
     subtitle: "Savings distribution across the six accounts",
