@@ -65,3 +65,23 @@ export {
   type ForecastView,
   type VariableGroupForecastView,
 } from "./application/forecast.view.js";
+export {
+  DUPLICATE_MAX_DAYS_APART,
+  PRICE_INCREASE_HIGH_DELTA_PERCENT,
+  PRICE_INCREASE_MEDIUM_DELTA_PERCENT,
+  PRICE_INCREASE_MIN_DELTA_PERCENT,
+  PRICE_INCREASE_MIN_OCCURRENCES,
+  SPIKE_MIN_OCCURRENCES,
+  toAnomaliesView,
+  type AnomaliesView,
+  type AnomalySeverity,
+  type AnomalyType,
+  type AnomalyView,
+  type DuplicateChargeAnomalyView,
+  type SpendingSpikeAnomalyView,
+  type SubscriptionPriceIncreaseAnomalyView,
+} from "./application/anomalies.view.js";
+export {
+  GetAnomaliesUseCase,
+  type GetAnomaliesCommand,
+} from "./application/get-anomalies.use-case.js";

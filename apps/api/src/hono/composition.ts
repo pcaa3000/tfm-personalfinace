@@ -61,6 +61,7 @@ import { DrizzleForecastSnapshotRepository } from "../modules/insights/infrastru
 import { DrizzleLedgerHeadAdapter } from "../modules/insights/infrastructure/drizzle-ledger-head.adapter.js";
 import { GetRecurringFlowsUseCase } from "../modules/insights/application/get-recurring-flows.use-case.js";
 import { GetForecastUseCase } from "../modules/insights/application/get-forecast.use-case.js";
+import { GetAnomaliesUseCase } from "../modules/insights/application/get-anomalies.use-case.js";
 import { ClosePeriodUseCase } from "../modules/reports/application/close-period.use-case.js";
 import { ListPeriodClosesUseCase } from "../modules/reports/application/list-period-closes.use-case.js";
 import { GetCashFlowReportUseCase } from "../modules/reports/application/get-cash-flow-report.use-case.js";
@@ -514,6 +515,12 @@ export function buildApp(env: AppEnv): BuiltApp {
       new DrizzleLedgerHeadAdapter(db),
       new DrizzleForecastSnapshotRepository(db),
       fileHasher,
+      clock,
+    ),
+    // analytics-insights T4 (S4): anomaly detection over the same T1
+    // confirmed-flow universe — flagged, never removed.
+    anomalies: new GetAnomaliesUseCase(
+      new DrizzleRecurringFlowsQueryAdapter(db),
       clock,
     ),
     // reports-monthly T10 (S9): the export orchestrates the four

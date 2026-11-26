@@ -70,7 +70,12 @@ export interface RecurringFlowsView {
   readonly groups: RecurringFlowGroupView[];
 }
 
-interface Group {
+/**
+ * Raw merchant/category flow group (T1 grouping, reused by the anomaly
+ * detectors of T4): parallel arrays in insertion order — the query
+ * adapter returns lines ordered by businessDate, id.
+ */
+export interface FlowLineGroup {
   groupKind: "merchant" | "category";
   key: string;
   label: string;
@@ -89,7 +94,7 @@ function toDecimal(minorUnits: bigint, currency: string): string {
 }
 
 /** Median of a bigint list, half-up rounding for even counts. */
-function median(values: readonly bigint[]): bigint {
+export function medianMinor(values: readonly bigint[]): bigint {
   const sorted = [...values].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   const mid = Math.floor(sorted.length / 2);
   if (sorted.length % 2 === 1) {
@@ -102,8 +107,10 @@ function groupKeyOf(line: RecurringFlowLine): string {
   return `${line.kind}:${line.merchant ?? line.categoryId ?? "uncategorized"}`;
 }
 
-function groupLines(lines: readonly RecurringFlowLine[]): Group[] {
-  const groups = new Map<string, Group>();
+export function groupFlowLines(
+  lines: readonly RecurringFlowLine[],
+): FlowLineGroup[] {
+  const groups = new Map<string, FlowLineGroup>();
   for (const line of lines) {
     const key = groupKeyOf(line);
     const existing = groups.get(key);
@@ -155,6 +162,17 @@ function cadenceOf(medianInterval: bigint): RecurringFlowCadence {
 }
 
 /**
+ * Observed cadence of a date series (T4 reuse): `irregular` for a
+ * single charge or a median gap outside every cadence band.
+ */
+export function flowCadence(
+  dates: readonly string[],
+): RecurringFlowCadence {
+  const gaps = intervalsOf(dates);
+  return gaps.length === 0 ? "irregular" : cadenceOf(medianMinor(gaps));
+}
+
+/**
  * Builds the recurring-flows view (T1, S1): grouping + the fixed/variable
  * policy above. Deterministic order — expenses first (kind asc), then
  * occurrences descending, then key ascending.
@@ -165,11 +183,9 @@ export function toRecurringFlowsView(
   lookbackMonths: number,
   lines: readonly RecurringFlowLine[],
 ): RecurringFlowsView {
-  const groups = groupLines(lines).map<RecurringFlowGroupView>((group) => {
+  const groups = groupFlowLines(lines).map<RecurringFlowGroupView>((group) => {
     const occurrences = group.transactionIds.length;
-    const gaps = intervalsOf(group.dates);
-    const cadence =
-      gaps.length === 0 ? "irregular" : cadenceOf(median(gaps));
+    const cadence = flowCadence(group.dates);
 
     let minMinor = group.amountsMinor[0] ?? 0n;
     let maxMinor = minMinor;
@@ -195,7 +211,7 @@ export function toRecurringFlowsView(
           ? "fixed"
           : "variable",
       cadence,
-      typicalAmount: toDecimal(median(group.amountsMinor), currency),
+      typicalAmount: toDecimal(medianMinor(group.amountsMinor), currency),
       occurrences,
       transactionIds: group.transactionIds,
     };
