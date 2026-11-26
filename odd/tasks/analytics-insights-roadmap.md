@@ -19,7 +19,7 @@ Roadmap document for an advanced analytics layer over confirmed `ledger_transact
 | ID | Corte | S# | Ruta | Estado | Commit / Evidencia |
 |----|-------|----|------|--------|--------------------|
 | T1 | F1 — recurring/fixed-variable detection + snapshot cache table | S1, S3 | api | done | RED 15/16 fail → GREEN 40/40 specs (insights module); suite 1493/1493; typecheck+lint+depcruise 0 viol. Commit: f87ee25 |
-| T2 | F1 — Monte Carlo forecast engine + API endpoint | S2, S3 | api | done | RED 11/27 fail + 2 spec files unresolved (28 tests pending impl) → GREEN 55/55 in the 3 touched spec files; suite 1532/1532; typecheck+lint+depcruise 0 viol. Commit: ef1769c |
+| T2 | F1 — Monte Carlo forecast engine + API endpoint | S2, S3 | api | done | RED 11/27 fail + 2 spec files unresolved (28 tests pending impl) → GREEN 55/55 in the 3 touched spec files; suite 1532/1532; typecheck+lint+depcruise 0 viol. Commit: 2af4d89 |
 | T3 | F1 — forecast timeline UI + Recharts install | S9 | web | pending | — |
 | T4 | F2 — anomaly detectors (price increases, duplicates, spikes) | S4 | api | pending | — |
 | T5 | F2 — LLM explanation adapter + template fallback | S5 | api | pending | — |
