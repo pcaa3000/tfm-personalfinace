@@ -25,9 +25,14 @@ import { createTransactionOrQueue } from "../ledger/offline/create-or-queue";
 import { formatReportAmount } from "../reports/format";
 import type { AccountView } from "../ledger/types";
 import {
+  createGoal,
+  deleteGoal,
   distributeSavings,
+  fetchGoals,
   fetchSavingsSummary,
   patchSavingsPlan,
+  updateGoal,
+  type GoalView,
   type SavingsSummaryView,
 } from "./api";
 import { SavingsPage } from "./SavingsPage";
@@ -87,6 +92,10 @@ vi.mock("./api", () => ({
   fetchSavingsSummary: vi.fn(),
   patchSavingsPlan: vi.fn(async () => ({})),
   distributeSavings: vi.fn(async () => ({ transactions: [] })),
+  fetchGoals: vi.fn(async () => []),
+  createGoal: vi.fn(),
+  updateGoal: vi.fn(),
+  deleteGoal: vi.fn(),
 }));
 
 const SUMMARY: SavingsSummaryView = {
@@ -150,6 +159,22 @@ const SUMMARY: SavingsSummaryView = {
     },
   ],
 };
+
+const GOALS: GoalView[] = [
+  {
+    id: "goal-1",
+    name: "Viaje",
+    accountId: "sav-3",
+    accountName: "Año Sabático",
+    currency: "PEN",
+    target: "2000.00",
+    deadline: "2027-12-31",
+    progress: "500.00",
+    remaining: "1500.00",
+    progressPercent: 25,
+    reached: false,
+  },
+];
 
 const SOURCE_ACCOUNTS: AccountView[] = [
   {
@@ -245,6 +270,10 @@ beforeEach(() => {
   vi.mocked(distributeSavings).mockResolvedValue({} as never);
   vi.mocked(patchSavingsPlan).mockResolvedValue({} as never);
   vi.mocked(listAccounts).mockResolvedValue(SOURCE_ACCOUNTS);
+  vi.mocked(fetchGoals).mockResolvedValue(GOALS);
+  vi.mocked(createGoal).mockResolvedValue(GOALS[0]!);
+  vi.mocked(updateGoal).mockResolvedValue(GOALS[0]!);
+  vi.mocked(deleteGoal).mockResolvedValue(undefined);
 });
 
 afterEach(() => {
@@ -404,6 +433,67 @@ describe("SavingsPage actions (savings-plan T5, S6)", () => {
           categoryId: null,
         }),
       );
+    });
+  });
+});
+
+describe("SavingsPage goals (analytics-insights T9, S6)", () => {
+  it("renders each goal with its account, target and progress", async () => {
+    renderPage();
+
+    expect(await screen.findByText("Metas de ahorro")).toBeTruthy();
+    expect(await screen.findByText("Viaje")).toBeTruthy();
+    expect(screen.getAllByText(/Año Sabático/).length).toBeGreaterThan(0);
+    const expectedTarget = expectedAmount("2000.00", "PEN");
+    const expectedProgress = expectedAmount("500.00", "PEN");
+    expect(
+      screen.getByText(`${expectedProgress} / ${expectedTarget}`),
+    ).toBeTruthy();
+    expect(screen.getByText("25%")).toBeTruthy();
+  });
+
+  it("posts the create-goal payload from the dialog", async () => {
+    renderPage();
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Nueva meta" }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Nombre"), {
+      target: { value: "Independizarme" },
+    });
+    await selectComboboxOption(
+      dialog,
+      "Cuenta de ahorro",
+      /Año Sabático/,
+    );
+    fireEvent.change(within(dialog).getByLabelText("Monto objetivo"), {
+      target: { value: "3000.50" },
+    });
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Guardar" }),
+    );
+
+    await waitFor(() => {
+      expect(createGoal).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: "Independizarme",
+          accountId: "sav-3",
+          target: "3000.50",
+        }),
+      );
+    });
+  });
+
+  it("deletes a goal through its delete action", async () => {
+    renderPage();
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Eliminar meta Viaje/ }),
+    );
+
+    await waitFor(() => {
+      expect(deleteGoal).toHaveBeenCalledWith("goal-1", expect.anything());
     });
   });
 });

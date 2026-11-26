@@ -93,6 +93,10 @@ vi.mock("./features/savings/api", () => ({
   })),
   patchSavingsPlan: vi.fn(),
   distributeSavings: vi.fn(),
+  fetchGoals: vi.fn(async () => []),
+  createGoal: vi.fn(),
+  updateGoal: vi.fn(),
+  deleteGoal: vi.fn(),
 }));
 
 import { App } from "./App";

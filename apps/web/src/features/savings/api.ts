@@ -122,3 +122,68 @@ export function distributeSavings(
     body: JSON.stringify(input),
   });
 }
+
+export interface GoalView {
+  readonly id: string;
+  readonly name: string;
+  readonly accountId: string;
+  readonly accountName: string;
+  readonly currency: string;
+  /** Decimal string of the goal's currency (e.g. "2000.00"). */
+  readonly target: string;
+  /** ISO day "YYYY-MM-DD" or null when the goal is open-ended. */
+  readonly deadline: string | null;
+  /** Anchored account balance as a decimal string. */
+  readonly progress: string;
+  /** target − progress (negative when overshot). */
+  readonly remaining: string;
+  readonly progressPercent: number;
+  readonly reached: boolean;
+}
+
+export interface CreateGoalInput {
+  readonly name: string;
+  readonly accountId: string;
+  /** Decimal string in the anchored account's currency. */
+  readonly target: string;
+  readonly deadline?: string;
+}
+
+export interface UpdateGoalInput {
+  readonly name?: string;
+  readonly accountId?: string;
+  readonly target?: string;
+  /** New ISO day, or null to clear the deadline. */
+  readonly deadline?: string | null;
+}
+
+/**
+ * Goal CRUD (analytics-insights T9, S6) under `/api/v1/savings/goals` —
+ * goals anchor to `kind="savings"` accounts, so they extend the savings
+ * surface rather than a parallel `/api/v1/goals`. Money crosses as
+ * decimal strings like the account views.
+ */
+export function fetchGoals(): Promise<GoalView[]> {
+  return request<GoalView[]>("/savings/goals");
+}
+
+export function createGoal(input: CreateGoalInput): Promise<GoalView> {
+  return request<GoalView>("/savings/goals", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function updateGoal(
+  id: string,
+  input: UpdateGoalInput,
+): Promise<GoalView> {
+  return request<GoalView>(`/savings/goals/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
+}
+
+export function deleteGoal(id: string): Promise<void> {
+  return request<void>(`/savings/goals/${id}`, { method: "DELETE" });
+}

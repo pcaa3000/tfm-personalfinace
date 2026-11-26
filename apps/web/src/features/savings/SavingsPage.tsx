@@ -11,6 +11,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  LinearProgress,
   MenuItem,
   Paper,
   Skeleton,
@@ -80,9 +81,14 @@ import {
 } from "../reports/format";
 import { navigateToPanel, navigateToReports } from "../reports/route";
 import {
+  createGoal,
+  deleteGoal,
   distributeSavings,
+  fetchGoals,
   fetchSavingsSummary,
   patchSavingsPlan,
+  updateGoal,
+  type GoalView,
   type SavingsAccountView,
 } from "./api";
 
@@ -392,6 +398,123 @@ function ConfigDialog({
   );
 }
 
+interface GoalDialogProps {
+  /** null = create, a GoalView = edit. */
+  goal: GoalView | null;
+  accounts: { id: string; name: string }[];
+  submitting: boolean;
+  error: string | null;
+  onClose: () => void;
+  onSave: (payload: {
+    name: string;
+    accountId: string;
+    target: string;
+    deadline: string | null;
+  }) => void;
+}
+
+/**
+ * T9/S6 — goal create/edit dialog: name, the anchored savings account,
+ * a decimal target and an optional deadline. The same form covers
+ * create and edit (accountId included — re-anchoring stays inside
+ * kind="savings" accounts because the select only offers those).
+ */
+function GoalDialog({
+  goal,
+  accounts,
+  submitting,
+  error,
+  onClose,
+  onSave,
+}: GoalDialogProps) {
+  const { t } = useTranslation();
+  const [name, setName] = useState(goal?.name ?? "");
+  const [accountId, setAccountId] = useState(goal?.accountId ?? "");
+  const [target, setTarget] = useState(goal?.target ?? "");
+  const [deadline, setDeadline] = useState(goal?.deadline ?? "");
+  const [validationError, setValidationError] = useState(false);
+
+  const submit = () => {
+    if (name.trim() === "" || accountId === "" || !isPositiveDecimal(target)) {
+      setValidationError(true);
+      return;
+    }
+    onSave({
+      name: name.trim(),
+      accountId,
+      target: target.trim(),
+      deadline: deadline === "" ? null : deadline,
+    });
+  };
+
+  return (
+    <Dialog open onClose={submitting ? undefined : onClose} maxWidth="xs" fullWidth>
+      <DialogTitle>
+        {goal ? t("savings.goals.dialog.titleEdit") : t("savings.goals.dialog.titleNew")}
+      </DialogTitle>
+      <DialogContent sx={{ display: "grid", gap: 2, pt: 1 }}>
+        <TextField
+          label={t("savings.goals.dialog.name")}
+          value={name}
+          onChange={(event) => {
+            setName(event.target.value);
+            setValidationError(false);
+          }}
+        />
+        <TextField
+          select
+          label={t("savings.goals.dialog.account")}
+          value={accountId}
+          onChange={(event) => {
+            setAccountId(event.target.value);
+            setValidationError(false);
+          }}
+        >
+          {accounts.map((account) => (
+            <MenuItem key={account.id} value={account.id}>
+              {account.name}
+            </MenuItem>
+          ))}
+        </TextField>
+        <TextField
+          label={t("savings.goals.dialog.target")}
+          value={target}
+          onChange={(event) => {
+            setTarget(event.target.value);
+            setValidationError(false);
+          }}
+          slotProps={{ htmlInput: { inputMode: "decimal" } }}
+        />
+        <TextField
+          type="date"
+          label={t("savings.goals.dialog.deadline")}
+          value={deadline}
+          onChange={(event) => setDeadline(event.target.value)}
+          slotProps={{ inputLabel: { shrink: true } }}
+        />
+        {validationError ? (
+          <Alert severity="warning">{t("savings.goals.dialog.invalid")}</Alert>
+        ) : null}
+        {error ? <Alert severity="error">{error}</Alert> : null}
+      </DialogContent>
+      <DialogActions sx={{ px: 3, pb: 2 }}>
+        <Button onClick={onClose} disabled={submitting}>
+          {t("savings.goals.dialog.cancel")}
+        </Button>
+        <Button
+          variant="contained"
+          onClick={submit}
+          disabled={submitting || accounts.length === 0}
+        >
+          {submitting
+            ? t("savings.goals.dialog.saving")
+            : t("savings.goals.dialog.save")}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
+
 // --- Page ------------------------------------------------------------
 
 /**
@@ -422,11 +545,18 @@ export function SavingsPage() {
   const [transferTarget, setTransferTarget] =
     useState<SavingsAccountView | null>(null);
   const [configOpen, setConfigOpen] = useState(false);
+  const [goalDialog, setGoalDialog] = useState<{
+    goal: GoalView | null;
+  } | null>(null);
 
   const queryClient = useQueryClient();
   const summaryQuery = useQuery({
     queryKey: ["savings", "summary"],
     queryFn: fetchSavingsSummary,
+  });
+  const goalsQuery = useQuery({
+    queryKey: ["savings", "goals"],
+    queryFn: fetchGoals,
   });
   const workspaceQuery = useQuery({
     queryKey: ["workspace"],
@@ -546,6 +676,46 @@ export function SavingsPage() {
     },
   });
 
+  const goalMutation = useMutation({
+    mutationFn: async (input: {
+      goalId: string | null;
+      payload: {
+        name: string;
+        accountId: string;
+        target: string;
+        deadline: string | null;
+      };
+    }) => {
+      if (input.goalId === null) {
+        return createGoal({
+          name: input.payload.name,
+          accountId: input.payload.accountId,
+          target: input.payload.target,
+          ...(input.payload.deadline !== null
+            ? { deadline: input.payload.deadline }
+            : {}),
+        });
+      }
+      return updateGoal(input.goalId, {
+        name: input.payload.name,
+        accountId: input.payload.accountId,
+        target: input.payload.target,
+        deadline: input.payload.deadline,
+      });
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["savings"] });
+      setGoalDialog(null);
+    },
+  });
+
+  const goalDeleteMutation = useMutation({
+    mutationFn: deleteGoal,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["savings"] });
+    },
+  });
+
   // --- Shared-chrome mutations (same wiring as LedgerPage/ReportsPage) ---
 
   const invalidateAfterMovement = () =>
@@ -642,6 +812,25 @@ export function SavingsPage() {
   const summary = summaryQuery.data;
   const recommendation = summary?.recommendation;
   const defaultCurrency = workspace?.defaultCurrency ?? "PEN";
+
+  // T9/S6: goal anchors — every active kind="savings" account (the six
+  // plan accounts plus any user-created ones, deduped).
+  const goalAccounts: { id: string; name: string }[] = [
+    ...accounts
+      .filter((a) => a.kind === "savings")
+      .map((a) => ({ id: a.id, name: a.name })),
+    ...(summary?.accounts ?? [])
+      .filter(
+        (plan) => !accounts.some((existing) => existing.id === plan.accountId),
+      )
+      .map((plan) => ({ id: plan.accountId, name: plan.name })),
+  ];
+  const goals = goalsQuery.data ?? [];
+  const goalMoney = (decimal: string, currency: string) =>
+    formatReportAmount(decimal, currency, i18n.language);
+  const deadlineFormatter = new Intl.DateTimeFormat(i18n.language, {
+    dateStyle: "medium",
+  });
 
   // Transfer sources are the non-savings accounts in the plan currency
   // — the API rejects a cross-currency distribute anyway.
@@ -998,6 +1187,164 @@ export function SavingsPage() {
                   </Table>
                 </TableContainer>
               )}
+
+              {/* T9/S6 — goals anchored to the savings accounts, with
+                  progress = account balance vs target. */}
+              <Paper
+                variant="outlined"
+                sx={{ borderRadius: "12px", px: 1.5, py: 1.25, mt: 2 }}
+              >
+                <Box
+                  sx={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: 1,
+                  }}
+                >
+                  <Typography sx={{ fontWeight: 650, fontSize: 14 }}>
+                    {t("savings.goals.title")}
+                  </Typography>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    onClick={() => {
+                      goalMutation.reset();
+                      setGoalDialog({ goal: null });
+                    }}
+                    sx={desktop ? undefined : { minHeight: 44 }}
+                  >
+                    {t("savings.goals.new")}
+                  </Button>
+                </Box>
+                {goalsQuery.isError ? (
+                  <Alert
+                    severity="error"
+                    sx={{ mt: 1 }}
+                    action={
+                      <Button
+                        color="inherit"
+                        size="small"
+                        onClick={() => void goalsQuery.refetch()}
+                      >
+                        {t("savings.retry")}
+                      </Button>
+                    }
+                  >
+                    {t("savings.goals.loadError")}{" "}
+                    {errorMessage(goalsQuery.error, t)}
+                  </Alert>
+                ) : goals.length === 0 ? (
+                  <Typography
+                    variant="body2"
+                    color="text.secondary"
+                    sx={{ mt: 1 }}
+                  >
+                    {t("savings.goals.empty")}
+                  </Typography>
+                ) : (
+                  <Box sx={{ display: "grid", gap: 1.25, mt: 1.25 }}>
+                    {goals.map((goal) => (
+                      <Box key={goal.id} sx={{ display: "grid", gap: 0.5 }}>
+                        <Box
+                          sx={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            gap: 1,
+                            alignItems: "start",
+                          }}
+                        >
+                          <Box sx={{ minWidth: 0 }}>
+                            <Typography
+                              sx={{ fontWeight: 650, fontSize: 14 }}
+                            >
+                              {goal.name}
+                            </Typography>
+                            <Typography
+                              variant="caption"
+                              color="text.secondary"
+                            >
+                              {goal.accountName}
+                            </Typography>
+                          </Box>
+                          <Box sx={{ display: "flex", flexShrink: 0 }}>
+                            <Button
+                              size="small"
+                              aria-label={t("savings.goals.editNamed", {
+                                name: goal.name,
+                              })}
+                              onClick={() => {
+                                goalMutation.reset();
+                                setGoalDialog({ goal });
+                              }}
+                            >
+                              {t("savings.goals.edit")}
+                            </Button>
+                            <Button
+                              size="small"
+                              color="error"
+                              aria-label={t("savings.goals.deleteNamed", {
+                                name: goal.name,
+                              })}
+                              disabled={goalDeleteMutation.isPending}
+                              onClick={() =>
+                                goalDeleteMutation.mutate(goal.id)
+                              }
+                            >
+                              {t("savings.goals.delete")}
+                            </Button>
+                          </Box>
+                        </Box>
+                        <LinearProgress
+                          variant="determinate"
+                          value={Math.min(
+                            100,
+                            Math.max(0, goal.progressPercent),
+                          )}
+                          sx={{ borderRadius: 1, height: 6 }}
+                        />
+                        <Box
+                          sx={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            gap: 1,
+                          }}
+                        >
+                          <Typography
+                            variant="caption"
+                            sx={{ fontVariantNumeric: "tabular-nums" }}
+                          >
+                            {`${goalMoney(goal.progress, goal.currency)} / ${goalMoney(goal.target, goal.currency)}`}
+                          </Typography>
+                          <Typography
+                            variant="caption"
+                            sx={{ fontVariantNumeric: "tabular-nums" }}
+                          >
+                            {`${goal.progressPercent}%`}
+                          </Typography>
+                        </Box>
+                        {goal.deadline !== null ? (
+                          <Typography
+                            variant="caption"
+                            color="text.secondary"
+                          >
+                            {t("savings.goals.deadlineLabel", {
+                              date: deadlineFormatter.format(
+                                new Date(`${goal.deadline}T00:00:00`),
+                              ),
+                            })}
+                          </Typography>
+                        ) : null}
+                        {goal.reached ? (
+                          <Typography variant="caption" color="success.main">
+                            {t("savings.goals.reached")}
+                          </Typography>
+                        ) : null}
+                      </Box>
+                    ))}
+                  </Box>
+                )}
+              </Paper>
             </>
           ) : null}
         </Box>
@@ -1063,6 +1410,24 @@ export function SavingsPage() {
           onClose={() => setConfigOpen(false)}
           onSave={(targetPercent, percents) =>
             planMutation.mutate({ targetPercent, percents })
+          }
+        />
+      ) : null}
+
+      {goalDialog ? (
+        <GoalDialog
+          goal={goalDialog.goal}
+          accounts={goalAccounts}
+          submitting={goalMutation.isPending}
+          error={
+            goalMutation.error ? errorMessage(goalMutation.error, t) : null
+          }
+          onClose={() => setGoalDialog(null)}
+          onSave={(payload) =>
+            goalMutation.mutate({
+              goalId: goalDialog.goal?.id ?? null,
+              payload,
+            })
           }
         />
       ) : null}
