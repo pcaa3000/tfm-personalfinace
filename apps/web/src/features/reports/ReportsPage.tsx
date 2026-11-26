@@ -53,6 +53,7 @@ import { CategoriesDialog } from "../ledger/CategoriesDialog";
 import { CurrenciesDialog } from "../ledger/CurrenciesDialog";
 import { errorMessage } from "../ledger/errors";
 import { currencyExponentResolver } from "../ledger/format";
+import { ElasticitySection } from "../insights/ElasticitySection";
 import { ForecastSection } from "../insights/ForecastSection";
 import { MobileNav } from "../ledger/MobileNav";
 import { NewMovementDialog } from "../ledger/NewMovementDialog";
@@ -954,7 +955,8 @@ type ReportSectionKey =
   | "categories"
   | "avoidable"
   | "savings"
-  | "forecast";
+  | "forecast"
+  | "elasticity";
 
 /**
  * Reports page (reports-monthly T7, S7, CA-013): the four monthly
@@ -1458,6 +1460,15 @@ export function ReportsPage() {
             enabled={enabled}
             expanded={sectionExpanded("forecast")}
             onToggle={() => toggleSection("forecast")}
+          />
+          {/* analytics-insights T7 (S7): the elasticity view — rigid
+              vs flexible categories — is another report-page section
+              reusing the shared chrome + currency selector. */}
+          <ElasticitySection
+            currency={currency}
+            enabled={enabled}
+            expanded={sectionExpanded("elasticity")}
+            onToggle={() => toggleSection("elasticity")}
           />
         </Box>
       </Box>

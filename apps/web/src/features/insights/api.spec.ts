@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { fetchForecast } from "./api";
+import { fetchElasticity, fetchForecast } from "./api";
 
 const fetchMock = vi.fn<typeof fetch>(
   async () =>
@@ -50,6 +50,35 @@ describe("insights forecast api (analytics-insights T3, S9)", () => {
     setAccessTokenProvider(async () => "token-abc");
     try {
       await fetchForecast({ currency: "PEN", horizonDays: 30 });
+
+      const headers = new Headers(fetchMock.mock.calls[0]?.[1]?.headers);
+      expect(headers.get("authorization")).toBe("Bearer token-abc");
+    } finally {
+      setAccessTokenProvider(null);
+    }
+  });
+});
+
+describe("insights elasticity api (analytics-insights T7, S7)", () => {
+  it("fetches the elasticity view with the currency query param", async () => {
+    await fetchElasticity({ currency: "PEN" });
+
+    expect(calledUrl()).toBe("/api/v1/insights/elasticity?currency=PEN");
+  });
+
+  it("passes lookbackMonths when the caller asks for a deeper window", async () => {
+    await fetchElasticity({ currency: "USD", lookbackMonths: 6 });
+
+    expect(calledUrl()).toBe(
+      "/api/v1/insights/elasticity?currency=USD&lookbackMonths=6",
+    );
+  });
+
+  it("sends the elasticity query through the shared auth path", async () => {
+    const { setAccessTokenProvider } = await import("../ledger/api");
+    setAccessTokenProvider(async () => "token-abc");
+    try {
+      await fetchElasticity({ currency: "PEN" });
 
       const headers = new Headers(fetchMock.mock.calls[0]?.[1]?.headers);
       expect(headers.get("authorization")).toBe("Bearer token-abc");

@@ -75,6 +75,14 @@ vi.mock("./api", () => mocks);
 // insights query is stubbed too — an empty-days forecast resolves into
 // the section's empty state (no error alert, no extra assertions).
 vi.mock("../insights/api", () => ({
+  // analytics-insights T7: the page mounts the elasticity section too
+  // — an empty-categories view resolves into its empty state.
+  fetchElasticity: vi.fn(async () => ({
+    currency: "PEN",
+    window: { from: "2025-10-01", to: "2026-09-30" },
+    lookbackMonths: 12,
+    categories: [],
+  })),
   fetchForecast: vi.fn(async () => ({
     cached: false,
     forecast: {

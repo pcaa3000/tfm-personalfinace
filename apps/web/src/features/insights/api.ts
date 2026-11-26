@@ -93,3 +93,61 @@ export function fetchForecast(query: ForecastQuery): Promise<ForecastResponse> {
   }
   return request<ForecastResponse>(`/insights/forecast?${params.toString()}`);
 }
+
+// --- GET /insights/elasticity (T7, S7) ---------------------------------
+
+/** One observed month of the category — input traceability. */
+export interface ElasticityMonthView {
+  readonly month: string; // YYYY-MM
+  readonly total: string; // decimal string
+}
+
+/** Verified elasticity classification of one expense category. */
+export interface CategoryElasticityView {
+  readonly categoryId: string | null;
+  readonly key: string;
+  readonly label: string;
+  readonly nature: string;
+  readonly elasticity: "rigid" | "semi_flexible" | "flexible";
+  readonly confidence: "insufficient" | "degraded" | "full";
+  /** CV of the monthly totals, percent with 2 decimals — "35.00". */
+  readonly flexibility: string;
+  /** Max plausible monthly reduction — decimal string. */
+  readonly suggestedCutCeiling: string;
+  readonly typicalMonth: string;
+  readonly minMonth: string;
+  readonly maxMonth: string;
+  readonly monthsObserved: number;
+  readonly monthsInWindow: number;
+  readonly months: readonly ElasticityMonthView[];
+}
+
+export interface ElasticityView {
+  readonly currency: string;
+  readonly window: { readonly from: string; readonly to: string };
+  readonly lookbackMonths: number;
+  readonly categories: readonly CategoryElasticityView[];
+}
+
+/** Query for the elasticity endpoint (T7): per-currency only. */
+export interface ElasticityQuery {
+  readonly currency: string;
+  readonly lookbackMonths?: number;
+}
+
+/**
+ * `GET /api/v1/insights/elasticity?currency&lookbackMonths` (T7, S7):
+ * the rigid-vs-flexible classification of every expense category over
+ * the last complete calendar months.
+ */
+export function fetchElasticity(
+  query: ElasticityQuery,
+): Promise<ElasticityView> {
+  const params = new URLSearchParams({ currency: query.currency });
+  if (query.lookbackMonths !== undefined) {
+    params.set("lookbackMonths", String(query.lookbackMonths));
+  }
+  return request<ElasticityView>(
+    `/insights/elasticity?${params.toString()}`,
+  );
+}

@@ -547,6 +547,30 @@ export const en: TranslationShape = {
         date: "Date",
       },
     },
+    elasticity: {
+      title: "Category elasticity",
+      summary_one: "{{count}} category · up to {{amount}}/month cut",
+      summary_other: "{{count}} categories · up to {{amount}}/month cut",
+      empty: "No category spending history for this currency.",
+      classification: {
+        rigid: "Rigid",
+        semi_flexible: "Semi-flexible",
+        flexible: "Flexible",
+      },
+      confidence: {
+        degraded: "partial evidence",
+        insufficient: "no evidence",
+      },
+      table: {
+        category: "Category",
+        elasticity: "Elasticity",
+        flexibility: "Flexibility",
+        typical: "Typical month",
+        min: "Minimum month",
+        cut: "Suggested cut",
+        months: "Months",
+      },
+    },
   },
   savings: {
     title: "Savings plan",

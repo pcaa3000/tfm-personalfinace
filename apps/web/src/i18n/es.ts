@@ -543,6 +543,30 @@ export const es = {
         date: "Fecha",
       },
     },
+    elasticity: {
+      title: "Elasticidad de categorías",
+      summary_one: "{{count}} categoría · corte hasta {{amount}}/mes",
+      summary_other: "{{count}} categorías · corte hasta {{amount}}/mes",
+      empty: "Sin historial de gasto por categoría en esta moneda.",
+      classification: {
+        rigid: "Rígida",
+        semi_flexible: "Semi flexible",
+        flexible: "Flexible",
+      },
+      confidence: {
+        degraded: "evidencia parcial",
+        insufficient: "sin evidencia",
+      },
+      table: {
+        category: "Categoría",
+        elasticity: "Elasticidad",
+        flexibility: "Flexibilidad",
+        typical: "Mes típico",
+        min: "Mes mínimo",
+        cut: "Corte sugerido",
+        months: "Meses",
+      },
+    },
   },
   savings: {
     title: "Plan de ahorro",
