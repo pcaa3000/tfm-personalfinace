@@ -480,6 +480,38 @@ export const savingsPlanAllocations = pgTable(
   ],
 );
 
+/**
+ * On-demand forecast cache (analytics-insights T1, S3): the forecast
+ * payload keyed by (workspaceId, currency, snapshotDate, lastTxHash) —
+ * a new confirmed/voided transaction changes the ledger-head hash and
+ * implicitly invalidates earlier keys, so no explicit eviction exists.
+ * `payload` is the verified structured output (decimal strings, never
+ * floats). No worker dependency: a miss recomputes synchronously.
+ */
+export const forecastSnapshots = pgTable(
+  "insights_forecast_snapshots",
+  {
+    id: text("id").primaryKey(),
+    workspaceId: text("workspaceId").notNull(),
+    currency: text("currency").notNull(),
+    snapshotDate: date("snapshotDate", { mode: "date" }).notNull(),
+    lastTxHash: text("lastTxHash").notNull(),
+    payload: jsonb("payload").notNull(),
+    createdAt: timestamp("createdAt", { mode: "date", precision: 3 })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("insights_forecast_snapshots_workspaceId_idx").on(table.workspaceId),
+    uniqueIndex("insights_forecast_snapshots_key").on(
+      table.workspaceId,
+      table.currency,
+      table.snapshotDate,
+      table.lastTxHash,
+    ),
+  ],
+);
+
 /** Consumer output of the ledger-events queue (S2/S3). */
 export const notifications = pgTable(
   "notifications_notifications",

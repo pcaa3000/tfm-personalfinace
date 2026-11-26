@@ -56,6 +56,9 @@ import { DrizzleCashFlowReportAdapter } from "../modules/reports/infrastructure/
 import { DrizzleExpensesByCategoryReportAdapter } from "../modules/reports/infrastructure/drizzle-expenses-by-category-report.adapter.js";
 import { DrizzleAvoidableExpensesReportAdapter } from "../modules/reports/infrastructure/drizzle-avoidable-expenses-report.adapter.js";
 import { DrizzleMonthlySavingsReportAdapter } from "../modules/reports/infrastructure/drizzle-monthly-savings-report.adapter.js";
+import { DrizzleRecurringFlowsQueryAdapter } from "../modules/insights/infrastructure/drizzle-recurring-flows-query.adapter.js";
+import { DrizzleForecastSnapshotRepository } from "../modules/insights/infrastructure/drizzle-forecast-snapshot.repository.js";
+import { GetRecurringFlowsUseCase } from "../modules/insights/application/get-recurring-flows.use-case.js";
 import { ClosePeriodUseCase } from "../modules/reports/application/close-period.use-case.js";
 import { ListPeriodClosesUseCase } from "../modules/reports/application/list-period-closes.use-case.js";
 import { GetCashFlowReportUseCase } from "../modules/reports/application/get-cash-flow-report.use-case.js";
@@ -493,6 +496,13 @@ export function buildApp(env: AppEnv): BuiltApp {
       clock,
       ids,
     ),
+    // analytics-insights T1 (S1+S3): liquidity radar + the on-demand
+    // forecast snapshot cache (no worker dependency).
+    recurringFlows: new GetRecurringFlowsUseCase(
+      new DrizzleRecurringFlowsQueryAdapter(db),
+      clock,
+    ),
+    forecastSnapshots: new DrizzleForecastSnapshotRepository(db),
     // reports-monthly T10 (S9): the export orchestrates the four
     // reports; exceljs stays behind the XLSX serializer port.
     exportReport: new ExportMonthlyReportUseCase(

@@ -18,6 +18,8 @@ import type { DemoRouteDeps } from "./routes/demo.js";
 import { registerDemoRoutes } from "./routes/demo.js";
 import type { NotificationRouteDeps } from "./routes/notifications.js";
 import { registerNotificationRoutes } from "./routes/notifications.js";
+import type { InsightsRouteDeps } from "./routes/insights.js";
+import { registerInsightsRoutes } from "./routes/insights.js";
 import type { PeriodClosesRouteDeps } from "./routes/period-closes.js";
 import { registerPeriodClosesRoutes } from "./routes/period-closes.js";
 import type { ReceiptRouteDeps } from "./routes/receipts.js";
@@ -45,6 +47,7 @@ export type HonoDeps = TransactionRouteDeps &
   NotificationRouteDeps &
   PeriodClosesRouteDeps &
   ReportsRouteDeps &
+  InsightsRouteDeps &
   SavingsRouteDeps &
   ReceiptRouteDeps &
   VoiceRouteDeps &
@@ -199,6 +202,7 @@ export function createApp(
   registerNotificationRoutes(app, deps);
   registerPeriodClosesRoutes(app, deps);
   registerReportsRoutes(app, deps);
+  registerInsightsRoutes(app, deps);
   registerSavingsRoutes(app, deps);
   registerReceiptRoutes(app, deps);
   registerVoiceRoutes(app, deps);

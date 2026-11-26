@@ -18,7 +18,7 @@ Roadmap document for an advanced analytics layer over confirmed `ledger_transact
 
 | ID | Corte | S# | Ruta | Estado | Commit / Evidencia |
 |----|-------|----|------|--------|--------------------|
-| T1 | F1 — recurring/fixed-variable detection + snapshot cache table | S1, S3 | api | pending | — |
+| T1 | F1 — recurring/fixed-variable detection + snapshot cache table | S1, S3 | api | done | RED 15/16 fail → GREEN 40/40 specs (insights module); suite 1493/1493; typecheck+lint+depcruise 0 viol. Commit: f87ee25 |
 | T2 | F1 — Monte Carlo forecast engine + API endpoint | S2, S3 | api | pending | — |
 | T3 | F1 — forecast timeline UI + Recharts install | S9 | web | pending | — |
 | T4 | F2 — anomaly detectors (price increases, duplicates, spikes) | S4 | api | pending | — |
@@ -37,3 +37,4 @@ Recommended starting cut: **F1** (T1–T3) — detection + cache + Monte Carlo +
 - **L3** (usuario): user expanded the debt scope — debts can be credit card, mortgage, education, auto, business, personal, travel, etc. S6/T6 reformulated: a light debt registry with a `kind` taxonomy plus declared balance/rate/min-installment, instead of only account-level profiles.
 - **L4** (decisión): no-debt path for the LP — without declared debts the optimization reallocates recoverable savings across the emergency floor and savings goals (maximize goal progress); without debts and goals it surfaces the recoverable-savings amount with a "nothing to optimize" state, never an empty recommendation.
 - **L5** (usuario): user chose tangible goals (option B) — a `goal` entity with name, target amount and deadline, each **anchored to the corresponding `kind="savings"` account** (e.g. independizarse → independencia-financiera, compra grande → compras-grandes, vacaciones → año-sabático). T9 added for the entity + CRUD in F3.
+- **L6** (proceso): T1 implementation started under strict TDD — specs before implementation; `GET /api/v1/insights/recurring-flows` (S1) + `insights_forecast_snapshots` table/port/adapter + read route (S3), table named `insights_forecast_snapshots` following the module-prefix naming convention.

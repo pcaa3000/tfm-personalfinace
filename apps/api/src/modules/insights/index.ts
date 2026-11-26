@@ -1,0 +1,33 @@
+// Public API of the insights module (analytics & liquidity radar).
+// Other modules consume use cases and read models exposed here; internal
+// layers (domain/, application/, infrastructure/) are not importable.
+export {
+  resolveLookbackWindow,
+  shiftCalendarMonths,
+  type LookbackWindow,
+} from "./domain/lookback-window.js";
+export {
+  RECURRING_FLOWS_QUERY,
+  type RecurringFlowLine,
+  type RecurringFlowsQueryPort,
+} from "./application/ports/recurring-flows-query.port.js";
+export {
+  FORECAST_SNAPSHOT_REPOSITORY,
+  type ForecastSnapshot,
+  type ForecastSnapshotKey,
+  type ForecastSnapshotRepositoryPort,
+} from "./application/ports/forecast-snapshot-repository.port.js";
+export {
+  DEFAULT_LOOKBACK_MONTHS,
+  MAX_LOOKBACK_MONTHS,
+  GetRecurringFlowsUseCase,
+  type GetRecurringFlowsCommand,
+} from "./application/get-recurring-flows.use-case.js";
+export {
+  FIXED_MAX_AMOUNT_RATIO_PERCENT,
+  FIXED_MIN_OCCURRENCES,
+  toRecurringFlowsView,
+  type RecurringFlowCadence,
+  type RecurringFlowGroupView,
+  type RecurringFlowsView,
+} from "./application/recurring-flows.view.js";
