@@ -481,6 +481,42 @@ describe("envFromProcess — RECEIPT_SCAN_DISPATCHER (receipt-scan-drafts T14, S
   });
 });
 
+describe("envFromProcess — insights narrator (analytics-insights T5, S5)", () => {
+  it("leaves the narrator unset when GEMINI_API_KEY is absent — template fallback is the default", () => {
+    process.env.DATABASE_URL = DATABASE_URL;
+    process.env.AUTH_MODE = "dev";
+
+    const env = envFromProcess();
+
+    expect(env.insights?.gemini).toBeUndefined();
+  });
+
+  it("enables the Gemini narrator with GEMINI_API_KEY and the default model", () => {
+    process.env.DATABASE_URL = DATABASE_URL;
+    process.env.AUTH_MODE = "dev";
+    process.env.GEMINI_API_KEY = "sk-insights";
+
+    const env = envFromProcess();
+
+    expect(env.insights?.gemini).toEqual({
+      apiKey: "sk-insights",
+      model: "gemini-3.5-flash-lite",
+    });
+  });
+
+  it("honours GEMINI_MODEL for the narrator", () => {
+    process.env.DATABASE_URL = DATABASE_URL;
+    process.env.AUTH_MODE = "dev";
+    process.env.GEMINI_API_KEY = "sk-insights";
+    process.env.GEMINI_MODEL = "gemini-custom";
+
+    expect(envFromProcess().insights?.gemini).toEqual({
+      apiKey: "sk-insights",
+      model: "gemini-custom",
+    });
+  });
+});
+
 describe("envFromProcess — voices config (voice-drafts T1, S1+S5)", () => {
   it("defaults VOICE_MAX_BYTES to 5 MiB (S1)", () => {
     process.env.DATABASE_URL = DATABASE_URL;

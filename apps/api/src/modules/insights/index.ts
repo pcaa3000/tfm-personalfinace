@@ -85,3 +85,29 @@ export {
   GetAnomaliesUseCase,
   type GetAnomaliesCommand,
 } from "./application/get-anomalies.use-case.js";
+export {
+  INSIGHT_NARRATOR,
+  type InsightNarratorPort,
+} from "./application/ports/insight-narrator.port.js";
+export {
+  DEFAULT_INSIGHT_LOCALE,
+  INSIGHT_LOCALES,
+  allowedNarrativeNumbers,
+  narrativeNumberTokens,
+  narrativeNumbersFromInput,
+  renderForecastNarrativeTemplate,
+  toForecastNarrativeInput,
+  type ForecastNarrativeInput,
+  type InsightLocale,
+  type NarrativeDayBands,
+  type NarrativeFixedFlow,
+  type NarrativeLowPoint,
+  type NarrativeVariableGroup,
+} from "./application/forecast-narrative.view.js";
+export {
+  GetForecastExplanationUseCase,
+  type ExplanationSource,
+  type ForecastExplanation,
+  type ForecastExplanationResponse,
+  type GetForecastExplanationCommand,
+} from "./application/get-forecast-explanation.use-case.js";

@@ -6,6 +6,7 @@ import type {
 } from "../../modules/identity-workspace/index.js";
 import type {
   AnomaliesView,
+  ForecastExplanationResponse,
   ForecastResponse,
   ForecastSnapshot,
   ForecastView,
@@ -88,6 +89,16 @@ const ANOMALIES_VIEW: AnomaliesView = {
       transactionIds: ["tx-dup-a", "tx-dup-b"],
     },
   ],
+};
+
+const EXPLANATION_RESPONSE: ForecastExplanationResponse = {
+  cached: false,
+  forecast: FORECAST_VIEW,
+  explanation: {
+    locale: "es",
+    source: "template",
+    text: "Tu saldo se mantiene estable.",
+  },
 };
 
 const SNAPSHOT: ForecastSnapshot = {
@@ -194,6 +205,13 @@ function makeDeps(options: { authenticated?: boolean } = {}) {
       execute: vi.fn(
         async (): Promise<Result<AnomaliesView, DomainError>> =>
           ok(ANOMALIES_VIEW),
+      ),
+    },
+    forecastExplanation: {
+      execute: vi.fn(
+        async (): Promise<
+          Result<ForecastExplanationResponse, DomainError>
+        > => ok(EXPLANATION_RESPONSE),
       ),
     },
   };
@@ -534,6 +552,105 @@ describe("GET /api/v1/insights/anomalies", () => {
   });
 });
 
+describe("GET /api/v1/insights/forecast/explanation", () => {
+  it("returns 200 with {cached, forecast, explanation}", async () => {
+    const deps = makeDeps();
+    const app = createApp(deps);
+
+    const res = await app.request(
+      "/api/v1/insights/forecast/explanation?currency=EUR&horizonDays=30&locale=es",
+    );
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual(EXPLANATION_RESPONSE);
+  });
+
+  it("passes currency, horizonDays, locale and the server-resolved timezone to the use case", async () => {
+    const deps = makeDeps();
+    const app = createApp(deps);
+
+    await app.request(
+      "/api/v1/insights/forecast/explanation?currency=PEN&horizonDays=60&locale=en",
+    );
+
+    expect(deps.forecastExplanation.execute).toHaveBeenCalledWith({
+      workspaceId: WS,
+      currency: "PEN",
+      horizonDays: 60,
+      locale: "en",
+      timezone: "UTC",
+    });
+  });
+
+  it("omits horizonDays and locale when the client omits them", async () => {
+    const deps = makeDeps();
+    const app = createApp(deps);
+
+    const res = await app.request(
+      "/api/v1/insights/forecast/explanation?currency=EUR",
+    );
+
+    expect(res.status).toBe(200);
+    expect(deps.forecastExplanation.execute).toHaveBeenCalledWith({
+      workspaceId: WS,
+      currency: "EUR",
+      timezone: "UTC",
+    });
+  });
+
+  it("rejects requests without an authenticated caller", async () => {
+    const deps = makeDeps({ authenticated: false });
+    const app = createApp(deps);
+
+    const res = await app.request(
+      "/api/v1/insights/forecast/explanation?currency=EUR",
+    );
+
+    expect(res.status).toBe(401);
+    expect(deps.forecastExplanation.execute).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["missing currency", "horizonDays=30"],
+    ["invalid currency length", "currency=EU"],
+    ["non-integer horizonDays", "currency=EUR&horizonDays=1.5"],
+    ["zero horizonDays", "currency=EUR&horizonDays=0"],
+    ["horizonDays above the cap", "currency=EUR&horizonDays=121"],
+    ["empty locale", "currency=EUR&locale="],
+    ["over-long locale", "currency=EUR&locale=abcdefghi"],
+  ])("responds 400 INVALID_QUERY when %s", async (_label, query) => {
+    const deps = makeDeps();
+    const app = createApp(deps);
+
+    const res = await app.request(
+      `/api/v1/insights/forecast/explanation?${query}`,
+    );
+
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { code: string };
+    expect(body.code).toBe("INVALID_QUERY");
+    expect(deps.forecastExplanation.execute).not.toHaveBeenCalled();
+  });
+
+  it("maps a domain LOCALE_INVALID to the {code, message} envelope", async () => {
+    const deps = makeDeps();
+    deps.forecastExplanation.execute.mockResolvedValue(
+      err(new DomainError("LOCALE_INVALID", "locale must be es or en")),
+    );
+    const app = createApp(deps);
+
+    const res = await app.request(
+      "/api/v1/insights/forecast/explanation?currency=EUR&locale=fr",
+    );
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({
+      code: "LOCALE_INVALID",
+      message: "locale must be es or en",
+    });
+  });
+});
+
 describe("insights routes when deps are absent", () => {
   it("does not mount the endpoints (fail-closed 404)", async () => {
     const deps = makeDeps();
@@ -542,6 +659,7 @@ describe("insights routes when deps are absent", () => {
       forecastSnapshots: _fs,
       forecast: _f,
       anomalies: _a,
+      forecastExplanation: _fe,
       ...rest
     } = deps;
     const app = createApp(rest);
@@ -558,10 +676,14 @@ describe("insights routes when deps are absent", () => {
     const anomalies = await app.request(
       "/api/v1/insights/anomalies?currency=EUR",
     );
+    const explanation = await app.request(
+      "/api/v1/insights/forecast/explanation?currency=EUR",
+    );
 
     expect(flows.status).toBe(404);
     expect(snap.status).toBe(404);
     expect(forecast.status).toBe(404);
     expect(anomalies.status).toBe(404);
+    expect(explanation.status).toBe(404);
   });
 });

@@ -4,6 +4,7 @@ import { z } from "zod";
 import type {
   ForecastSnapshotRepositoryPort,
   GetAnomaliesUseCase,
+  GetForecastExplanationUseCase,
   GetForecastUseCase,
   GetRecurringFlowsUseCase,
 } from "../../modules/insights/index.js";
@@ -40,6 +41,15 @@ const forecastQuerySchema = z.object({
   horizonDays: z.coerce.number().int().min(1).max(120).optional(),
 });
 
+// T5 (S5): same forecast filters plus `locale` — the route only
+// guarantees a sane string reaches the use case, which owns the
+// es|en membership rule (LOCALE_INVALID).
+const forecastExplanationQuerySchema = z.object({
+  currency: z.string().length(3),
+  horizonDays: z.coerce.number().int().min(1).max(120).optional(),
+  locale: z.string().min(2).max(8).optional(),
+});
+
 function toHttpError(error: DomainError): HttpError {
   return new HttpError(400, {
     code: error.code,
@@ -55,6 +65,10 @@ export interface InsightsRouteDeps extends AuthDeps {
   >;
   readonly forecast?: Pick<GetForecastUseCase, "execute">;
   readonly anomalies?: Pick<GetAnomaliesUseCase, "execute">;
+  readonly forecastExplanation?: Pick<
+    GetForecastExplanationUseCase,
+    "execute"
+  >;
 }
 
 /**
@@ -153,6 +167,41 @@ export function registerInsightsRoutes(
         ...(parsed.data.horizonDays === undefined
           ? {}
           : { horizonDays: parsed.data.horizonDays }),
+      });
+      if (!result.ok) {
+        throw toHttpError(result.error);
+      }
+      return c.json(result.value);
+    });
+  }
+
+  const forecastExplanation = deps.forecastExplanation;
+  if (forecastExplanation) {
+    // T5 (S5): forecast + LLM narrative — the LLM only translates
+    // verified figures; the template fallback keeps the endpoint
+    // up without a provider.
+    app.get("/api/v1/insights/forecast/explanation", auth, async (c) => {
+      const parsed = forecastExplanationQuerySchema.safeParse(
+        c.req.query(),
+      );
+      if (!parsed.success) {
+        throw new HttpError(400, {
+          code: "INVALID_QUERY",
+          message: "Invalid forecast explanation filters",
+          details: sanitizeZodIssues(parsed.error.issues),
+        });
+      }
+      const { workspace } = authContext(c);
+      const result = await forecastExplanation.execute({
+        workspaceId: workspace.workspaceId,
+        currency: parsed.data.currency,
+        timezone: workspace.timezone,
+        ...(parsed.data.horizonDays === undefined
+          ? {}
+          : { horizonDays: parsed.data.horizonDays }),
+        ...(parsed.data.locale === undefined
+          ? {}
+          : { locale: parsed.data.locale }),
       });
       if (!result.ok) {
         throw toHttpError(result.error);

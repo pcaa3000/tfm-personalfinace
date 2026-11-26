@@ -62,6 +62,9 @@ import { DrizzleLedgerHeadAdapter } from "../modules/insights/infrastructure/dri
 import { GetRecurringFlowsUseCase } from "../modules/insights/application/get-recurring-flows.use-case.js";
 import { GetForecastUseCase } from "../modules/insights/application/get-forecast.use-case.js";
 import { GetAnomaliesUseCase } from "../modules/insights/application/get-anomalies.use-case.js";
+import { GetForecastExplanationUseCase } from "../modules/insights/application/get-forecast-explanation.use-case.js";
+import { GeminiInsightNarratorAdapter } from "../modules/insights/infrastructure/gemini-insight-narrator.adapter.js";
+import type { InsightNarratorPort } from "../modules/insights/application/ports/insight-narrator.port.js";
 import { ClosePeriodUseCase } from "../modules/reports/application/close-period.use-case.js";
 import { ListPeriodClosesUseCase } from "../modules/reports/application/list-period-closes.use-case.js";
 import { GetCashFlowReportUseCase } from "../modules/reports/application/get-cash-flow-report.use-case.js";
@@ -234,6 +237,25 @@ export interface AppEnv {
     readonly maxBytes: number;
     readonly draftDispatcher: VoiceDraftDispatcherEnv;
   };
+  /**
+   * analytics-insights T5 (S5): the forecast explanation layer. Unlike
+   * the voice/receipt pipelines the LLM is OPTIONAL here — without
+   * GEMINI_API_KEY the endpoint still answers via the deterministic
+   * template fallback, so no env var is ever required for this.
+   */
+  readonly insights?: {
+    /** Present when GEMINI_API_KEY is set — enables the LLM narrator. */
+    readonly gemini?: {
+      readonly apiKey: string;
+      readonly model: string;
+    };
+    /**
+     * Test seam: specs inject a fake InsightNarratorPort instead of
+     * the real Gemini adapter. Unset → Gemini adapter when `gemini`
+     * config exists, otherwise the template-only path.
+     */
+    readonly narrator?: InsightNarratorPort;
+  };
 }
 
 export interface BuiltApp {
@@ -327,6 +349,29 @@ export function buildApp(env: AppEnv): BuiltApp {
     ids,
   );
   const createCategory = new CreateCategoryUseCase(categories, ids);
+
+  // analytics-insights T2+T4+T5: shared instances — the forecast use
+  // case (S2+S3) feeds the explanation orchestrator verbatim, the
+  // anomalies use case (S4) enriches the narrative input, and the
+  // narrator port (S5) is the Gemini adapter when a key exists,
+  // otherwise the use case's template fallback carries the endpoint.
+  const forecast = new GetForecastUseCase(
+    new DrizzleRecurringFlowsQueryAdapter(db),
+    new DrizzleBalanceAdapter(db),
+    new DrizzleLedgerHeadAdapter(db),
+    new DrizzleForecastSnapshotRepository(db),
+    fileHasher,
+    clock,
+  );
+  const anomalies = new GetAnomaliesUseCase(
+    new DrizzleRecurringFlowsQueryAdapter(db),
+    clock,
+  );
+  const insightNarrator: InsightNarratorPort | null =
+    env.insights?.narrator ??
+    (env.insights?.gemini
+      ? new GeminiInsightNarratorAdapter(env.insights.gemini)
+      : null);
 
   // savings-plan-accounts T1–T4 (S1–S6): plan persistence + activity
   // reads + the three use cases. The distribution runner executes the
@@ -509,19 +554,17 @@ export function buildApp(env: AppEnv): BuiltApp {
     // analytics-insights T2 (S2+S3): Monte Carlo forecast + the
     // ledger-head-keyed snapshot cache (recompute synchronously on a
     // miss — still no worker dependency).
-    forecast: new GetForecastUseCase(
-      new DrizzleRecurringFlowsQueryAdapter(db),
-      new DrizzleBalanceAdapter(db),
-      new DrizzleLedgerHeadAdapter(db),
-      new DrizzleForecastSnapshotRepository(db),
-      fileHasher,
-      clock,
-    ),
+    forecast,
     // analytics-insights T4 (S4): anomaly detection over the same T1
     // confirmed-flow universe — flagged, never removed.
-    anomalies: new GetAnomaliesUseCase(
-      new DrizzleRecurringFlowsQueryAdapter(db),
-      clock,
+    anomalies,
+    // analytics-insights T5 (S5): forecast explanation — the LLM only
+    // narrates verified figures; the template fallback keeps the
+    // endpoint working with no key and on provider errors.
+    forecastExplanation: new GetForecastExplanationUseCase(
+      forecast,
+      anomalies,
+      insightNarrator,
     ),
     // reports-monthly T10 (S9): the export orchestrates the four
     // reports; exceljs stays behind the XLSX serializer port.
@@ -751,6 +794,7 @@ export function envFromProcess(): AppEnv {
       security,
       receipts,
       voices,
+      insights: insightsFromProcess(),
       ...(process.env.DEMO_SUBJECT
         ? { demoSubject: process.env.DEMO_SUBJECT }
         : {}),
@@ -773,6 +817,7 @@ export function envFromProcess(): AppEnv {
       security,
       receipts,
       voices,
+      insights: insightsFromProcess(),
       demoSubject: process.env.DEMO_SUBJECT || "demo-maria",
     };
   }
@@ -925,6 +970,25 @@ export function createReceiptStorage(
  * `RECEIPT_STORAGE_DIR` and the `S3_*`/`RECEIPT_S3_BUCKET` credentials
  * already cover both modules.
  */
+/**
+ * Insights narrator env (analytics-insights T5, S5): GEMINI_API_KEY
+ * enables the Gemini narration adapter; its ABSENCE is the supported
+ * template-fallback mode, not a boot error — unlike the voice/receipt
+ * inline dispatchers this key is never required.
+ */
+function insightsFromProcess(): NonNullable<AppEnv["insights"]> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    return {};
+  }
+  return {
+    gemini: {
+      apiKey,
+      model: process.env.GEMINI_MODEL ?? GEMINI_DEFAULT_MODEL,
+    },
+  };
+}
+
 function voicesFromProcess(): AppEnv["voices"] {
   return {
     maxBytes: parsePositiveInt(
