@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { fetchElasticity, fetchForecast } from "./api";
+import {
+  evaluateScenario,
+  fetchElasticity,
+  fetchForecast,
+} from "./api";
 
 const fetchMock = vi.fn<typeof fetch>(
   async () =>
@@ -79,6 +83,62 @@ describe("insights elasticity api (analytics-insights T7, S7)", () => {
     setAccessTokenProvider(async () => "token-abc");
     try {
       await fetchElasticity({ currency: "PEN" });
+
+      const headers = new Headers(fetchMock.mock.calls[0]?.[1]?.headers);
+      expect(headers.get("authorization")).toBe("Bearer token-abc");
+    } finally {
+      setAccessTokenProvider(null);
+    }
+  });
+});
+
+describe("insights scenario api (analytics-insights T8, S8)", () => {
+  it("posts the scenario definition to /insights/scenarios", async () => {
+    await evaluateScenario({
+      currency: "PEN",
+      horizonMonths: 6,
+      installments: [
+        {
+          label: "laptop",
+          amount: "1200.00",
+          installments: 12,
+          startMonth: "2026-11",
+        },
+      ],
+      cuts: [{ category: "restaurants", percent: 25, durationMonths: 4 }],
+    });
+
+    expect(calledUrl()).toBe("/api/v1/insights/scenarios");
+    const init = fetchMock.mock.calls[0]?.[1];
+    expect(init?.method).toBe("POST");
+    expect(JSON.parse(String(init?.body))).toEqual({
+      currency: "PEN",
+      horizonMonths: 6,
+      installments: [
+        {
+          label: "laptop",
+          amount: "1200.00",
+          installments: 12,
+          startMonth: "2026-11",
+        },
+      ],
+      cuts: [{ category: "restaurants", percent: 25, durationMonths: 4 }],
+    });
+  });
+
+  it("posts a bare currency when the scenario is empty (baseline)", async () => {
+    await evaluateScenario({ currency: "EUR" });
+
+    const init = fetchMock.mock.calls[0]?.[1];
+    expect(init?.method).toBe("POST");
+    expect(JSON.parse(String(init?.body))).toEqual({ currency: "EUR" });
+  });
+
+  it("sends the scenario query through the shared auth path", async () => {
+    const { setAccessTokenProvider } = await import("../ledger/api");
+    setAccessTokenProvider(async () => "token-abc");
+    try {
+      await evaluateScenario({ currency: "PEN" });
 
       const headers = new Headers(fetchMock.mock.calls[0]?.[1]?.headers);
       expect(headers.get("authorization")).toBe("Bearer token-abc");

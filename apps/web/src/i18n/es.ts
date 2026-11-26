@@ -567,6 +567,51 @@ export const es = {
         months: "Meses",
       },
     },
+    // analytics-insights T8 (S8): counterfactual scenario simulator.
+    scenario: {
+      title: "Simulador de escenarios",
+      intro:
+        "¿Qué pasaría si…? Proyectá una compra en cuotas y/o cortes de gasto contra tu histórico.",
+      hint: "Definí cuotas y/o cortes y evaluá el impacto mes a mes.",
+      evaluate: "Evaluar escenario",
+      evaluating: "Evaluando…",
+      horizon: "Horizonte",
+      horizonOption: "{{months}} meses",
+      viable: "Viable",
+      breachSummary: "Rompe el fondo de emergencia en {{month}}",
+      baseline: "Neto mensual {{net}} · fondo {{floor}}",
+      clamped:
+        "{{label}}: pedido −{{requested}} → aplicado −{{applied}} (techo {{ceiling}})",
+      empty: "Sin meses proyectados.",
+      status: {
+        viable: "Viable",
+        belowFloor: "Bajo el fondo",
+        belowZero: "Saldo negativo",
+      },
+      plan: {
+        label: "Concepto",
+        amount: "Importe",
+        installments: "Cuotas",
+        startMonth: "Mes de inicio",
+        defaultLabel: "Compra",
+      },
+      cut: {
+        category: "Categoría",
+        percent: "Corte %",
+        months: "Meses de corte",
+        add: "Añadir corte",
+        none: "Sin categoría",
+        ceilingHint: "techo sugerido {{amount}}/mes",
+        entry: "{{label}} −{{percent}}% × {{months}} meses",
+      },
+      table: {
+        month: "Mes",
+        balance: "Saldo",
+        delta: "Δ",
+        status: "Estado",
+        attribution: "Atribución",
+      },
+    },
   },
   savings: {
     title: "Plan de ahorro",

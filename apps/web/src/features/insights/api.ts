@@ -151,3 +151,115 @@ export function fetchElasticity(
     `/insights/elasticity?${params.toString()}`,
   );
 }
+
+// --- POST /insights/scenarios (T8, S8) ----------------------------------
+
+/** One proposed installment purchase ("buy in 6 vs 12 installments"). */
+export interface ScenarioInstallmentPlanInput {
+  readonly label: string;
+  /** Total purchase amount as a decimal string (INV-DIN-03). */
+  readonly amount: string;
+  readonly installments: number;
+  /** First installment month, YYYY-MM. */
+  readonly startMonth: string;
+}
+
+/** One proposed per-category expense cut ("restaurants -25% for 4 months"). */
+export interface ScenarioCategoryCutInput {
+  /** Elasticity category key — the T7 surface's `key` field. */
+  readonly category: string;
+  readonly percent: number;
+  readonly durationMonths: number;
+}
+
+export interface ScenarioEvaluationBody {
+  readonly currency: string;
+  readonly horizonMonths?: number;
+  readonly installments?: readonly ScenarioInstallmentPlanInput[];
+  readonly cuts?: readonly ScenarioCategoryCutInput[];
+}
+
+export interface ScenarioAttributionView {
+  readonly source: "installment" | "cut";
+  readonly key: string;
+  readonly label: string;
+  /** Signed decimal-string cumulative contribution to the delta. */
+  readonly delta: string;
+}
+
+export interface ScenarioPaymentView {
+  readonly month: string;
+  readonly amount: string;
+  readonly inHorizon: boolean;
+}
+
+export interface ResolvedPlanView {
+  readonly label: string;
+  readonly amount: string;
+  readonly installments: number;
+  readonly installmentAmount: string;
+  readonly residual: string;
+  readonly startMonth: string;
+  readonly payments: readonly ScenarioPaymentView[];
+}
+
+export interface ResolvedCutView {
+  readonly category: string;
+  readonly label: string;
+  readonly elasticity: "rigid" | "semi_flexible" | "flexible";
+  readonly requestedPercent: number;
+  readonly appliedPercent: number;
+  readonly requestedCut: string;
+  readonly appliedCut: string;
+  readonly cutCeiling: string;
+  readonly clamped: boolean;
+  readonly durationMonths: number;
+  readonly activeMonths: readonly string[];
+}
+
+export interface ScenarioMonthView {
+  readonly month: string;
+  readonly baselineBalance: string;
+  readonly balance: string;
+  readonly delta: string;
+  readonly floorBreached: boolean;
+  readonly belowZero: boolean;
+  readonly attributions: readonly ScenarioAttributionView[];
+}
+
+export interface ScenarioBaselineView {
+  readonly startBalance: string;
+  readonly monthlyIncome: string;
+  readonly monthlyExpense: string;
+  readonly monthlyDebtMinimum: string;
+  readonly floorTarget: string;
+  readonly window: { readonly from: string; readonly to: string };
+  readonly lookbackMonths: number;
+}
+
+/** Verified structured scenario output (see api `scenario.view.ts`). */
+export interface ScenarioEvaluationView {
+  readonly currency: string;
+  readonly startMonth: string;
+  readonly horizonMonths: number;
+  readonly baseline: ScenarioBaselineView;
+  readonly plans: readonly ResolvedPlanView[];
+  readonly cuts: readonly ResolvedCutView[];
+  readonly months: readonly ScenarioMonthView[];
+  readonly viable: boolean;
+  readonly firstBreachedMonth: string | null;
+}
+
+/**
+ * `POST /api/v1/insights/scenarios` (T8, S8): deterministic
+ * counterfactual evaluation — month-by-month viability vs the
+ * emergency floor plus the rule-based feature attribution.
+ */
+export function evaluateScenario(
+  body: ScenarioEvaluationBody,
+): Promise<ScenarioEvaluationView> {
+  return request<ScenarioEvaluationView>("/insights/scenarios", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}

@@ -571,6 +571,51 @@ export const en: TranslationShape = {
         months: "Months",
       },
     },
+    // analytics-insights T8 (S8): counterfactual scenario simulator.
+    scenario: {
+      title: "Scenario simulator",
+      intro:
+        "What if…? Project an installment purchase and/or expense cuts against your history.",
+      hint: "Define installments and/or cuts and evaluate the month-by-month impact.",
+      evaluate: "Evaluate scenario",
+      evaluating: "Evaluating…",
+      horizon: "Horizon",
+      horizonOption: "{{months}} months",
+      viable: "Viable",
+      breachSummary: "Breaks the emergency floor in {{month}}",
+      baseline: "Monthly net {{net}} · floor {{floor}}",
+      clamped:
+        "{{label}}: asked −{{requested}} → applied −{{applied}} (ceiling {{ceiling}})",
+      empty: "No projected months.",
+      status: {
+        viable: "Viable",
+        belowFloor: "Below the floor",
+        belowZero: "Negative balance",
+      },
+      plan: {
+        label: "Label",
+        amount: "Amount",
+        installments: "Installments",
+        startMonth: "Start month",
+        defaultLabel: "Purchase",
+      },
+      cut: {
+        category: "Category",
+        percent: "Cut %",
+        months: "Cut months",
+        add: "Add cut",
+        none: "No category",
+        ceilingHint: "suggested ceiling {{amount}}/month",
+        entry: "{{label}} −{{percent}}% × {{months}} months",
+      },
+      table: {
+        month: "Month",
+        balance: "Balance",
+        delta: "Δ",
+        status: "Status",
+        attribution: "Attribution",
+      },
+    },
   },
   savings: {
     title: "Savings plan",

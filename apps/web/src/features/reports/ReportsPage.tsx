@@ -55,6 +55,7 @@ import { errorMessage } from "../ledger/errors";
 import { currencyExponentResolver } from "../ledger/format";
 import { ElasticitySection } from "../insights/ElasticitySection";
 import { ForecastSection } from "../insights/ForecastSection";
+import { ScenarioSection } from "../insights/ScenarioSection";
 import { MobileNav } from "../ledger/MobileNav";
 import { NewMovementDialog } from "../ledger/NewMovementDialog";
 import { createTransactionOrQueue } from "../ledger/offline/create-or-queue";
@@ -956,7 +957,8 @@ type ReportSectionKey =
   | "avoidable"
   | "savings"
   | "forecast"
-  | "elasticity";
+  | "elasticity"
+  | "scenario";
 
 /**
  * Reports page (reports-monthly T7, S7, CA-013): the four monthly
@@ -1469,6 +1471,15 @@ export function ReportsPage() {
             enabled={enabled}
             expanded={sectionExpanded("elasticity")}
             onToggle={() => toggleSection("elasticity")}
+          />
+          {/* analytics-insights T8 (S8): the counterfactual scenario
+              simulator — same section chrome + currency selector; the
+              cut picker reuses the elasticity query cache. */}
+          <ScenarioSection
+            currency={currency}
+            enabled={enabled}
+            expanded={sectionExpanded("scenario")}
+            onToggle={() => toggleSection("scenario")}
           />
         </Box>
       </Box>

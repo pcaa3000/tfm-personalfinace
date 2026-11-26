@@ -103,6 +103,9 @@ vi.mock("../insights/api", () => ({
       probabilityBelowZero: "0.0000",
     },
   })),
+  // analytics-insights T8: the page mounts the scenario section too —
+  // it stays inert until the user evaluates (no fetch on mount).
+  evaluateScenario: vi.fn(),
 }));
 
 const PERIOD: ReportPeriod = {
