@@ -111,3 +111,66 @@ export {
   type ForecastExplanationResponse,
   type GetForecastExplanationCommand,
 } from "./application/get-forecast-explanation.use-case.js";
+export {
+  Debt,
+  DEBT_KINDS,
+  DEBT_RATE_MAX_UNITS,
+  type CreateDebtInput,
+  type DebtKind,
+  type DebtState,
+  type ReviseDebtInput,
+} from "./domain/debt.js";
+export {
+  optimizeSavingsSurplus,
+  type DebtAllocationResult,
+  type GoalAllocationResult,
+  type OptimizationPlan,
+  type OptimizeSurplusInput,
+  type OptimizerDebtInput,
+  type OptimizerGoalInput,
+} from "./domain/debt-optimizer.js";
+export {
+  DEBT_REPOSITORY,
+  type DebtRepositoryPort,
+} from "./application/ports/debt-repository.port.js";
+export {
+  DEBT_ACCOUNT_LISTER,
+  LINKABLE_DEBT_ACCOUNT_KINDS,
+  type DebtAccountListerPort,
+  type DebtAccountRef,
+} from "./application/ports/debt-account-directory.port.js";
+export {
+  debtAccountNameOf,
+  formatPercentUnits,
+  toDebtView,
+  type DebtView,
+} from "./application/debt.view.js";
+export {
+  CreateDebtUseCase,
+  type CreateDebtCommand,
+} from "./application/create-debt.use-case.js";
+export {
+  UpdateDebtUseCase,
+  type UpdateDebtCommand,
+} from "./application/update-debt.use-case.js";
+export {
+  ListDebtsUseCase,
+  type ListDebtsCommand,
+} from "./application/list-debts.use-case.js";
+export {
+  DeleteDebtUseCase,
+  type DeleteDebtCommand,
+} from "./application/delete-debt.use-case.js";
+export {
+  toOptimizationView,
+  type OptimizationDebtAllocationView,
+  type OptimizationDebtInputView,
+  type OptimizationGoalAllocationView,
+  type OptimizationGoalInputView,
+  type OptimizationGoalLine,
+  type OptimizationView,
+} from "./application/optimization.view.js";
+export {
+  GetOptimizationUseCase,
+  type GetOptimizationCommand,
+} from "./application/get-optimization.use-case.js";

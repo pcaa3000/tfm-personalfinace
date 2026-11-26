@@ -11,6 +11,7 @@ import {
   accounts,
   categories,
   currencies,
+  insightsDebts,
   ledgerTransactions,
   voiceConsents,
   workspaces,
@@ -184,6 +185,12 @@ export async function cleanE2eData(marker: string): Promise<void> {
     await db
       .delete(voiceConsents)
       .where(inArray(voiceConsents.workspaceId, ids));
+    // analytics-insights T6 (S6): debt-registry rows of e2e workspaces —
+    // the linkedAccountId FK is ON DELETE SET NULL, so account cleanup
+    // does not cascade them.
+    await db
+      .delete(insightsDebts)
+      .where(inArray(insightsDebts.workspaceId, ids));
     await db
       .delete(workspaces)
       .where(like(workspaces.identityKey, `%${marker}%`));

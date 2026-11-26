@@ -1,12 +1,18 @@
 import type { Hono } from "hono";
 import { z } from "zod";
 
-import type {
-  ForecastSnapshotRepositoryPort,
-  GetAnomaliesUseCase,
-  GetForecastExplanationUseCase,
-  GetForecastUseCase,
-  GetRecurringFlowsUseCase,
+import {
+  DEBT_KINDS,
+  type CreateDebtUseCase,
+  type DeleteDebtUseCase,
+  type ForecastSnapshotRepositoryPort,
+  type GetAnomaliesUseCase,
+  type GetForecastExplanationUseCase,
+  type GetForecastUseCase,
+  type GetOptimizationUseCase,
+  type GetRecurringFlowsUseCase,
+  type ListDebtsUseCase,
+  type UpdateDebtUseCase,
 } from "../../modules/insights/index.js";
 import { DomainError } from "../../modules/shared-kernel/index.js";
 import {
@@ -50,8 +56,50 @@ const forecastExplanationQuerySchema = z.object({
   locale: z.string().min(2).max(8).optional(),
 });
 
+// T6 (S6): debt registry + optimize query. Money fields are decimal
+// strings at the boundary (INV-DIN-02/03); the annual rate is a
+// percent number with the shared 0.01-unit scale (validated by the
+// use case via percentToUnits). `linkedAccountId` is nullable —
+// null relinks/clears on PATCH.
+const createDebtSchema = z.object({
+  kind: z.enum(DEBT_KINDS),
+  name: z.string().min(1).max(64),
+  balance: z.string().min(1).max(48),
+  annualRatePercent: z.number().min(0).max(100),
+  minInstallment: z.string().min(1).max(48),
+  currency: z.string().length(3),
+  linkedAccountId: z.string().min(1).nullable().optional(),
+});
+
+const updateDebtSchema = z
+  .object({
+    kind: z.enum(DEBT_KINDS).optional(),
+    name: z.string().min(1).max(64).optional(),
+    balance: z.string().min(1).max(48).optional(),
+    annualRatePercent: z.number().min(0).max(100).optional(),
+    minInstallment: z.string().min(1).max(48).optional(),
+    linkedAccountId: z.string().min(1).nullable().optional(),
+  })
+  .refine(
+    (data) =>
+      data.kind !== undefined ||
+      data.name !== undefined ||
+      data.balance !== undefined ||
+      data.annualRatePercent !== undefined ||
+      data.minInstallment !== undefined ||
+      data.linkedAccountId !== undefined,
+  );
+
+const optimizeQuerySchema = z.object({
+  currency: z.string().length(3),
+});
+
 function toHttpError(error: DomainError): HttpError {
-  return new HttpError(400, {
+  // Same envelope policy as the other route files (T6): *_NOT_FOUND
+  // codes map to 404 — no existing insights error uses the suffix, so
+  // the read endpoints keep their previous 400 mapping.
+  const notFound = error.code.endsWith("_NOT_FOUND");
+  return new HttpError(notFound ? 404 : 400, {
     code: error.code,
     message: error.message,
   });
@@ -69,6 +117,15 @@ export interface InsightsRouteDeps extends AuthDeps {
     GetForecastExplanationUseCase,
     "execute"
   >;
+  // analytics-insights T6 (S6): the declared-debt registry lives under
+  // /api/v1/insights/debts — debts exist to feed the LP optimizer, so
+  // they extend THIS feature surface (the same call goals made for
+  // /api/v1/savings/goals) instead of a parallel /api/v1/debts one.
+  readonly listDebts?: Pick<ListDebtsUseCase, "execute">;
+  readonly createDebt?: Pick<CreateDebtUseCase, "execute">;
+  readonly updateDebt?: Pick<UpdateDebtUseCase, "execute">;
+  readonly deleteDebt?: Pick<DeleteDebtUseCase, "execute">;
+  readonly getOptimization?: Pick<GetOptimizationUseCase, "execute">;
 }
 
 /**
@@ -202,6 +259,129 @@ export function registerInsightsRoutes(
         ...(parsed.data.locale === undefined
           ? {}
           : { locale: parsed.data.locale }),
+      });
+      if (!result.ok) {
+        throw toHttpError(result.error);
+      }
+      return c.json(result.value);
+    });
+  }
+
+  if (deps.listDebts) {
+    const listDebts = deps.listDebts;
+    app.get("/api/v1/insights/debts", auth, async (c) => {
+      const { workspace } = authContext(c);
+      return c.json(
+        await listDebts.execute({ workspaceId: workspace.workspaceId }),
+      );
+    });
+  }
+
+  if (deps.createDebt) {
+    const createDebt = deps.createDebt;
+    app.post("/api/v1/insights/debts", auth, async (c) => {
+      const parsed = createDebtSchema.safeParse(
+        await c.req.json().catch(() => undefined),
+      );
+      if (!parsed.success) {
+        throw new HttpError(400, {
+          code: "INVALID_BODY",
+          message: "Invalid debt payload",
+          details: sanitizeZodIssues(parsed.error.issues),
+        });
+      }
+      const { workspace } = authContext(c);
+      const result = await createDebt.execute({
+        workspaceId: workspace.workspaceId,
+        kind: parsed.data.kind,
+        name: parsed.data.name,
+        balance: parsed.data.balance,
+        annualRatePercent: parsed.data.annualRatePercent,
+        minInstallment: parsed.data.minInstallment,
+        currency: parsed.data.currency,
+        ...(parsed.data.linkedAccountId !== undefined
+          ? { linkedAccountId: parsed.data.linkedAccountId }
+          : {}),
+      });
+      if (!result.ok) {
+        throw toHttpError(result.error);
+      }
+      return c.json(result.value, 201);
+    });
+  }
+
+  if (deps.updateDebt) {
+    const updateDebt = deps.updateDebt;
+    app.patch("/api/v1/insights/debts/:id", auth, async (c) => {
+      const parsed = updateDebtSchema.safeParse(
+        await c.req.json().catch(() => undefined),
+      );
+      if (!parsed.success) {
+        throw new HttpError(400, {
+          code: "INVALID_BODY",
+          message: "Invalid debt revision payload",
+          details: sanitizeZodIssues(parsed.error.issues),
+        });
+      }
+      const { workspace } = authContext(c);
+      const result = await updateDebt.execute({
+        workspaceId: workspace.workspaceId,
+        debtId: c.req.param("id"),
+        ...(parsed.data.kind !== undefined ? { kind: parsed.data.kind } : {}),
+        ...(parsed.data.name !== undefined ? { name: parsed.data.name } : {}),
+        ...(parsed.data.balance !== undefined
+          ? { balance: parsed.data.balance }
+          : {}),
+        ...(parsed.data.annualRatePercent !== undefined
+          ? { annualRatePercent: parsed.data.annualRatePercent }
+          : {}),
+        ...(parsed.data.minInstallment !== undefined
+          ? { minInstallment: parsed.data.minInstallment }
+          : {}),
+        ...(parsed.data.linkedAccountId !== undefined
+          ? { linkedAccountId: parsed.data.linkedAccountId }
+          : {}),
+      });
+      if (!result.ok) {
+        throw toHttpError(result.error);
+      }
+      return c.json(result.value);
+    });
+  }
+
+  if (deps.deleteDebt) {
+    const deleteDebt = deps.deleteDebt;
+    app.delete("/api/v1/insights/debts/:id", auth, async (c) => {
+      const { workspace } = authContext(c);
+      const result = await deleteDebt.execute({
+        workspaceId: workspace.workspaceId,
+        debtId: c.req.param("id"),
+      });
+      if (!result.ok) {
+        throw toHttpError(result.error);
+      }
+      return c.body(null, 204);
+    });
+  }
+
+  const getOptimization = deps.getOptimization;
+  if (getOptimization) {
+    // T6 (S6): the LP allocation plan + full input traceability — a
+    // read over verified figures, never a mutation.
+    app.get("/api/v1/insights/optimize", auth, async (c) => {
+      const parsed = optimizeQuerySchema.safeParse(c.req.query());
+      if (!parsed.success) {
+        throw new HttpError(400, {
+          code: "INVALID_QUERY",
+          message: "Invalid optimization filters",
+          details: sanitizeZodIssues(parsed.error.issues),
+        });
+      }
+      const { workspace } = authContext(c);
+      const result = await getOptimization.execute({
+        workspaceId: workspace.workspaceId,
+        currency: parsed.data.currency,
+        timezone: workspace.timezone,
       });
       if (!result.ok) {
         throw toHttpError(result.error);

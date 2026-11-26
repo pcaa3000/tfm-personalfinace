@@ -550,6 +550,50 @@ export const forecastSnapshots = pgTable(
   ],
 );
 
+/**
+ * Declared debt registry (analytics-insights T6, S6 — L3): the user's
+ * own declared balance/rate/minimum-installment profile — no full
+ * amortization entity in MVP. `kind` follows the L3 taxonomy
+ * (credit_card, mortgage, education, auto, business, personal, travel,
+ * other) and drives labels only; the LP treats all kinds uniformly.
+ * `balanceMinor`/`minInstallmentMinor` are integer minor units of
+ * `currency` (INV-DIN-02/03); `annualRatePercentUnits` uses the shared
+ * 0.01-unit scale (10 000 = 100.00%). `linkedAccountId` optionally
+ * anchors the profile to a real `loan`/`credit_card` account — the
+ * workspace/kind invariant lives in the use cases; ON DELETE SET NULL
+ * keeps the declared profile when the account is removed.
+ */
+export const insightsDebts = pgTable(
+  "insights_debts",
+  {
+    id: text("id").primaryKey(),
+    workspaceId: text("workspaceId").notNull(),
+    kind: text("kind").notNull(),
+    name: text("name").notNull(),
+    balanceMinor: bigint("balanceMinor", { mode: "bigint" }).notNull(),
+    annualRatePercentUnits: integer("annualRatePercentUnits").notNull(),
+    minInstallmentMinor: bigint("minInstallmentMinor", {
+      mode: "bigint",
+    }).notNull(),
+    currency: text("currency").notNull(),
+    linkedAccountId: text("linkedAccountId"),
+    createdAt: timestamp("createdAt", { mode: "date", precision: 3 })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updatedAt", { mode: "date", precision: 3 })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("insights_debts_workspaceId_idx").on(table.workspaceId),
+    foreignKey({
+      name: "insights_debts_linkedAccountId_fkey",
+      columns: [table.linkedAccountId],
+      foreignColumns: [accounts.id],
+    }).onDelete("set null").onUpdate("cascade"),
+  ],
+);
+
 /** Consumer output of the ledger-events queue (S2/S3). */
 export const notifications = pgTable(
   "notifications_notifications",

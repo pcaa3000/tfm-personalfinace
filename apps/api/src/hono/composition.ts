@@ -63,6 +63,12 @@ import { GetRecurringFlowsUseCase } from "../modules/insights/application/get-re
 import { GetForecastUseCase } from "../modules/insights/application/get-forecast.use-case.js";
 import { GetAnomaliesUseCase } from "../modules/insights/application/get-anomalies.use-case.js";
 import { GetForecastExplanationUseCase } from "../modules/insights/application/get-forecast-explanation.use-case.js";
+import { CreateDebtUseCase } from "../modules/insights/application/create-debt.use-case.js";
+import { UpdateDebtUseCase } from "../modules/insights/application/update-debt.use-case.js";
+import { ListDebtsUseCase } from "../modules/insights/application/list-debts.use-case.js";
+import { DeleteDebtUseCase } from "../modules/insights/application/delete-debt.use-case.js";
+import { GetOptimizationUseCase } from "../modules/insights/application/get-optimization.use-case.js";
+import { DrizzleDebtRepository } from "../modules/insights/infrastructure/drizzle-debt.repository.js";
 import { GeminiInsightNarratorAdapter } from "../modules/insights/infrastructure/gemini-insight-narrator.adapter.js";
 import type { InsightNarratorPort } from "../modules/insights/application/ports/insight-narrator.port.js";
 import { ClosePeriodUseCase } from "../modules/reports/application/close-period.use-case.js";
@@ -372,6 +378,12 @@ export function buildApp(env: AppEnv): BuiltApp {
     new DrizzleRecurringFlowsQueryAdapter(db),
     clock,
   );
+  // analytics-insights T1 (S1): shared with the T6 optimizer (the
+  // radar's fixed-expense groups feed the emergency-floor target).
+  const recurringFlows = new GetRecurringFlowsUseCase(
+    new DrizzleRecurringFlowsQueryAdapter(db),
+    clock,
+  );
   const insightNarrator: InsightNarratorPort | null =
     env.insights?.narrator ??
     (env.insights?.gemini
@@ -386,6 +398,8 @@ export function buildApp(env: AppEnv): BuiltApp {
   const savingsPlans = new DrizzleSavingsPlanRepository(db);
   const savingsActivity = new DrizzleSavingsActivityAdapter(db);
   const savingsGoals = new DrizzleGoalRepository(db);
+  // analytics-insights T6 (S6): the declared-debt registry.
+  const debtsRepository = new DrizzleDebtRepository(db);
   const listAccounts = new ListAccountsUseCase(accounts);
   const createAccount = new CreateAccountUseCase(accounts, currencies, ids);
   const ensureSavingsPlan = new EnsureSavingsPlanUseCase(
@@ -573,10 +587,7 @@ export function buildApp(env: AppEnv): BuiltApp {
     deleteGoal: new DeleteGoalUseCase(savingsGoals),
     // analytics-insights T1 (S1+S3): liquidity radar + the on-demand
     // forecast snapshot cache (no worker dependency).
-    recurringFlows: new GetRecurringFlowsUseCase(
-      new DrizzleRecurringFlowsQueryAdapter(db),
-      clock,
-    ),
+    recurringFlows,
     forecastSnapshots: new DrizzleForecastSnapshotRepository(db),
     // analytics-insights T2 (S2+S3): Monte Carlo forecast + the
     // ledger-head-keyed snapshot cache (recompute synchronously on a
@@ -592,6 +603,26 @@ export function buildApp(env: AppEnv): BuiltApp {
       forecast,
       anomalies,
       insightNarrator,
+    ),
+    // analytics-insights T6 (S6): declared-debt registry CRUD — the
+    // same account lister enforces the loan/credit_card link invariant
+    // on every mutation path (goal-anchor policy, mirrored).
+    listDebts: new ListDebtsUseCase(debtsRepository, listAccounts),
+    createDebt: new CreateDebtUseCase(debtsRepository, listAccounts, ids),
+    updateDebt: new UpdateDebtUseCase(debtsRepository, listAccounts),
+    deleteDebt: new DeleteDebtUseCase(debtsRepository),
+    // analytics-insights T6 (S6): LP surplus allocation — recovered
+    // savings (avoidable-expenses report) across the emergency floor
+    // (radar fixed expenses net of savings balances) plus debts or,
+    // without debts, the anchored goals.
+    getOptimization: new GetOptimizationUseCase(
+      avoidableExpenses,
+      recurringFlows,
+      debtsRepository,
+      savingsGoals,
+      listAccounts,
+      savingsActivity,
+      clock,
     ),
     // reports-monthly T10 (S9): the export orchestrates the four
     // reports; exceljs stays behind the XLSX serializer port.
