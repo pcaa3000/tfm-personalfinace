@@ -16,6 +16,7 @@ import {
   fetchDiagnosisOptimization,
   fetchDiagnosisRecurringFlows,
   fetchDiagnosisSavingsSummary,
+  fetchDiagnosisWeeklyCashFlow,
 } from "./api";
 import { useDiagnosisViewModel } from "./use-diagnosis-view-model";
 
@@ -38,6 +39,7 @@ vi.mock("./api", () => ({
   fetchDiagnosisRecurringFlows: vi.fn(),
   fetchDiagnosisAnomalies: vi.fn(),
   fetchDiagnosisOptimization: vi.fn(),
+  fetchDiagnosisWeeklyCashFlow: vi.fn(),
 }));
 
 const mocked = {
@@ -52,6 +54,7 @@ const mocked = {
   recurringFlows: vi.mocked(fetchDiagnosisRecurringFlows),
   anomalies: vi.mocked(fetchDiagnosisAnomalies),
   optimization: vi.mocked(fetchDiagnosisOptimization),
+  weeklyCashFlow: vi.mocked(fetchDiagnosisWeeklyCashFlow),
 };
 
 function period(currency: string) {
@@ -168,6 +171,20 @@ function forecastPositive(currency: string) {
   };
 }
 
+function weeklyCashFlowPositive(currency: string) {
+  return {
+    period: period(currency),
+    weeks: [
+      { from: "2026-11-01", to: "2026-11-01", income: "300.00", expense: "100.00", netFlow: "200.00", isPartial: true },
+      { from: "2026-11-02", to: "2026-11-08", income: "1200.00", expense: "800.00", netFlow: "400.00", isPartial: false },
+      { from: "2026-11-09", to: "2026-11-15", income: "0.00", expense: "650.00", netFlow: "-650.00", isPartial: false },
+      { from: "2026-11-16", to: "2026-11-22", income: "1300.00", expense: "700.00", netFlow: "600.00", isPartial: false },
+      { from: "2026-11-23", to: "2026-11-29", income: "1250.00", expense: "750.00", netFlow: "500.00", isPartial: false },
+      { from: "2026-11-30", to: "2026-11-30", income: "950.00", expense: "500.00", netFlow: "450.00", isPartial: true },
+    ],
+  };
+}
+
 /** Positive fixtures for one currency — every endpoint in scope. */
 function mockPositive(currency: string) {
   mocked.monthlySavings.mockImplementation(async (query) =>
@@ -251,6 +268,9 @@ function mockPositive(currency: string) {
   mocked.optimization.mockImplementation(async (query) =>
     optimizationPositive(query.currency),
   );
+  mocked.weeklyCashFlow.mockImplementation(async (query) =>
+    weeklyCashFlowPositive(query.currency),
+  );
 }
 
 function createWrapper() {
@@ -314,6 +334,94 @@ describe("useDiagnosisViewModel query/derivation wiring (financial-diagnosis T3-
     expect(mocked.anomalies).toHaveBeenCalledWith(
       expect.objectContaining({ currency: "PEN" }),
     );
+    expect(mocked.weeklyCashFlow).toHaveBeenCalledWith(
+      expect.objectContaining({ currency: "PEN", year: 2026, month: 11 }),
+    );
+  });
+
+  it("exposes available weekly cash-flow drivers paired from the real endpoint series (T12, S4/S19)", async () => {
+    mockPositive("PEN");
+    const { result } = renderHook(
+      () => useDiagnosisViewModel({ currency: "PEN", ...PERIOD_ARGS }),
+      { wrapper: createWrapper() },
+    );
+
+    await waitFor(() => {
+      expect(result.current.viewModel.cashFlowDrivers.availability).toBe(
+        "available",
+      );
+    });
+
+    const drivers = result.current.viewModel.cashFlowDrivers;
+    if (drivers.availability !== "available") {
+      throw new Error("drivers should be available");
+    }
+    expect(drivers.income).toHaveLength(6);
+    expect(drivers.expense).toHaveLength(6);
+    expect(drivers.income[0]).toEqual({
+      from: "2026-11-01",
+      to: "2026-11-01",
+      isPartial: true,
+      amount: "300.00",
+    });
+    expect(drivers.expense[0]?.amount).toBe("100.00");
+  });
+
+  it("re-fetches the weekly series for the newly selected currency on switch, never consolidating", async () => {
+    mockPositive("PEN");
+    const wrapper = createWrapper();
+    const { result, rerender } = renderHook(
+      ({ currency }: { readonly currency: string }) =>
+        useDiagnosisViewModel({ currency, ...PERIOD_ARGS }),
+      { wrapper, initialProps: { currency: "PEN" } },
+    );
+
+    await waitFor(() => {
+      expect(result.current.viewModel.cashFlowDrivers.availability).toBe(
+        "available",
+      );
+    });
+    mocked.weeklyCashFlow.mockClear();
+
+    rerender({ currency: "USD" });
+
+    await waitFor(() => {
+      expect(mocked.weeklyCashFlow).toHaveBeenCalledWith(
+        expect.objectContaining({ currency: "USD", year: 2026, month: 11 }),
+      );
+    });
+    // Every weekly call ever made carried exactly one currency — no
+    // combined or currency-less query exists.
+    for (const call of mocked.weeklyCashFlow.mock.calls) {
+      const query = call[0] as { readonly currency: string };
+      expect(query.currency).toBe("USD");
+    }
+    await waitFor(() => {
+      expect(result.current.viewModel.cashFlowDrivers.availability).toBe(
+        "available",
+      );
+    });
+  });
+
+  it("keeps the dashboard ready with honestly insufficient drivers when the weekly endpoint fails (S15/S19)", async () => {
+    mockPositive("PEN");
+    mocked.weeklyCashFlow.mockImplementation(async () => {
+      throw new Error("weekly endpoint down");
+    });
+    const { result } = renderHook(
+      () => useDiagnosisViewModel({ currency: "PEN", ...PERIOD_ARGS }),
+      { wrapper: createWrapper() },
+    );
+
+    await waitFor(() => {
+      expect(result.current.viewModel.lifecycle).toBe("ready");
+    });
+    expect(result.current.viewModel.cashFlowDrivers).toEqual({
+      availability: "insufficient",
+      reason: "source_unavailable",
+      income: [],
+      expense: [],
+    });
   });
 
   it("re-fetches only the selected currency on switch and never consolidates", async () => {

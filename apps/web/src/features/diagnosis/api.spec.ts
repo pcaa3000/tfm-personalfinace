@@ -12,6 +12,7 @@ import {
   fetchDiagnosisOptimization,
   fetchDiagnosisRecurringFlows,
   fetchDiagnosisSavingsSummary,
+  fetchDiagnosisWeeklyCashFlow,
 } from "./api";
 
 const fetchMock = vi.fn<typeof fetch>(
@@ -105,6 +106,59 @@ describe("diagnosis insights clients (financial-diagnosis T2, S13)", () => {
     expect(calledUrl()).toBe(
       "/api/v1/insights/anomalies?currency=USD&lookbackMonths=12",
     );
+  });
+
+  it("fetches weekly cash flow with the exact currency/year/month query", async () => {
+    await fetchDiagnosisWeeklyCashFlow({ currency: "PEN", year: 2026, month: 11 });
+
+    expect(calledUrl()).toBe(
+      "/api/v1/reports/weekly-cash-flow?currency=PEN&year=2026&month=11",
+    );
+  });
+
+  it("returns the typed weekly payload with decimal strings, ISO week bounds and partial flags", async () => {
+    fetchMock.mockImplementationOnce(
+      async () =>
+        new Response(
+          JSON.stringify({
+            period: {
+              from: "2026-11-01",
+              to: "2026-11-30",
+              currency: "PEN",
+              periodStatus: "provisional",
+            },
+            weeks: [
+              {
+                from: "2026-11-01",
+                to: "2026-11-01",
+                income: "100.00",
+                expense: "40.00",
+                netFlow: "60.00",
+                isPartial: true,
+              },
+            ],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+    );
+
+    const view = await fetchDiagnosisWeeklyCashFlow({
+      currency: "PEN",
+      year: 2026,
+      month: 11,
+    });
+
+    expect(view.period.currency).toBe("PEN");
+    expect(view.weeks).toEqual([
+      {
+        from: "2026-11-01",
+        to: "2026-11-01",
+        income: "100.00",
+        expense: "40.00",
+        netFlow: "60.00",
+        isPartial: true,
+      },
+    ]);
   });
 
   it("uses the shared request auth path", async () => {

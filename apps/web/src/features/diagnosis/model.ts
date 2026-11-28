@@ -13,6 +13,7 @@ import type {
   DiagnosisAnomalyView,
   DiagnosisOptimizationView,
   DiagnosisRecurringFlowsView,
+  DiagnosisWeeklyCashFlowView,
 } from "./api";
 
 /**
@@ -106,6 +107,7 @@ export const DIAGNOSIS_ENDPOINT_KEYS = [
   "goals",
   "recurringFlows",
   "anomalies",
+  "weeklyCashFlow",
 ] as const;
 
 export type DiagnosisEndpointKey = (typeof DIAGNOSIS_ENDPOINT_KEYS)[number];
@@ -131,6 +133,7 @@ export interface DiagnosisDerivationInput {
   readonly goals?: DiagnosisSource<readonly GoalView[]>;
   readonly recurringFlows?: DiagnosisSource<DiagnosisRecurringFlowsView>;
   readonly anomalies?: DiagnosisSource<DiagnosisAnomaliesView>;
+  readonly weeklyCashFlow?: DiagnosisSource<DiagnosisWeeklyCashFlowView>;
 }
 
 // --- Output model consumed by T3–T7 -------------------------------------------
@@ -179,12 +182,42 @@ export interface DiagnosisMonthlyFacts {
   readonly reason: string | null;
 }
 
-export interface DiagnosisCashFlowDrivers {
-  readonly availability: "insufficient";
-  readonly reason: "weekly_series_unavailable";
-  readonly income: readonly never[];
-  readonly expense: readonly never[];
+/**
+ * One weekly driver observation derived exclusively from the
+ * `weekly-cash-flow` endpoint (financial-diagnosis T12, S18/S19). It
+ * carries the ISO bucket bounds and the partial flag verbatim — week
+ * labels are a frontend presentational concern formatted with `Intl`
+ * at render time, never serialized by the backend. `amount` is the
+ * endpoint's decimal string, including its explicit zero-filled
+ * buckets; nothing is fabricated or stripped.
+ */
+export interface DiagnosisWeeklyDriverObservation {
+  readonly from: string; // YYYY-MM-DD inclusive, intersected with period
+  readonly to: string; // YYYY-MM-DD inclusive, intersected with period
+  readonly isPartial: boolean;
+  readonly amount: string;
 }
+
+/**
+ * Weekly cash-flow drivers. The available variant pairs income and
+ * expense one-to-one because both series are projected from the same
+ * endpoint weeks; the insufficient variant is the honest S15 fallback
+ * when the source is missing, unavailable, mismatched, empty or
+ * malformed — the chart must render it instead of synthesizing weeks.
+ */
+export type DiagnosisCashFlowDrivers =
+  | {
+      readonly availability: "available";
+      readonly reason: null;
+      readonly income: readonly DiagnosisWeeklyDriverObservation[];
+      readonly expense: readonly DiagnosisWeeklyDriverObservation[];
+    }
+  | {
+      readonly availability: "insufficient";
+      readonly reason: string;
+      readonly income: readonly never[];
+      readonly expense: readonly never[];
+    };
 
 export interface DiagnosisScenarioPoint {
   readonly date: string;
@@ -1087,6 +1120,84 @@ function deriveActions(args: {
   return actions.sort((a, b) => order[a.id] - order[b.id]);
 }
 
+// --- Weekly cash-flow drivers (financial-diagnosis T12, S18/S19) --------------------
+
+const ISO_DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Strict calendar validation: rejects impossible dates like 2026-02-30. */
+function isValidIsoDay(value: unknown): value is string {
+  if (typeof value !== "string" || !ISO_DAY_PATTERN.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(year!, month! - 1, day));
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month! - 1 &&
+    date.getUTCDate() === day
+  );
+}
+
+function insufficientDrivers(reason: string): DiagnosisCashFlowDrivers {
+  return { availability: "insufficient", reason, income: [], expense: [] };
+}
+
+/**
+ * Projects the endpoint weeks into the paired income/expense driver
+ * series. The wire payload is untrusted: any structurally malformed
+ * week (non-ISO or impossible dates, inverted bounds, non-decimal
+ * amounts, non-boolean partial flag) rejects the whole series honestly
+ * instead of rendering a partially wrong chart. An empty weeks array
+ * is its own honest state. Valid zero-filled buckets pass through
+ * untouched — they are the backend's explicit zeros, never fabricated
+ * here.
+ */
+function deriveCashFlowDrivers(
+  weeklyCashFlow: Resolved<DiagnosisWeeklyCashFlowView>,
+): DiagnosisCashFlowDrivers {
+  if (weeklyCashFlow.status !== "ready" || !weeklyCashFlow.value) {
+    return insufficientDrivers(
+      unavailableReason("weeklyCashFlow", weeklyCashFlow.status),
+    );
+  }
+  const weeks = weeklyCashFlow.value.weeks;
+  if (!Array.isArray(weeks)) {
+    return insufficientDrivers("invalid_weekly_series");
+  }
+  if (weeks.length === 0) {
+    return insufficientDrivers("empty_weekly_series");
+  }
+  for (const week of weeks) {
+    const valid =
+      week !== null &&
+      typeof week === "object" &&
+      isValidIsoDay(week.from) &&
+      isValidIsoDay(week.to) &&
+      (week.from as string) <= (week.to as string) &&
+      typeof week.income === "string" &&
+      decimal(week.income) !== null &&
+      typeof week.expense === "string" &&
+      decimal(week.expense) !== null &&
+      typeof week.netFlow === "string" &&
+      decimal(week.netFlow) !== null &&
+      typeof week.isPartial === "boolean";
+    if (!valid) {
+      return insufficientDrivers("invalid_weekly_series");
+    }
+  }
+  const project = (amountOf: (week: (typeof weeks)[number]) => string) =>
+    weeks.map((week) => ({
+      from: week.from,
+      to: week.to,
+      isPartial: week.isPartial,
+      amount: amountOf(week),
+    }));
+  return {
+    availability: "available",
+    reason: null,
+    income: project((week) => week.income),
+    expense: project((week) => week.expense),
+  };
+}
+
 // --- Main derivation --------------------------------------------------------------
 
 /**
@@ -1146,6 +1257,11 @@ export function deriveDiagnosisViewModel(
     currency,
     (value) => value.currency,
   );
+  const weeklyCashFlow = resolveObjectSource(
+    input.weeklyCashFlow,
+    currency,
+    (value) => value.period.currency,
+  );
 
   const resolutions: Record<DiagnosisEndpointKey, Resolved<unknown>> = {
     monthlySavings,
@@ -1159,6 +1275,7 @@ export function deriveDiagnosisViewModel(
     goals,
     recurringFlows,
     anomalies,
+    weeklyCashFlow,
   };
   const sources = Object.fromEntries(
     DIAGNOSIS_ENDPOINT_KEYS.map((key) => [key, resolutions[key].status]),
@@ -1284,14 +1401,7 @@ export function deriveDiagnosisViewModel(
     indicators,
     balance: balanceFacts,
     monthly: monthlyFacts,
-    // No existing endpoint exposes weekly income/expense series. The later
-    // chart must render this honest state rather than synthesizing weeks.
-    cashFlowDrivers: {
-      availability: "insufficient",
-      reason: "weekly_series_unavailable",
-      income: [],
-      expense: [],
-    },
+    cashFlowDrivers: deriveCashFlowDrivers(weeklyCashFlow),
     scenarios: deriveScenarios(forecast),
     distribution: deriveDistribution(expensesByCategory),
     savings: savingsFacts,

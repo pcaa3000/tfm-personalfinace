@@ -100,22 +100,42 @@ function insufficientDrivers(): ProjectionCashFlowDriversInput {
   };
 }
 
-function availableDrivers(): ProjectionCashFlowDriversInput {
-  const labels = ["Semana 1", "Semana 2", "Semana 3", "Semana 4"];
-  const incomeAmounts = ["2100.00", "2050.00", "2150.00", "2600.00"];
-  const expenseAmounts = ["1500.00", "1510.00", "1550.00", "1900.00"];
+interface DriverWeekFixture {
+  readonly from: string;
+  readonly to: string;
+  readonly isPartial: boolean;
+  readonly income: string;
+  readonly expense: string;
+}
+
+function driversFromWeeks(
+  weeks: readonly DriverWeekFixture[],
+): ProjectionCashFlowDriversInput {
   return {
     availability: "available",
     reason: null,
-    income: labels.map((label, index) => ({
-      label,
-      amount: incomeAmounts[index]!,
+    income: weeks.map((week) => ({
+      from: week.from,
+      to: week.to,
+      isPartial: week.isPartial,
+      amount: week.income,
     })),
-    expense: labels.map((label, index) => ({
-      label,
-      amount: expenseAmounts[index]!,
+    expense: weeks.map((week) => ({
+      from: week.from,
+      to: week.to,
+      isPartial: week.isPartial,
+      amount: week.expense,
     })),
   };
+}
+
+function availableDrivers(): ProjectionCashFlowDriversInput {
+  return driversFromWeeks([
+    { from: "2026-11-02", to: "2026-11-08", isPartial: false, income: "2100.00", expense: "1500.00" },
+    { from: "2026-11-09", to: "2026-11-15", isPartial: false, income: "2050.00", expense: "1510.00" },
+    { from: "2026-11-16", to: "2026-11-22", isPartial: false, income: "2150.00", expense: "1550.00" },
+    { from: "2026-11-23", to: "2026-11-29", isPartial: false, income: "2600.00", expense: "1900.00" },
+  ]);
 }
 
 function baseProps(): ProjectionSectionProps {
@@ -264,6 +284,165 @@ describe("ProjectionSection weekly drivers (S4, S15)", () => {
     expect(
       screen.queryByText(/serie semanal de ingresos y gastos no disponible/i),
     ).toBeNull();
+  });
+
+  it("refuses mismatched income/expense series instead of pairing wrong weeks", () => {
+    const base = availableDrivers();
+    if (base.availability !== "available") throw new Error("fixture");
+    const mismatched: ProjectionCashFlowDriversInput = {
+      ...base,
+      expense: base.expense.map((week, index) =>
+        index === 0 ? { ...week, from: "2026-11-03" } : week,
+      ),
+    };
+    const { container } = renderSection({ cashFlowDrivers: mismatched });
+
+    expect(container.querySelectorAll('[data-part="driver-bar"]')).toHaveLength(0);
+    expect(
+      screen.getByText(/serie semanal de ingresos y gastos no disponible/i),
+    ).toBeTruthy();
+  });
+
+  it.each([
+    [5, 10],
+    [6, 12],
+  ])("renders %i buckets exactly as carried (%i bars), never assuming a fixed count", (bucketCount, barCount) => {
+    const weeks: DriverWeekFixture[] = Array.from(
+      { length: bucketCount },
+      (_, index) => ({
+        from: `2026-11-${String(2 + index * 7).padStart(2, "0")}`,
+        to: `2026-11-${String(8 + index * 7).padStart(2, "0")}`,
+        isPartial: false,
+        income: "100.00",
+        expense: "50.00",
+      }),
+    );
+    const { container } = renderSection({
+      cashFlowDrivers: driversFromWeeks(weeks),
+    });
+
+    expect(
+      container.querySelectorAll('[data-part="driver-bar"]'),
+    ).toHaveLength(barCount);
+  });
+});
+
+describe("ProjectionSection week labels and partial weeks (T12, S19)", () => {
+  const formatRange = (from: string, to: string) => {
+    const parse = (iso: string) => {
+      const [year, month, day] = iso.split("-").map(Number);
+      return new Date(year!, month! - 1, day);
+    };
+    return new Intl.DateTimeFormat("es", {
+      day: "numeric",
+      month: "short",
+    }).formatRange(parse(from), parse(to));
+  };
+
+  it("formats week labels in frontend with Intl from the ISO bounds, never a serialized label", () => {
+    renderSection({ cashFlowDrivers: availableDrivers() });
+
+    const chart = screen.getByRole("img", {
+      name: /ingresos y gastos semanales con proyección de saldo/i,
+    });
+    for (const [from, to] of [
+      ["2026-11-02", "2026-11-08"],
+      ["2026-11-09", "2026-11-15"],
+      ["2026-11-16", "2026-11-22"],
+      ["2026-11-23", "2026-11-29"],
+    ] as const) {
+      expect(chart.textContent).toContain(formatRange(from, to));
+    }
+    // The input carries no label at all: nothing like the old
+    // placeholder week naming may appear.
+    expect(chart.textContent).not.toMatch(/semana\s*\d/i);
+  });
+
+  it("marks partial weeks honestly: dimmed bars, data attribute and exact truncated range in the accessible label", () => {
+    const drivers = driversFromWeeks([
+      { from: "2026-11-01", to: "2026-11-01", isPartial: true, income: "300.00", expense: "100.00" },
+      { from: "2026-11-02", to: "2026-11-08", isPartial: false, income: "2100.00", expense: "1500.00" },
+      { from: "2026-11-09", to: "2026-11-15", isPartial: true, income: "2050.00", expense: "1510.00" },
+    ]);
+    const { container } = renderSection({ cashFlowDrivers: drivers });
+
+    const partialBars = container.querySelectorAll(
+      '[data-part="driver-bar"][data-partial="true"]',
+    );
+    // Two partial weeks × two kinds = four honestly marked bars.
+    expect(partialBars).toHaveLength(4);
+    const fullBars = container.querySelectorAll(
+      '[data-part="driver-bar"][data-partial="false"]',
+    );
+    expect(fullBars).toHaveLength(2);
+
+    // The accessible label carries the exact truncated ISO-derived
+    // range, so a screen-reader user hears the real week bounds.
+    const partialIncome = container.querySelector(
+      '[data-driver-kind="income"][data-partial="true"]',
+    );
+    expect(partialIncome?.getAttribute("aria-label")).toContain(
+      formatRange("2026-11-01", "2026-11-01"),
+    );
+    expect(partialIncome?.getAttribute("aria-label")).toContain(
+      money("300.00"),
+    );
+  });
+
+  it("marks partial weeks in the accessible bar text with an explicit partial-week tag, never opacity/color alone", () => {
+    const { container } = renderSection({
+      cashFlowDrivers: driversFromWeeks([
+        { from: "2026-11-01", to: "2026-11-01", isPartial: true, income: "300.00", expense: "100.00" },
+        { from: "2026-11-02", to: "2026-11-08", isPartial: false, income: "2100.00", expense: "1500.00" },
+      ]),
+    });
+
+    const partialIncome = container.querySelector(
+      '[data-driver-kind="income"][data-partial="true"]',
+    );
+    expect(partialIncome?.getAttribute("aria-label")).toContain(
+      "semana parcial",
+    );
+    const partialExpense = container.querySelector(
+      '[data-driver-kind="expense"][data-partial="true"]',
+    );
+    expect(partialExpense?.getAttribute("aria-label")).toContain(
+      "semana parcial",
+    );
+    // Full weeks never carry the partial marking.
+    for (const kind of ["income", "expense"]) {
+      const fullBar = container.querySelector(
+        `[data-driver-kind="${kind}"][data-partial="false"]`,
+      );
+      expect(fullBar?.getAttribute("aria-label")).not.toContain(
+        "semana parcial",
+      );
+    }
+  });
+
+  it("passes the partial flag to the copy contract so integration can localize the marking", () => {
+    const driverBarLabel = vi.fn(
+      ({ weekLabel, kindLabel, amount }: {
+        readonly weekLabel: string;
+        readonly kindLabel: string;
+        readonly amount: string;
+        readonly isPartial: boolean;
+      }) => `${weekLabel}: ${kindLabel} ${amount}`,
+    );
+    renderSection({
+      cashFlowDrivers: driversFromWeeks([
+        { from: "2026-11-01", to: "2026-11-01", isPartial: true, income: "300.00", expense: "100.00" },
+        { from: "2026-11-02", to: "2026-11-08", isPartial: false, income: "2100.00", expense: "1500.00" },
+      ]),
+      copy: { driverBarLabel },
+    });
+
+    expect(driverBarLabel).toHaveBeenCalled();
+    const partialFlags = driverBarLabel.mock.calls.map(
+      (call) => (call[0] as { readonly isPartial: boolean }).isPartial,
+    );
+    expect(partialFlags).toContain(true);
+    expect(partialFlags).toContain(false);
   });
 });
 

@@ -840,6 +840,7 @@ export const es = {
       scenarioProbeLabel:
         "{{date}}, escenario {{scenarioLabel}} ({{sourceBand}}): saldo {{balance}}",
       driverBarLabel: "{{weekLabel}}: {{kindLabel}} {{amount}}",
+      driverBarPartialLabel: "{{weekLabel}} (semana parcial): {{kindLabel}} {{amount}}",
     },
     distribution: {
       title: "Distribución del gasto",

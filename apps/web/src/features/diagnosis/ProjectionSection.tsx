@@ -38,17 +38,25 @@ import type {
 export type ProjectionScenarioKey = DiagnosisScenario["key"];
 export type ProjectionSourceBand = DiagnosisScenario["sourceBand"];
 
-/** One real weekly driver observation; decimal-string amount (INV-DIN-03). */
+/**
+ * One real weekly driver observation (financial-diagnosis T12, S18/S19):
+ * the ISO bucket bounds intersected with the report period, the honest
+ * partial flag and a decimal-string amount (INV-DIN-03). It deliberately
+ * carries no label — week labels are formatted in frontend with `Intl`
+ * from `from`/`to` at render time, never serialized by any backend.
+ */
 export interface ProjectionDriverObservation {
-  readonly label: string;
+  readonly from: string; // YYYY-MM-DD inclusive, intersected with period
+  readonly to: string; // YYYY-MM-DD inclusive, intersected with period
+  readonly isPartial: boolean;
   readonly amount: string;
 }
 
 /**
- * Driver input consumed by the panel. The current T2 model only produces
- * the insufficient variant because no endpoint exposes weekly series. The
- * available variant is structural presentation input for a future truthful
- * series: income and expense observations must pair one-to-one by label.
+ * Driver input consumed by the panel — exactly the T2 model union. The
+ * available variant pairs income and expense observations one-to-one by
+ * ISO week bounds; the insufficient variant is the honest S15 fallback
+ * rendered instead of synthesized bars.
  */
 export type ProjectionCashFlowDriversInput =
   | DiagnosisCashFlowDrivers
@@ -104,6 +112,13 @@ export interface ProjectionDriverTextArgs {
   readonly weekLabel: string;
   readonly kindLabel: string;
   readonly amount: string;
+  /**
+   * True when the bucket is clipped by the period bounds (the
+   * in-progress current week included). The label already carries the
+   * exact truncated range; the flag lets the integration localize an
+   * explicit partial-week marking.
+   */
+  readonly isPartial: boolean;
 }
 
 export interface ProjectionSectionCopy {
@@ -213,8 +228,10 @@ export const defaultProjectionSectionCopy: ProjectionSectionCopy = {
   currentProbeLabel: (balance) => `Saldo actual: ${balance}`,
   scenarioProbeLabel: ({ scenarioLabel, sourceBand, date, balance }) =>
     `${date}, escenario ${scenarioLabel.toLowerCase()} (${sourceBand}): saldo ${balance}`,
-  driverBarLabel: ({ weekLabel, kindLabel, amount }) =>
-    `${weekLabel}: ${kindLabel.toLowerCase()} ${amount}`,
+  driverBarLabel: ({ weekLabel, kindLabel, amount, isPartial }) =>
+    isPartial
+      ? `${weekLabel} (semana parcial): ${kindLabel.toLowerCase()} ${amount}`
+      : `${weekLabel}: ${kindLabel.toLowerCase()} ${amount}`,
 };
 
 function mergeCopy(
@@ -247,11 +264,48 @@ export interface ProjectionSectionProps {
 }
 
 interface ProjectionWeek {
-  readonly label: string;
+  readonly from: string;
+  readonly to: string;
+  readonly isPartial: boolean;
   readonly income: string;
   readonly expense: string;
   readonly incomeValue: number;
   readonly expenseValue: number;
+}
+
+/** Parses a YYYY-MM-DD ISO day as a local date — never UTC-shifted. */
+function parseIsoDayLocal(iso: string): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!match) return null;
+  return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+}
+
+/**
+ * Formats the week label with `Intl` from the ISO bucket bounds (S19).
+ * The range is exact: a partial week clipped by the period honestly
+ * shows its truncated bounds. Falls back to the raw ISO bounds when
+ * the locale or range formatting is unavailable.
+ */
+export function formatWeekRangeLabel(
+  from: string,
+  to: string,
+  locale: string,
+): string {
+  const fromDate = parseIsoDayLocal(from);
+  const toDate = parseIsoDayLocal(to);
+  if (!fromDate || !toDate) return `${from} – ${to}`;
+  try {
+    const format = new Intl.DateTimeFormat(locale, {
+      day: "numeric",
+      month: "short",
+    });
+    if (typeof format.formatRange === "function") {
+      return format.formatRange(fromDate, toDate);
+    }
+    return `${format.format(fromDate)} – ${format.format(toDate)}`;
+  } catch {
+    return `${from} – ${to}`;
+  }
 }
 
 interface ChartPoint {
@@ -431,12 +485,22 @@ function pairedWeeks(
   for (let index = 0; index < drivers.income.length; index += 1) {
     const income = drivers.income[index]!;
     const expense = drivers.expense[index]!;
-    if (income.label !== expense.label) return null;
+    // The series must pair one-to-one on the exact ISO bucket bounds;
+    // any mismatch is rejected honestly instead of pairing wrong weeks.
+    if (
+      income.from !== expense.from ||
+      income.to !== expense.to ||
+      income.isPartial !== expense.isPartial
+    ) {
+      return null;
+    }
     const incomeValue = finiteDecimal(income.amount);
     const expenseValue = finiteDecimal(expense.amount);
     if (incomeValue === null || expenseValue === null) return null;
     weeks.push({
-      label: income.label,
+      from: income.from,
+      to: income.to,
+      isPartial: income.isPartial,
       income: income.amount,
       expense: expense.amount,
       incomeValue,
@@ -674,15 +738,22 @@ function DriverBars({
         const expenseHeight = heightFor(week.expenseValue);
         const incomeX = center - geometry.barWidth - gap / 2;
         const expenseX = center + gap / 2;
+        // S19: the label is formatted in frontend with Intl from the
+        // ISO bounds — a partial week honestly shows its truncated
+        // range, and its bars are visually dimmed plus machine-marked
+        // so the clipped week is never read as a full one.
+        const weekLabel = formatWeekRangeLabel(week.from, week.to, locale);
         return (
-          <g key={`${week.label}-${index}`}>
+          <g key={`${week.from}-${week.to}-${index}`}>
             <rect
               data-part="driver-bar"
               data-driver-kind="income"
+              data-partial={week.isPartial ? "true" : "false"}
               aria-label={copy.driverBarLabel({
-                weekLabel: week.label,
+                weekLabel,
                 kindLabel: copy.incomeLabel,
                 amount: money(week.income, currency, locale),
+                isPartial: week.isPartial,
               })}
               x={incomeX}
               y={geometry.barBottom - incomeHeight}
@@ -690,14 +761,17 @@ function DriverBars({
               height={incomeHeight}
               rx={geometry.barWidth <= 7 ? 3 : 5}
               fill={theme.palette.success.main}
+              opacity={week.isPartial ? 0.55 : 1}
             />
             <rect
               data-part="driver-bar"
               data-driver-kind="expense"
+              data-partial={week.isPartial ? "true" : "false"}
               aria-label={copy.driverBarLabel({
-                weekLabel: week.label,
+                weekLabel,
                 kindLabel: copy.expenseLabel,
                 amount: money(week.expense, currency, locale),
+                isPartial: week.isPartial,
               })}
               x={expenseX}
               y={geometry.barBottom - expenseHeight}
@@ -705,7 +779,7 @@ function DriverBars({
               height={expenseHeight}
               rx={geometry.barWidth <= 7 ? 3 : 5}
               fill={theme.palette.error.main}
-              opacity={0.88}
+              opacity={week.isPartial ? 0.5 : 0.88}
             />
             <text
               x={center}
@@ -713,8 +787,9 @@ function DriverBars({
               textAnchor="middle"
               fill="currentColor"
               fontSize={geometry.axisFontSize}
+              opacity={week.isPartial ? 0.75 : 1}
             >
-              {week.label}
+              {weekLabel}
             </text>
           </g>
         );

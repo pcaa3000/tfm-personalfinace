@@ -24,6 +24,7 @@ import {
   fetchDiagnosisOptimization,
   fetchDiagnosisRecurringFlows,
   fetchDiagnosisSavingsSummary,
+  fetchDiagnosisWeeklyCashFlow,
 } from "./api";
 import { DiagnosisPage } from "./DiagnosisPage";
 
@@ -93,6 +94,7 @@ vi.mock("./api", () => ({
   fetchDiagnosisRecurringFlows: vi.fn(),
   fetchDiagnosisAnomalies: vi.fn(),
   fetchDiagnosisOptimization: vi.fn(),
+  fetchDiagnosisWeeklyCashFlow: vi.fn(),
 }));
 
 const mocked = {
@@ -107,6 +109,7 @@ const mocked = {
   recurringFlows: vi.mocked(fetchDiagnosisRecurringFlows),
   anomalies: vi.mocked(fetchDiagnosisAnomalies),
   optimization: vi.mocked(fetchDiagnosisOptimization),
+  weeklyCashFlow: vi.mocked(fetchDiagnosisWeeklyCashFlow),
 };
 
 function period(currency: string) {
@@ -115,6 +118,28 @@ function period(currency: string) {
     to: "2026-11-30",
     currency,
     periodStatus: "provisional" as const,
+  };
+}
+
+function weeklyCashFlowFixture(currency: string, zeroFilled = false) {
+  const week = (from: string, to: string, isPartial: boolean, income: string, expense: string) => ({
+    from,
+    to,
+    income: zeroFilled ? "0.00" : income,
+    expense: zeroFilled ? "0.00" : expense,
+    netFlow: "0.00",
+    isPartial,
+  });
+  return {
+    period: period(currency),
+    weeks: [
+      week("2026-11-01", "2026-11-01", true, "300.00", "100.00"),
+      week("2026-11-02", "2026-11-08", false, "1200.00", "800.00"),
+      week("2026-11-09", "2026-11-15", false, "1300.00", "650.00"),
+      week("2026-11-16", "2026-11-22", false, "1300.00", "700.00"),
+      week("2026-11-23", "2026-11-29", false, "1250.00", "750.00"),
+      week("2026-11-30", "2026-11-30", true, "950.00", "500.00"),
+    ],
   };
 }
 
@@ -314,6 +339,9 @@ function mockPositiveEndpoints() {
     unallocated: "50.00",
     monthlyInterestAvoided: "4.00",
   }));
+  mocked.weeklyCashFlow.mockImplementation(async (query) =>
+    weeklyCashFlowFixture(query.currency),
+  );
 }
 
 /** Honest empty workspace: endpoints resolve but carry no usable data. */
@@ -400,6 +428,9 @@ function mockEmptyEndpoints() {
     unallocated: "0.00",
     monthlyInterestAvoided: "0.00",
   }));
+  mocked.weeklyCashFlow.mockImplementation(async (query) =>
+    weeklyCashFlowFixture(query.currency, true),
+  );
 }
 
 /**
@@ -747,6 +778,82 @@ describe("DiagnosisPage distribution horizontal bars (T11, S8)", () => {
   });
 });
 
+describe("DiagnosisPage weekly cash-flow bars (financial-diagnosis T12, S4/S19)", () => {
+  it("renders real paired weekly income/expense bars from the endpoint instead of the insufficient state", async () => {
+    mockMatchMedia(true);
+    const { container } = renderPage();
+    await screen.findAllByText("Índice de salud financiera");
+
+    await waitFor(() => {
+      expect(mocked.weeklyCashFlow).toHaveBeenCalledWith(
+        expect.objectContaining({ currency: "PEN" }),
+      );
+    });
+    await waitFor(() => {
+      // Six Monday-Sunday buckets × income+expense bars.
+      expect(
+        container.querySelectorAll('[data-part="driver-bar"]').length,
+      ).toBe(12);
+    });
+    expect(
+      screen.queryByText(/serie semanal de ingresos y gastos no disponible/i),
+    ).toBeNull();
+    // Partial boundary weeks are honestly marked — visually AND in
+    // the localized accessible text, never by opacity alone.
+    expect(
+      container.querySelectorAll('[data-part="driver-bar"][data-partial="true"]'),
+    ).toHaveLength(4);
+    const partialBar = container.querySelector(
+      '[data-part="driver-bar"][data-partial="true"]',
+    );
+    expect(partialBar?.getAttribute("aria-label")).toContain("semana parcial");
+  });
+
+  it("re-fetches the weekly series scoped to the newly selected currency", async () => {
+    await mockWorkspaceCurrencies(["PEN", "USD"]);
+    mockMatchMedia(true);
+    renderPage();
+
+    const control = await screen.findByRole("group", {
+      name: "Seleccionar moneda del diagnóstico",
+    });
+    await waitFor(() => {
+      expect(mocked.weeklyCashFlow).toHaveBeenCalledWith(
+        expect.objectContaining({ currency: "PEN" }),
+      );
+    });
+    mocked.weeklyCashFlow.mockClear();
+
+    fireEvent.click(within(control).getByRole("button", { name: "USD" }));
+
+    await waitFor(() => {
+      expect(mocked.weeklyCashFlow).toHaveBeenCalledWith(
+        expect.objectContaining({ currency: "USD" }),
+      );
+    });
+    for (const call of mocked.weeklyCashFlow.mock.calls) {
+      const query = call[0] as { readonly currency: string };
+      expect(query.currency).toBe("USD");
+    }
+  });
+
+  it("keeps the honest insufficient-drivers state when the weekly endpoint fails", async () => {
+    mocked.weeklyCashFlow.mockImplementation(async () => {
+      throw new Error("weekly endpoint down");
+    });
+    mockMatchMedia(true);
+    const { container } = renderPage();
+    await screen.findAllByText("Índice de salud financiera");
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/serie semanal de ingresos y gastos no disponible/i),
+      ).toBeTruthy();
+    });
+    expect(container.querySelectorAll('[data-part="driver-bar"]')).toHaveLength(0);
+  });
+});
+
 describe("DiagnosisPage English localization (integration copy)", () => {
   it("renders the composed dashboard fully in English without raw i18n keys", async () => {
     await i18n.changeLanguage("en");
@@ -951,6 +1058,52 @@ describe("diagnosis i18n structural parity (T10)", () => {
       expect(typeof keys.get("distribution.totalCaption")).toBe("string");
       expect(typeof keys.get("distribution.emptyTitle")).toBe("string");
       expect(typeof keys.get("distribution.insufficientTitle")).toBe("string");
+    }
+  });
+
+  it("localizes the partial-week bar marking in both locales through the centralized copy (T12, S19)", async () => {
+    const { buildDiagnosisCopy } = await import("./copy");
+
+    try {
+      await i18n.changeLanguage("es");
+      let copy = buildDiagnosisCopy(i18n.t);
+      const esPartial = copy.projection.driverBarLabel({
+        weekLabel: "1 nov",
+        kindLabel: "Ingresos",
+        amount: "S/ 300.00",
+        isPartial: true,
+      });
+      expect(esPartial).toContain("semana parcial");
+      expect(esPartial).toContain("1 nov");
+      expect(esPartial).toContain("S/ 300.00");
+      const esFull = copy.projection.driverBarLabel({
+        weekLabel: "2–8 nov",
+        kindLabel: "Ingresos",
+        amount: "S/ 2100.00",
+        isPartial: false,
+      });
+      expect(esFull).not.toContain("semana parcial");
+      expect(esFull).toContain("2–8 nov");
+
+      await i18n.changeLanguage("en");
+      copy = buildDiagnosisCopy(i18n.t);
+      const enPartial = copy.projection.driverBarLabel({
+        weekLabel: "Nov 1",
+        kindLabel: "Income",
+        amount: "S/ 300.00",
+        isPartial: true,
+      });
+      expect(enPartial).toContain("partial week");
+      expect(enPartial).toContain("Nov 1");
+      const enFull = copy.projection.driverBarLabel({
+        weekLabel: "Nov 2–8",
+        kindLabel: "Income",
+        amount: "S/ 2100.00",
+        isPartial: false,
+      });
+      expect(enFull).not.toContain("partial week");
+    } finally {
+      await i18n.changeLanguage("es");
     }
   });
 

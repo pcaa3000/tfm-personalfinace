@@ -84,6 +84,50 @@ export function fetchDiagnosisForecast(
   return fetchForecast(query);
 }
 
+// --- GET /reports/weekly-cash-flow (financial-diagnosis T12, S18) ------------
+
+/**
+ * One Monday–Sunday bucket of the weekly cash-flow report, mirroring
+ * the backend view one-to-one. `from`/`to` are the inclusive bucket
+ * bounds intersected with the report period — ISO calendar dates,
+ * never localized labels: week labels are formatted in frontend with
+ * `Intl` (S19). `isPartial` marks buckets clipped by the period bounds
+ * (the in-progress current week included). Amounts are decimal strings
+ * (INV-DIN-03); weeks without movements arrive explicitly zero-filled.
+ */
+export interface DiagnosisWeeklyCashFlowWeekView {
+  readonly from: string; // YYYY-MM-DD inclusive, intersected with period
+  readonly to: string; // YYYY-MM-DD inclusive, intersected with period
+  readonly income: string;
+  readonly expense: string;
+  readonly netFlow: string;
+  readonly isPartial: boolean;
+}
+
+export interface DiagnosisWeeklyCashFlowView {
+  readonly period: ReportPeriod;
+  readonly weeks: DiagnosisWeeklyCashFlowWeekView[];
+}
+
+/**
+ * `GET /api/v1/reports/weekly-cash-flow?currency&year&month` — one
+ * currency per call, never consolidated (INV-DIN-02/06). A rolling
+ * 30-day period yields 5 or 6 buckets depending on weekday alignment;
+ * callers must never assume a fixed count.
+ */
+export function fetchDiagnosisWeeklyCashFlow(
+  query: ReportPeriodQuery,
+): Promise<DiagnosisWeeklyCashFlowView> {
+  const params = new URLSearchParams({
+    currency: query.currency,
+    year: String(query.year),
+    month: String(query.month),
+  });
+  return request<DiagnosisWeeklyCashFlowView>(
+    `/reports/weekly-cash-flow?${params.toString()}`,
+  );
+}
+
 // --- GET /insights/recurring-flows ------------------------------------------
 
 export interface DiagnosisLookbackQuery {

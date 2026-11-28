@@ -13,6 +13,7 @@ import {
   fetchDiagnosisOptimization,
   fetchDiagnosisRecurringFlows,
   fetchDiagnosisSavingsSummary,
+  fetchDiagnosisWeeklyCashFlow,
 } from "./api";
 import {
   deriveDiagnosisViewModel,
@@ -170,6 +171,15 @@ export function useDiagnosisViewModel(args: {
     queryFn: () => fetchDiagnosisAnomalies({ currency }),
     enabled,
   });
+  // financial-diagnosis T12 (S18/S19): the real weekly income/expense
+  // series behind the projection bars. Scoped to exactly the selected
+  // currency/period like every other report read — a currency switch
+  // re-fetches only the new currency, never a consolidated scope.
+  const weeklyCashFlowQuery = useQuery({
+    queryKey: ["reports", "weekly-cash-flow", periodQuery],
+    queryFn: () => fetchDiagnosisWeeklyCashFlow(periodQuery),
+    enabled,
+  });
 
   // The derivation is pure arithmetic over small immutable inputs, so
   // it runs inline: correctness never depends on memo identity, and
@@ -187,6 +197,7 @@ export function useDiagnosisViewModel(args: {
     goals: toSource(goalsQuery),
     recurringFlows: toSource(recurringFlowsQuery),
     anomalies: toSource(anomaliesQuery),
+    weeklyCashFlow: toSource(weeklyCashFlowQuery),
   });
 
   const expenses = expensesByCategoryQuery.data;

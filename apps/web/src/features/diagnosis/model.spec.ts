@@ -135,10 +135,67 @@ function forecastPositive() {
   };
 }
 
+function weeklyCashFlowPositive() {
+  return {
+    period,
+    weeks: [
+      {
+        from: "2026-11-01",
+        to: "2026-11-01",
+        income: "300.00",
+        expense: "100.00",
+        netFlow: "200.00",
+        isPartial: true,
+      },
+      {
+        from: "2026-11-02",
+        to: "2026-11-08",
+        income: "1200.00",
+        expense: "800.00",
+        netFlow: "400.00",
+        isPartial: false,
+      },
+      {
+        from: "2026-11-09",
+        to: "2026-11-15",
+        income: "0.00",
+        expense: "650.00",
+        netFlow: "-650.00",
+        isPartial: false,
+      },
+      {
+        from: "2026-11-16",
+        to: "2026-11-22",
+        income: "1300.00",
+        expense: "700.00",
+        netFlow: "600.00",
+        isPartial: false,
+      },
+      {
+        from: "2026-11-23",
+        to: "2026-11-29",
+        income: "1250.00",
+        expense: "750.00",
+        netFlow: "500.00",
+        isPartial: false,
+      },
+      {
+        from: "2026-11-30",
+        to: "2026-11-30",
+        income: "950.00",
+        expense: "500.00",
+        netFlow: "450.00",
+        isPartial: true,
+      },
+    ],
+  };
+}
+
 function positiveInput(): DiagnosisDerivationInput {
   return {
     currency: "PEN",
     monthlySavings: ready(monthlySavingsPositive()),
+    weeklyCashFlow: ready(weeklyCashFlowPositive()),
     cashFlow: ready({
       period,
       accounts: [
@@ -371,10 +428,20 @@ describe("deriveDiagnosisViewModel positive derivation (financial-diagnosis T2, 
       totalExpenses: "3600.00",
     });
     expect(model.cashFlowDrivers).toEqual({
-      availability: "insufficient",
-      reason: "weekly_series_unavailable",
-      income: [],
-      expense: [],
+      availability: "available",
+      reason: null,
+      income: weeklyCashFlowPositive().weeks.map((week) => ({
+        from: week.from,
+        to: week.to,
+        isPartial: week.isPartial,
+        amount: week.income,
+      })),
+      expense: weeklyCashFlowPositive().weeks.map((week) => ({
+        from: week.from,
+        to: week.to,
+        isPartial: week.isPartial,
+        amount: week.expense,
+      })),
     });
 
     expect(model.alerts).toEqual([
@@ -584,6 +651,178 @@ describe("deriveDiagnosisViewModel scenario bands (S15/S16)", () => {
       availability: "insufficient",
       reason: "empty_forecast",
       items: [],
+    });
+  });
+});
+
+describe("deriveDiagnosisViewModel weekly cash-flow drivers (financial-diagnosis T12, S4/S15/S18/S19)", () => {
+  it("pairs income and expense series one-to-one from the same endpoint weeks, preserving zero-filled buckets and partial flags", () => {
+    const model = deriveDiagnosisViewModel(positiveInput());
+
+    const drivers = model.cashFlowDrivers;
+    expect(drivers.availability).toBe("available");
+    if (drivers.availability !== "available") return;
+    // A November-2026-aligned period yields six Monday-Sunday buckets;
+    // the model never assumes a fixed count.
+    expect(drivers.income).toHaveLength(6);
+    expect(drivers.expense).toHaveLength(6);
+    for (const [index, income] of drivers.income.entries()) {
+      const expense = drivers.expense[index]!;
+      expect(income.from).toBe(expense.from);
+      expect(income.to).toBe(expense.to);
+      expect(income.isPartial).toBe(expense.isPartial);
+    }
+    // Backend zero-filled buckets pass through as explicit zeros —
+    // never stripped, never invented.
+    expect(drivers.income[2]).toEqual({
+      from: "2026-11-09",
+      to: "2026-11-15",
+      isPartial: false,
+      amount: "0.00",
+    });
+    expect(drivers.income[0]?.isPartial).toBe(true);
+    expect(drivers.income[5]?.isPartial).toBe(true);
+    expect(drivers.income[1]?.isPartial).toBe(false);
+  });
+
+  it("supports a five-bucket window exactly as the endpoint carries it", () => {
+    const input: DiagnosisDerivationInput = {
+      ...positiveInput(),
+      weeklyCashFlow: ready({
+        period: {
+          from: "2026-01-01",
+          to: "2026-01-31",
+          currency: "PEN",
+          periodStatus: "provisional" as const,
+        },
+        weeks: [
+          { from: "2026-01-01", to: "2026-01-04", income: "10.00", expense: "5.00", netFlow: "5.00", isPartial: true },
+          { from: "2026-01-05", to: "2026-01-11", income: "10.00", expense: "5.00", netFlow: "5.00", isPartial: false },
+          { from: "2026-01-12", to: "2026-01-18", income: "10.00", expense: "5.00", netFlow: "5.00", isPartial: false },
+          { from: "2026-01-19", to: "2026-01-25", income: "10.00", expense: "5.00", netFlow: "5.00", isPartial: false },
+          { from: "2026-01-26", to: "2026-01-31", income: "10.00", expense: "5.00", netFlow: "5.00", isPartial: true },
+        ],
+      }),
+    };
+
+    const model = deriveDiagnosisViewModel(input);
+
+    expect(model.cashFlowDrivers.availability).toBe("available");
+    if (model.cashFlowDrivers.availability === "available") {
+      expect(model.cashFlowDrivers.income).toHaveLength(5);
+      expect(model.cashFlowDrivers.expense).toHaveLength(5);
+    }
+  });
+
+  it("keeps drivers honestly insufficient when the source is missing, loading or in error", () => {
+    const {
+      weeklyCashFlow: _weeklyCashFlow,
+      ...withoutWeekly
+    } = positiveInput();
+
+    const missing = deriveDiagnosisViewModel(withoutWeekly);
+    expect(missing.cashFlowDrivers).toEqual({
+      availability: "insufficient",
+      reason: "missing_weekly_cash_flow",
+      income: [],
+      expense: [],
+    });
+
+    for (const status of ["loading", "error"] as const) {
+      const model = deriveDiagnosisViewModel({
+        ...positiveInput(),
+        weeklyCashFlow: { status },
+      });
+      expect(model.cashFlowDrivers).toEqual({
+        availability: "insufficient",
+        reason: "source_unavailable",
+        income: [],
+        expense: [],
+      });
+    }
+  });
+
+  it("rejects a mismatched-currency weekly payload instead of mixing it", () => {
+    const model = deriveDiagnosisViewModel({
+      ...positiveInput(),
+      weeklyCashFlow: ready({
+        ...weeklyCashFlowPositive(),
+        period: { ...period, currency: "USD" },
+      }),
+    });
+
+    expect(model.cashFlowDrivers).toEqual({
+      availability: "insufficient",
+      reason: "currency_mismatch",
+      income: [],
+      expense: [],
+    });
+    expect(model.currencyMismatches).toContain("weeklyCashFlow");
+  });
+
+  it("marks an empty weeks array as honestly empty rather than rendering nothing silently", () => {
+    const model = deriveDiagnosisViewModel({
+      ...positiveInput(),
+      weeklyCashFlow: ready({
+        period,
+        weeks: [],
+      }),
+    });
+
+    expect(model.cashFlowDrivers).toEqual({
+      availability: "insufficient",
+      reason: "empty_weekly_series",
+      income: [],
+      expense: [],
+    });
+  });
+
+  it.each([
+    [
+      "a non-decimal income amount",
+      { income: "abc" },
+    ],
+    [
+      "a non-decimal expense amount",
+      { expense: "1,200.00" },
+    ],
+    [
+      "a non-decimal netFlow amount",
+      { netFlow: "x" },
+    ],
+    [
+      "an impossible calendar date",
+      { from: "2026-02-30" },
+    ],
+    [
+      "a malformed ISO bound",
+      { to: "11/15/2026" },
+    ],
+    [
+      "from after to",
+      { from: "2026-11-08", to: "2026-11-02" },
+    ],
+    [
+      "a non-boolean partial flag",
+      { isPartial: "yes" },
+    ],
+  ])("rejects malformed weekly payloads honestly: %s", (_label, corrupt) => {
+    const weeks = weeklyCashFlowPositive().weeks.map((week, index) =>
+      index === 1 ? { ...week, ...corrupt } : week,
+    );
+
+    const model = deriveDiagnosisViewModel({
+      ...positiveInput(),
+      // The wire payload is untrusted: the model must validate the
+      // shape honestly even when the static type claims otherwise.
+      weeklyCashFlow: ready({ period, weeks } as never),
+    });
+
+    expect(model.cashFlowDrivers).toEqual({
+      availability: "insufficient",
+      reason: "invalid_weekly_series",
+      income: [],
+      expense: [],
     });
   });
 });

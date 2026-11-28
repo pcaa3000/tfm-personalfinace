@@ -842,6 +842,7 @@ export const en: TranslationShape = {
       scenarioProbeLabel:
         "{{date}}, {{scenarioLabel}} scenario ({{sourceBand}}): balance {{balance}}",
       driverBarLabel: "{{weekLabel}}: {{kindLabel}} {{amount}}",
+      driverBarPartialLabel: "{{weekLabel}} (partial week): {{kindLabel}} {{amount}}",
     },
     distribution: {
       title: "Expense distribution",

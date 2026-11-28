@@ -178,12 +178,17 @@ export function buildDiagnosisCopy(t: TFunction): DiagnosisCopy {
         date,
         balance,
       }),
-    driverBarLabel: ({ weekLabel, kindLabel, amount }) =>
-      t("diagnosis.projection.driverBarLabel", {
-        weekLabel,
-        kindLabel: kindLabel.toLowerCase(),
-        amount,
-      }),
+    driverBarLabel: ({ weekLabel, kindLabel, amount, isPartial }) =>
+      t(
+        isPartial
+          ? "diagnosis.projection.driverBarPartialLabel"
+          : "diagnosis.projection.driverBarLabel",
+        {
+          weekLabel,
+          kindLabel: kindLabel.toLowerCase(),
+          amount,
+        },
+      ),
   };
 
   const distribution: ExpenseDistributionCopy = {
