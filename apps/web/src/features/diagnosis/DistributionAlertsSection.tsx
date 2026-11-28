@@ -388,6 +388,19 @@ export function ExpenseDistributionSection({
  * raw backend/user data. Every field is null when the alert carries no
  * such evidence — the copy must never fabricate it.
  */
+/**
+ * One locale-formatted category half of the restaurants+delivery
+ * burden evidence (T16). The label stays raw catalog/user data; the
+ * total is formatted for the active locale/currency. Present only for
+ * halves with real spend — never a zero-filled invented key.
+ */
+export interface DiagnosisAlertRatioCategoryArgs {
+  readonly key: string;
+  readonly label: string;
+  readonly total: string;
+  readonly occurrences: number;
+}
+
 export interface DiagnosisAlertDetailEvidenceArgs {
   readonly classification: DiagnosisPriceIncreaseClassification | null;
   readonly categoryLabel: string | null;
@@ -400,6 +413,28 @@ export interface DiagnosisAlertDetailEvidenceArgs {
   readonly firstDate: string | null;
   /** Locale-formatted most recent charge date of a duplicate cluster. */
   readonly lastDate: string | null;
+  /** Locale-formatted same-window income of a burden-ratio alert. */
+  readonly income: string | null;
+  /** Locale-formatted ratio percent of a burden-ratio alert. */
+  readonly ratioPercent: string | null;
+  /** Locale-formatted start of the burden evaluation period. */
+  readonly periodFrom: string | null;
+  /** Locale-formatted end of the burden evaluation period. */
+  readonly periodTo: string | null;
+  /** Locale-formatted combined restaurant+delivery burden total. */
+  readonly combinedTotal: string | null;
+  /** Locale-formatted strict restaurant/delivery trigger threshold. */
+  readonly thresholdPercent: string | null;
+  /** Per-category burden breakdown — only halves with real spend. */
+  readonly ratioCategories: readonly DiagnosisAlertRatioCategoryArgs[] | null;
+  /** User-declared debt name of the vehicle burden — raw user data. */
+  readonly debtName: string | null;
+  /** Locale-formatted declared monthly vehicle installment. */
+  readonly installment: string | null;
+  /** Locale-formatted vehicle attention threshold (over 15%). */
+  readonly attentionThresholdPercent: string | null;
+  /** Locale-formatted vehicle high threshold (strictly over 20%). */
+  readonly highThresholdPercent: string | null;
 }
 
 export interface DiagnosisAlertDetailArgs {
@@ -438,7 +473,10 @@ export function buildDiagnosisAlertDetailArgs(
         evidence?.type === "subscription_price_increase"
           ? evidence.classification
           : null,
-      categoryLabel: evidence?.categoryLabel ?? null,
+      categoryLabel:
+        evidence && "categoryLabel" in evidence
+          ? evidence.categoryLabel
+          : null,
       occurrences:
         evidence?.type === "duplicate_charge" ? evidence.occurrences : null,
       baseline:
@@ -457,6 +495,62 @@ export function buildDiagnosisAlertDetailArgs(
       lastDate:
         evidence?.type === "duplicate_charge"
           ? formatBusinessDate(evidence.lastDate, locale)
+          : null,
+      income:
+        evidence?.type === "restaurant_delivery_income_ratio" ||
+        evidence?.type === "vehicle_installment_income_ratio"
+          ? formatReportAmount(evidence.income, currency, locale)
+          : null,
+      ratioPercent:
+        evidence?.type === "restaurant_delivery_income_ratio" ||
+        evidence?.type === "vehicle_installment_income_ratio"
+          ? formatReportPercent(evidence.ratioPercent, locale)
+          : null,
+      periodFrom:
+        evidence?.type === "restaurant_delivery_income_ratio" ||
+        evidence?.type === "vehicle_installment_income_ratio"
+          ? formatBusinessDate(evidence.period.from, locale)
+          : null,
+      periodTo:
+        evidence?.type === "restaurant_delivery_income_ratio" ||
+        evidence?.type === "vehicle_installment_income_ratio"
+          ? formatBusinessDate(evidence.period.to, locale)
+          : null,
+      combinedTotal:
+        evidence?.type === "restaurant_delivery_income_ratio"
+          ? formatReportAmount(evidence.combinedTotal, currency, locale)
+          : null,
+      thresholdPercent:
+        evidence?.type === "restaurant_delivery_income_ratio"
+          ? formatReportPercent(evidence.thresholdPercent, locale)
+          : null,
+      ratioCategories:
+        evidence?.type === "restaurant_delivery_income_ratio"
+          ? evidence.categories.map((category) => ({
+              key: category.key,
+              // Category labels are catalog/user data — raw in every
+              // locale; an uncategorized half falls back to its stable
+              // taxonomy key, never to an invented name.
+              label: category.categoryLabel ?? category.key,
+              total: formatReportAmount(category.total, currency, locale),
+              occurrences: category.occurrences,
+            }))
+          : null,
+      debtName:
+        evidence?.type === "vehicle_installment_income_ratio"
+          ? evidence.debtName
+          : null,
+      installment:
+        evidence?.type === "vehicle_installment_income_ratio"
+          ? formatReportAmount(evidence.installment, currency, locale)
+          : null,
+      attentionThresholdPercent:
+        evidence?.type === "vehicle_installment_income_ratio"
+          ? formatReportPercent(evidence.attentionThresholdPercent, locale)
+          : null,
+      highThresholdPercent:
+        evidence?.type === "vehicle_installment_income_ratio"
+          ? formatReportPercent(evidence.highThresholdPercent, locale)
           : null,
     },
   };
@@ -507,6 +601,8 @@ const ALERT_TYPE_BASE_SENTENCES: Readonly<Record<string, string>> = {
   spending_spike: "Se detectó un gasto inusualmente alto frente a tu ritmo habitual.",
   duplicate_charge: "Se detectaron cargos repetidos muy similares que podrían ser duplicados.",
   subscription_price_increase: "El monto de este cargo recurrente aumentó frente a cobros anteriores.",
+  restaurant_delivery_income_ratio: "El gasto en restaurantes o delivery representa un porcentaje alto del ingreso del período.",
+  vehicle_installment_income_ratio: "La cuota del vehículo representa un porcentaje alto del ingreso.",
 };
 
 /**
@@ -538,6 +634,46 @@ export interface DiagnosisAlertDetailRenderer {
     readonly baseline: string;
     readonly label: string;
   }) => string;
+  /**
+   * Restaurants+delivery burden sentence (T16). `label` is the backend
+   * combination label — it names exactly the halves with real spend,
+   * so the template can never claim delivery exists when only
+   * restaurant evidence arrived.
+   */
+  readonly restaurantDeliveryRatio: (params: {
+    readonly label: string;
+    readonly combinedTotal: string;
+    readonly income: string;
+    readonly ratioPercent: string;
+    readonly thresholdPercent: string;
+    readonly periodFrom: string;
+    readonly periodTo: string;
+  }) => string;
+  /** One per-category burden breakdown line — real spend only. */
+  readonly restaurantDeliveryCategoryLine: (params: {
+    readonly label: string;
+    readonly total: string;
+    readonly occurrences: number;
+  }) => string;
+  /**
+   * Vehicle-installment burden sentence keyed by the strict threshold
+   * interpretation (T16): `over_attention` means strictly above the
+   * 15% attention band up to 20% inclusive; `over_high` means strictly
+   * above 20%.
+   */
+  readonly vehicleInstallmentRatio: (
+    band: "over_attention" | "over_high",
+    params: {
+      readonly debtName: string;
+      readonly installment: string;
+      readonly income: string;
+      readonly ratioPercent: string;
+      readonly attentionThresholdPercent: string;
+      readonly highThresholdPercent: string;
+      readonly periodFrom: string;
+      readonly periodTo: string;
+    },
+  ) => string;
   readonly categoryFragment: (category: string) => string;
   readonly fallbackBase: (type: string) => string;
   readonly amountFragment: (amount: string) => string;
@@ -623,6 +759,59 @@ export function composeDiagnosisAlertDetail(
       true,
     );
   }
+  if (
+    alert.type === "restaurant_delivery_income_ratio" &&
+    evidence.combinedTotal !== null &&
+    evidence.income !== null &&
+    evidence.ratioPercent !== null &&
+    evidence.thresholdPercent !== null &&
+    evidence.periodFrom !== null &&
+    evidence.periodTo !== null
+  ) {
+    // The base sentence names the combination through the backend
+    // label (only halves with real spend); the breakdown lines name
+    // each half honestly — an absent half is never mentioned.
+    const base = renderer.restaurantDeliveryRatio({
+      label: alert.label,
+      combinedTotal: evidence.combinedTotal,
+      income: evidence.income,
+      ratioPercent: evidence.ratioPercent,
+      thresholdPercent: evidence.thresholdPercent,
+      periodFrom: evidence.periodFrom,
+      periodTo: evidence.periodTo,
+    });
+    const lines = (evidence.ratioCategories ?? []).map((category) =>
+      renderer.restaurantDeliveryCategoryLine(category),
+    );
+    return [base, ...lines].join(" ");
+  }
+  if (
+    alert.type === "vehicle_installment_income_ratio" &&
+    evidence.debtName !== null &&
+    evidence.installment !== null &&
+    evidence.income !== null &&
+    evidence.ratioPercent !== null &&
+    evidence.attentionThresholdPercent !== null &&
+    evidence.highThresholdPercent !== null &&
+    evidence.periodFrom !== null &&
+    evidence.periodTo !== null
+  ) {
+    // The backend severity encodes the strict band exactly: high
+    // (critical here) means strictly over 20%; medium means over 15%
+    // up to 20% inclusive.
+    const band =
+      alert.severity === "critical" ? "over_high" : "over_attention";
+    return renderer.vehicleInstallmentRatio(band, {
+      debtName: evidence.debtName,
+      installment: evidence.installment,
+      income: evidence.income,
+      ratioPercent: evidence.ratioPercent,
+      attentionThresholdPercent: evidence.attentionThresholdPercent,
+      highThresholdPercent: evidence.highThresholdPercent,
+      periodFrom: evidence.periodFrom,
+      periodTo: evidence.periodTo,
+    });
+  }
   const parts = [renderer.fallbackBase(alert.type)];
   if (amount !== null) parts.push(renderer.amountFragment(amount));
   if (date !== null) parts.push(renderer.dateFragment(date));
@@ -644,6 +833,38 @@ const DEFAULT_SPANISH_DETAIL_RENDERER: DiagnosisAlertDetailRenderer = {
   },
   spendingSpike: ({ amount, baseline, label }) =>
     `Se detectó un gasto de ${amount} en ${label}, muy por encima de tu ritmo habitual de ${baseline}.`,
+  restaurantDeliveryRatio: ({
+    label,
+    combinedTotal,
+    income,
+    ratioPercent,
+    thresholdPercent,
+    periodFrom,
+    periodTo,
+  }) =>
+    `El gasto en ${label} llegó a ${combinedTotal} entre el ${periodFrom} y el ${periodTo}: el ${ratioPercent} del ingreso de ${income}, por encima del límite prudente del ${thresholdPercent}.`,
+  restaurantDeliveryCategoryLine: ({ label, total, occurrences }) =>
+    `${label}: ${total} en ${occurrences} ${occurrences === 1 ? "cargo" : "cargos"}.`,
+  vehicleInstallmentRatio: (
+    band,
+    {
+      debtName,
+      installment,
+      income,
+      ratioPercent,
+      attentionThresholdPercent,
+      highThresholdPercent,
+      periodFrom,
+      periodTo,
+    },
+  ) => {
+    const base =
+      `La cuota mensual de ${debtName} (${installment}) representa el ${ratioPercent} ` +
+      `del ingreso promedio mensual del período evaluado (${periodFrom} a ${periodTo}, ingreso total ${income})`;
+    return band === "over_high"
+      ? `${base}: supera el ${highThresholdPercent} del ingreso, un nivel de riesgo alto para una cuota vehicular.`
+      : `${base}: supera el ${attentionThresholdPercent} del ingreso, el límite de atención para una cuota vehicular.`;
+  },
   categoryFragment: (category) => `Categoría: ${category}.`,
   fallbackBase: (type) =>
     ALERT_TYPE_BASE_SENTENCES[type] ??

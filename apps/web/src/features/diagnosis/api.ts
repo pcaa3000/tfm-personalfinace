@@ -240,10 +240,89 @@ export interface DiagnosisSpendingSpikeAnomalyView {
   readonly transactionIds: string[];
 }
 
+/**
+ * One category half of the restaurants+delivery burden evidence
+ * (financial-diagnosis T16, S23), mirroring the backend contract
+ * one-to-one. Present only for keys with real spend in the window —
+ * an absent half is honestly missing, never zero-filled into the list.
+ */
+export interface DiagnosisRestaurantDeliveryCategoryEvidenceView {
+  readonly key: string;
+  readonly categoryId: string | null;
+  readonly categoryLabel: string | null;
+  readonly total: string;
+  readonly occurrences: number;
+  readonly transactionIds: string[];
+}
+
+/**
+ * Restaurants+delivery income-ratio burden alert (T16, S23): the
+ * combined spend of both taxonomy keys over the lookback window
+ * strictly above 10% of the same-window, same-currency income.
+ * Delivery is its own taxonomy key — never proxied inside restaurants
+ * (decision L61) — and the per-category evidence names exactly the
+ * halves with real spend.
+ */
+export interface DiagnosisRestaurantDeliveryIncomeRatioAnomalyView {
+  readonly type: "restaurant_delivery_income_ratio";
+  readonly key: string;
+  /** Category labels joined with " + " — real catalog data. */
+  readonly label: string;
+  readonly severity: DiagnosisAnomalySeverity;
+  readonly currency: string;
+  readonly period: { readonly from: string; readonly to: string };
+  /** The strict trigger threshold — "10.00". */
+  readonly thresholdPercent: string;
+  readonly income: string;
+  readonly restaurantTotal: string;
+  readonly deliveryTotal: string;
+  readonly combinedTotal: string;
+  /** combined/income as a percent with 2 decimals — display rounding. */
+  readonly ratioPercent: string;
+  readonly categories: readonly DiagnosisRestaurantDeliveryCategoryEvidenceView[];
+  readonly transactionIds: string[];
+}
+
+/**
+ * Vehicle-installment income-ratio burden alert (T16, S23): one alert
+ * per declared `auto` debt whose monthly minimum installment exceeds
+ * the strict income bands — medium strictly above 15% up to 20%
+ * inclusive, high strictly above 20%. The credit-card interest alert
+ * is deliberately absent from this contract (decision L61): the real
+ * statement input does not exist and the minimum installment is not a
+ * valid proxy for it.
+ */
+export interface DiagnosisVehicleInstallmentIncomeRatioAnomalyView {
+  readonly type: "vehicle_installment_income_ratio";
+  /** The debt id — stable machine key of the alert. */
+  readonly key: string;
+  /** The user-declared debt name. */
+  readonly label: string;
+  readonly severity: DiagnosisAnomalySeverity;
+  readonly debtId: string;
+  readonly debtName: string;
+  readonly currency: string;
+  readonly period: { readonly from: string; readonly to: string };
+  /** Declared monthly minimum installment as a decimal string. */
+  readonly installment: string;
+  readonly income: string;
+  /**
+   * Window depth the installment is scaled by — the exact integer
+   * comparison is 100·installment·months vs threshold·income.
+   */
+  readonly lookbackMonths: number;
+  /** installment·months/income as a percent with 2 decimals. */
+  readonly ratioPercent: string;
+  readonly attentionThresholdPercent: string;
+  readonly highThresholdPercent: string;
+}
+
 export type DiagnosisAnomalyView =
   | DiagnosisSubscriptionPriceIncreaseAnomalyView
   | DiagnosisDuplicateChargeAnomalyView
-  | DiagnosisSpendingSpikeAnomalyView;
+  | DiagnosisSpendingSpikeAnomalyView
+  | DiagnosisRestaurantDeliveryIncomeRatioAnomalyView
+  | DiagnosisVehicleInstallmentIncomeRatioAnomalyView;
 
 export interface DiagnosisAnomaliesView {
   readonly currency: string;

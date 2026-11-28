@@ -227,6 +227,20 @@ export function buildDiagnosisCopy(t: TFunction): DiagnosisCopy {
         ),
       spendingSpike: (params) =>
         t("diagnosis.alerts.detailRich.spending_spike", params),
+      restaurantDeliveryRatio: (params) =>
+        t("diagnosis.alerts.detailRich.restaurant_delivery_income_ratio", params),
+      restaurantDeliveryCategoryLine: ({ label, total, occurrences }) =>
+        t("diagnosis.alerts.detailRich.restaurant_delivery_category_line", {
+          label,
+          total,
+          occurrences,
+          count: occurrences,
+        }),
+      vehicleInstallmentRatio: (band, params) =>
+        t(
+          `diagnosis.alerts.detailRich.vehicle_installment_${band}`,
+          params,
+        ),
       categoryFragment: (category) =>
         t("diagnosis.alerts.detailCategory", { category }),
       fallbackBase: (type) =>

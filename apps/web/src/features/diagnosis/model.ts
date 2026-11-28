@@ -333,10 +333,64 @@ export interface DiagnosisSpendingSpikeEvidence {
   readonly date: string;
 }
 
+/**
+ * Restaurants+delivery burden evidence preserved verbatim from the
+ * backend contract (financial-diagnosis T16, S23, decision L61): the
+ * combined total, the same-window income, the ratio percent, the
+ * strict trigger threshold, the evaluation period/currency and the
+ * per-category breakdown. Delivery is its own taxonomy half — the
+ * `categories` list carries exactly the keys with real spend, so the
+ * UI can never claim delivery exists when only restaurant evidence
+ * arrived.
+ */
+export interface DiagnosisRestaurantDeliveryEvidence {
+  readonly type: "restaurant_delivery_income_ratio";
+  readonly currency: string;
+  readonly period: { readonly from: string; readonly to: string };
+  readonly thresholdPercent: string;
+  readonly income: string;
+  readonly restaurantTotal: string;
+  readonly deliveryTotal: string;
+  readonly combinedTotal: string;
+  readonly ratioPercent: string;
+  readonly categories: readonly {
+    readonly key: string;
+    readonly categoryId: string | null;
+    readonly categoryLabel: string | null;
+    readonly total: string;
+    readonly occurrences: number;
+    readonly transactionIds: readonly string[];
+  }[];
+}
+
+/**
+ * Vehicle-installment burden evidence preserved verbatim (T16, S23):
+ * the debt identity, the declared monthly installment, the same-window
+ * income, the scaled ratio percent and both strict thresholds, so the
+ * detail can interpret honestly whether the burden is over 15%
+ * (attention) or strictly over 20% (high). The credit-card interest
+ * alert is deliberately absent (decision L61) — never fabricated here.
+ */
+export interface DiagnosisVehicleInstallmentEvidence {
+  readonly type: "vehicle_installment_income_ratio";
+  readonly debtId: string;
+  readonly debtName: string;
+  readonly currency: string;
+  readonly period: { readonly from: string; readonly to: string };
+  readonly installment: string;
+  readonly income: string;
+  readonly lookbackMonths: number;
+  readonly ratioPercent: string;
+  readonly attentionThresholdPercent: string;
+  readonly highThresholdPercent: string;
+}
+
 export type DiagnosisAlertEvidence =
   | DiagnosisDuplicateChargeEvidence
   | DiagnosisPriceIncreaseEvidence
-  | DiagnosisSpendingSpikeEvidence;
+  | DiagnosisSpendingSpikeEvidence
+  | DiagnosisRestaurantDeliveryEvidence
+  | DiagnosisVehicleInstallmentEvidence;
 
 export interface DiagnosisAlert {
   readonly id: string;
@@ -1011,17 +1065,34 @@ function anomalySeverity(
   return "opportunity";
 }
 
-function anomalyAmount(anomaly: DiagnosisAnomalyView): string {
+/**
+ * Monetary impact of one anomaly for the priority ordering and the
+ * collapsed summary (T14/T16). Burden-ratio alerts expose the combined
+ * spend total / the monthly installment as their impact figure. Future
+ * unknown types degrade to null — never a fabricated amount.
+ */
+function anomalyAmount(anomaly: DiagnosisAnomalyView): string | null {
   switch (anomaly.type) {
     case "subscription_price_increase":
       return anomaly.latestAmount;
     case "duplicate_charge":
     case "spending_spike":
       return anomaly.amount;
+    case "restaurant_delivery_income_ratio":
+      return anomaly.combinedTotal;
+    case "vehicle_installment_income_ratio":
+      return anomaly.installment;
+    default:
+      return null;
   }
 }
 
-function anomalyDate(anomaly: DiagnosisAnomalyView): string {
+/**
+ * Recency date of one anomaly (T14/T16): burden-ratio alerts are
+ * window aggregates, so their recency is the period end. Future
+ * unknown types degrade to null.
+ */
+function anomalyDate(anomaly: DiagnosisAnomalyView): string | null {
   switch (anomaly.type) {
     case "subscription_price_increase":
       return anomaly.latestDate;
@@ -1029,6 +1100,11 @@ function anomalyDate(anomaly: DiagnosisAnomalyView): string {
       return anomaly.firstDate;
     case "spending_spike":
       return anomaly.date;
+    case "restaurant_delivery_income_ratio":
+    case "vehicle_installment_income_ratio":
+      return anomaly.period.to;
+    default:
+      return null;
   }
 }
 
@@ -1040,7 +1116,7 @@ function anomalyDate(anomaly: DiagnosisAnomalyView): string {
  */
 function anomalyEvidence(
   anomaly: DiagnosisAnomalyView,
-): DiagnosisAlertEvidence {
+): DiagnosisAlertEvidence | null {
   switch (anomaly.type) {
     case "duplicate_charge":
       return {
@@ -1071,6 +1147,37 @@ function anomalyEvidence(
         baselineMedian: anomaly.baselineMedian,
         date: anomaly.date,
       };
+    case "restaurant_delivery_income_ratio":
+      return {
+        type: "restaurant_delivery_income_ratio",
+        currency: anomaly.currency,
+        period: anomaly.period,
+        thresholdPercent: anomaly.thresholdPercent,
+        income: anomaly.income,
+        restaurantTotal: anomaly.restaurantTotal,
+        deliveryTotal: anomaly.deliveryTotal,
+        combinedTotal: anomaly.combinedTotal,
+        ratioPercent: anomaly.ratioPercent,
+        categories: anomaly.categories,
+      };
+    case "vehicle_installment_income_ratio":
+      return {
+        type: "vehicle_installment_income_ratio",
+        debtId: anomaly.debtId,
+        debtName: anomaly.debtName,
+        currency: anomaly.currency,
+        period: anomaly.period,
+        installment: anomaly.installment,
+        income: anomaly.income,
+        lookbackMonths: anomaly.lookbackMonths,
+        ratioPercent: anomaly.ratioPercent,
+        attentionThresholdPercent: anomaly.attentionThresholdPercent,
+        highThresholdPercent: anomaly.highThresholdPercent,
+      };
+    default:
+      // Future unknown anomaly types carry no evidence the UI can
+      // interpret — null, never a fabricated shape.
+      return null;
   }
 }
 
@@ -1171,7 +1278,10 @@ function deriveAlerts(
         label: anomaly.label,
         amount: anomalyAmount(anomaly),
         date: anomalyDate(anomaly),
-        transactionIds: anomaly.transactionIds,
+        // The vehicle-installment burden evaluates a declared debt, not
+        // a charge cluster — it carries no transaction ids on the wire.
+        transactionIds:
+          "transactionIds" in anomaly ? anomaly.transactionIds : [],
         evidence: anomalyEvidence(anomaly),
       });
     }

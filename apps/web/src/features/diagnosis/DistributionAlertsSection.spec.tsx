@@ -762,3 +762,225 @@ describe("evidence-rich alert detail (financial-diagnosis T15, S21/S22)", () => 
     expect(text).toContain("3 cargos");
   });
 });
+
+describe("income-ratio burden alert detail (financial-diagnosis T16, S23, L61)", () => {
+  function restaurantRatioAlert(
+    overrides: Partial<DiagnosisAlert> = {},
+  ): DiagnosisAlert {
+    return {
+      id: "anomaly-restaurant_delivery_income_ratio-restaurants+delivery-0",
+      source: "anomaly",
+      type: "restaurant_delivery_income_ratio",
+      severity: "attention",
+      label: "Restaurantes + Delivery",
+      amount: "7000.00",
+      date: "2026-11-30",
+      transactionIds: ["tx-r-1", "tx-d-1", "tx-r-2"],
+      evidence: {
+        type: "restaurant_delivery_income_ratio",
+        currency: "PEN",
+        period: { from: "2025-12-01", to: "2026-11-30" },
+        thresholdPercent: "10.00",
+        income: "60000.00",
+        restaurantTotal: "5200.00",
+        deliveryTotal: "1800.00",
+        combinedTotal: "7000.00",
+        ratioPercent: "11.67",
+        categories: [
+          {
+            key: "restaurants",
+            categoryId: "cat-restaurants",
+            categoryLabel: "Restaurantes",
+            total: "5200.00",
+            occurrences: 26,
+            transactionIds: ["tx-r-1", "tx-r-2"],
+          },
+          {
+            key: "delivery",
+            categoryId: "cat-delivery",
+            categoryLabel: "Delivery",
+            total: "1800.00",
+            occurrences: 12,
+            transactionIds: ["tx-d-1"],
+          },
+        ],
+      },
+      ...overrides,
+    };
+  }
+
+  function vehicleRatioAlert(
+    severity: "attention" | "critical",
+    overrides: Partial<DiagnosisAlert> = {},
+  ): DiagnosisAlert {
+    return {
+      id: `anomaly-vehicle_installment_income_ratio-debt-auto-1-${severity}`,
+      source: "anomaly",
+      type: "vehicle_installment_income_ratio",
+      severity,
+      label: "Crédito vehicular",
+      amount: "950.00",
+      date: "2026-11-30",
+      transactionIds: [],
+      evidence: {
+        type: "vehicle_installment_income_ratio",
+        debtId: "debt-auto-1",
+        debtName: "Crédito vehicular",
+        currency: "PEN",
+        period: { from: "2025-12-01", to: "2026-11-30" },
+        installment: "950.00",
+        income: "60000.00",
+        lookbackMonths: 12,
+        ratioPercent: severity === "critical" ? "22.00" : "19.00",
+        attentionThresholdPercent: "15.00",
+        highThresholdPercent: "20.00",
+      },
+      ...overrides,
+    };
+  }
+
+  function detailTextOf(alert: DiagnosisAlert): string {
+    renderAlerts({ alerts: [alert] });
+    const detail = document.querySelector(
+      `[data-part="alert-detail"][data-alert-id="${alert.id}"]`,
+    );
+    return detail?.textContent ?? "";
+  }
+
+  it("shows the restaurant/delivery combined total, income, ratio percent, period and threshold", () => {
+    const text = detailTextOf(restaurantRatioAlert());
+
+    // Financially specific burden evidence — never generic advice.
+    expect(text).toContain(money("7000.00"));
+    expect(text).toContain(money("60000.00"));
+    expect(text).toContain("11,67%");
+    expect(text).toContain("10%");
+    expect(text).toMatch(/01\/12\/2025/);
+    expect(text).toMatch(/30\/11\/2026/);
+  });
+
+  it("shows the per-category breakdown with totals and occurrences for each half with real spend", () => {
+    const text = detailTextOf(restaurantRatioAlert());
+
+    expect(text).toContain("Restaurantes");
+    expect(text).toContain(money("5200.00"));
+    expect(text).toContain("26");
+    expect(text).toContain("Delivery");
+    expect(text).toContain(money("1800.00"));
+    expect(text).toContain("12");
+  });
+
+  it("never claims delivery spend when only restaurant evidence exists", () => {
+    const restaurantOnly = restaurantRatioAlert({
+      label: "Restaurantes",
+      evidence: {
+        type: "restaurant_delivery_income_ratio",
+        currency: "PEN",
+        period: { from: "2025-12-01", to: "2026-11-30" },
+        thresholdPercent: "10.00",
+        income: "60000.00",
+        restaurantTotal: "7000.00",
+        deliveryTotal: "0.00",
+        combinedTotal: "7000.00",
+        ratioPercent: "11.67",
+        categories: [
+          {
+            key: "restaurants",
+            categoryId: "cat-restaurants",
+            categoryLabel: "Restaurantes",
+            total: "7000.00",
+            occurrences: 30,
+            transactionIds: ["tx-r-1"],
+          },
+        ],
+      },
+    });
+    const text = detailTextOf(restaurantOnly);
+
+    expect(text).toContain("Restaurantes");
+    expect(text).toContain(money("7000.00"));
+    // No delivery line, no invented delivery half.
+    expect(text).not.toMatch(/delivery/i);
+  });
+
+  it("shows the vehicle debt name, installment, income, ratio and the over-15% threshold interpretation for the attention band", () => {
+    const text = detailTextOf(vehicleRatioAlert("attention"));
+
+    expect(text).toContain("Crédito vehicular");
+    expect(text).toContain(money("950.00"));
+    expect(text).toContain(money("60000.00"));
+    expect(text).toContain("19%");
+    // Threshold interpretation: over 15%, not yet over 20%.
+    expect(text).toContain("15%");
+    expect(text).not.toContain("20%");
+    expect(text).toMatch(/01\/12\/2025/);
+    expect(text).toMatch(/30\/11\/2026/);
+  });
+
+  it("interprets the high vehicle band as strictly over the 20% threshold", () => {
+    const text = detailTextOf(vehicleRatioAlert("critical"));
+
+    expect(text).toContain("Crédito vehicular");
+    expect(text).toContain("22%");
+    expect(text).toContain("20%");
+  });
+
+  it("falls back to an honest sentence without fabricated figures when the ratio evidence is missing", () => {
+    const bare = restaurantRatioAlert({ evidence: null });
+    const text = detailTextOf(bare);
+
+    // The generic honest fallback: no ratio, income or breakdown invented.
+    expect(text).not.toContain("11,67%");
+    expect(text).not.toContain(money("60000.00"));
+    expect(text).not.toMatch(/categoría:/i);
+    expect(text.length).toBeGreaterThan(0);
+    const bareVehicle = vehicleRatioAlert("attention", { evidence: null });
+    const vehicleText = detailTextOf(bareVehicle);
+    expect(vehicleText).not.toContain("19%");
+    expect(vehicleText).not.toContain(money("60000.00"));
+    expect(vehicleText.length).toBeGreaterThan(0);
+  });
+
+  it("renders a future unknown anomaly type through the honest generic fallback without breaking rendering", () => {
+    const future: DiagnosisAlert = {
+      id: "anomaly-future_unknown_anomaly-future-1-0",
+      source: "anomaly",
+      type: "future_unknown_anomaly",
+      severity: "critical",
+      label: "Señal futura",
+      amount: null,
+      date: null,
+      transactionIds: [],
+      evidence: null,
+    };
+    const text = detailTextOf(future);
+
+    // The panel renders the alert with its raw backend label and the
+    // generic honest fallback — never a crash, never fabricated figures.
+    expect(screen.getByText("Señal futura")).toBeTruthy();
+    expect(text.length).toBeGreaterThan(0);
+    expect(text).not.toMatch(/\d+%/);
+  });
+
+  it("never fabricates a credit-card interest alert or copy — the deferred detector stays absent", () => {
+    // Decision L61: the credit-card interest alert is deferred because
+    // the real statement input does not exist. If a payload ever carried
+    // that type, the UI must degrade to the generic honest fallback —
+    // never render fabricated interest cost copy.
+    const deferredType: DiagnosisAlert = {
+      id: "anomaly-credit_card_interest_risk-x-0",
+      source: "anomaly",
+      type: "credit_card_interest_risk",
+      severity: "attention",
+      label: "Tarjeta",
+      amount: null,
+      date: null,
+      transactionIds: [],
+      evidence: null,
+    };
+    const text = detailTextOf(deferredType);
+
+    expect(text).not.toMatch(/intereses|saldo revolvente|revolving/i);
+    expect(text).not.toMatch(/\d+%/);
+  });
+});

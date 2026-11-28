@@ -884,6 +884,10 @@ export const en: TranslationShape = {
           "Repeated, very similar charges were detected that could be duplicates.",
         subscription_price_increase:
           "The amount of this recurring charge increased compared to previous charges.",
+        restaurant_delivery_income_ratio:
+          "Restaurant or delivery spending represents a high share of the period's income.",
+        vehicle_installment_income_ratio:
+          "The vehicle installment represents a high share of income.",
       },
       detailCategory: "Category: {{category}}.",
       detailRich: {
@@ -897,6 +901,16 @@ export const en: TranslationShape = {
           "Recurring spending in the {{category}} category rose from {{baseline}} to {{amount}} ({{deltaPercent}} more).",
         spending_spike:
           "An expense of {{amount}} at {{label}} was detected, well above your usual pace of {{baseline}}.",
+        restaurant_delivery_income_ratio:
+          "Spending on {{label}} reached {{combinedTotal}} between {{periodFrom}} and {{periodTo}}: {{ratioPercent}} of the income of {{income}}, above the prudent limit of {{thresholdPercent}}.",
+        restaurant_delivery_category_line_one:
+          "{{label}}: {{total}} in {{occurrences}} charge.",
+        restaurant_delivery_category_line_other:
+          "{{label}}: {{total}} in {{occurrences}} charges.",
+        vehicle_installment_over_attention:
+          "The monthly installment of {{debtName}} ({{installment}}) represents {{ratioPercent}} of the average monthly income of the evaluated period ({{periodFrom}} to {{periodTo}}, total income {{income}}): it exceeds {{attentionThresholdPercent}} of income, the attention limit for a vehicle installment.",
+        vehicle_installment_over_high:
+          "The monthly installment of {{debtName}} ({{installment}}) represents {{ratioPercent}} of the average monthly income of the evaluated period ({{periodFrom}} to {{periodTo}}, total income {{income}}): it exceeds {{highThresholdPercent}} of income, a high-risk level for a vehicle installment.",
       },
       detailAmount: "Amount: {{amount}}.",
       detailDate: "Date: {{date}}.",

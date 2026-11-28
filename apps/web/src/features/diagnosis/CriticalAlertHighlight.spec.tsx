@@ -291,3 +291,42 @@ describe("CriticalAlertHighlight rich evidence detail (financial-diagnosis T15, 
     expect(screen.getByRole("button", { name: "Revisar alertas" })).toBeTruthy();
   });
 });
+
+describe("CriticalAlertHighlight vehicle burden detail (financial-diagnosis T16, S20/S23)", () => {
+  it("consumes the high vehicle installment evidence in the principal detail without breaking the banner", () => {
+    const vehicleCritical: DiagnosisAlert = {
+      id: "anomaly-vehicle_installment_income_ratio-debt-auto-1-0",
+      source: "anomaly",
+      type: "vehicle_installment_income_ratio",
+      severity: "critical",
+      label: "Crédito vehicular",
+      amount: "950.00",
+      date: "2026-11-30",
+      transactionIds: [],
+      evidence: {
+        type: "vehicle_installment_income_ratio",
+        debtId: "debt-auto-1",
+        debtName: "Crédito vehicular",
+        currency: "PEN",
+        period: { from: "2025-12-01", to: "2026-11-30" },
+        installment: "950.00",
+        income: "60000.00",
+        lookbackMonths: 12,
+        ratioPercent: "22.00",
+        attentionThresholdPercent: "15.00",
+        highThresholdPercent: "20.00",
+      },
+    };
+    renderHighlight({ alerts: [vehicleCritical] });
+
+    const banner = screen.getByRole("alert");
+    const detail = banner.querySelector('[data-part="critical-alert-detail"]');
+    // The same rich detail the panel renders: debt, installment, ratio.
+    expect(detail?.textContent).toContain("Crédito vehicular");
+    expect(detail?.textContent).toContain(money("950.00"));
+    expect(detail?.textContent).toContain("22%");
+    expect(detail?.textContent).toContain("20%");
+    expect(banner.textContent).toContain("Crítica");
+    expect(screen.getByRole("button", { name: "Revisar alertas" })).toBeTruthy();
+  });
+});

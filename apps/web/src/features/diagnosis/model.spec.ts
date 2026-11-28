@@ -1365,3 +1365,262 @@ describe("deriveDiagnosisViewModel alert evidence preservation (financial-diagno
     });
   });
 });
+
+describe("deriveDiagnosisViewModel income-ratio burden alerts (financial-diagnosis T16, S23, L61)", () => {
+  function restaurantDeliveryAnomaly(
+    overrides: Record<string, unknown> = {},
+  ) {
+    return {
+      type: "restaurant_delivery_income_ratio" as const,
+      key: "restaurants+delivery",
+      label: "Restaurantes + Delivery",
+      severity: "medium" as const,
+      currency: "PEN",
+      period: { from: "2025-12-01", to: "2026-11-30" },
+      thresholdPercent: "10.00",
+      income: "60000.00",
+      restaurantTotal: "5200.00",
+      deliveryTotal: "1800.00",
+      combinedTotal: "7000.00",
+      ratioPercent: "11.67",
+      categories: [
+        {
+          key: "restaurants",
+          categoryId: "cat-restaurants",
+          categoryLabel: "Restaurantes",
+          total: "5200.00",
+          occurrences: 26,
+          transactionIds: ["tx-r-1", "tx-r-2"],
+        },
+        {
+          key: "delivery",
+          categoryId: "cat-delivery",
+          categoryLabel: "Delivery",
+          total: "1800.00",
+          occurrences: 12,
+          transactionIds: ["tx-d-1"],
+        },
+      ],
+      transactionIds: ["tx-r-1", "tx-d-1", "tx-r-2"],
+      ...overrides,
+    };
+  }
+
+  function vehicleInstallmentAnomaly(
+    severity: "medium" | "high",
+    overrides: Record<string, unknown> = {},
+  ) {
+    return {
+      type: "vehicle_installment_income_ratio" as const,
+      key: "debt-auto-1",
+      label: "Crédito vehicular",
+      severity,
+      debtId: "debt-auto-1",
+      debtName: "Crédito vehicular",
+      currency: "PEN",
+      period: { from: "2025-12-01", to: "2026-11-30" },
+      installment: "950.00",
+      income: "60000.00",
+      lookbackMonths: 12,
+      ratioPercent: "19.00",
+      attentionThresholdPercent: "15.00",
+      highThresholdPercent: "20.00",
+      ...overrides,
+    };
+  }
+
+  function inputWithAnomalies(anomalies: readonly unknown[]): DiagnosisDerivationInput {
+    return {
+      ...positiveInput(),
+      anomalies: ready({
+        currency: "PEN",
+        window: { from: "2025-12-01", to: "2026-11-30" },
+        lookbackMonths: 12,
+        anomalies: anomalies as never,
+      }),
+    };
+  }
+
+  it("preserves the restaurant/delivery evidence verbatim with combined total, income, ratio, period and per-category breakdown", () => {
+    const model = deriveDiagnosisViewModel(
+      inputWithAnomalies([restaurantDeliveryAnomaly()]),
+    );
+
+    const alert = model.alerts.find(
+      (candidate) => candidate.type === "restaurant_delivery_income_ratio",
+    );
+    expect(alert).toBeDefined();
+    // Backend medium severity maps to attention; the alert impact amount
+    // is the combined burden total and the recency date the period end.
+    expect(alert!.severity).toBe("attention");
+    expect(alert!.amount).toBe("7000.00");
+    expect(alert!.date).toBe("2026-11-30");
+    expect(alert!.transactionIds).toEqual(["tx-r-1", "tx-d-1", "tx-r-2"]);
+    expect(alert!.evidence).toEqual({
+      type: "restaurant_delivery_income_ratio",
+      currency: "PEN",
+      period: { from: "2025-12-01", to: "2026-11-30" },
+      thresholdPercent: "10.00",
+      income: "60000.00",
+      restaurantTotal: "5200.00",
+      deliveryTotal: "1800.00",
+      combinedTotal: "7000.00",
+      ratioPercent: "11.67",
+      categories: [
+        {
+          key: "restaurants",
+          categoryId: "cat-restaurants",
+          categoryLabel: "Restaurantes",
+          total: "5200.00",
+          occurrences: 26,
+          transactionIds: ["tx-r-1", "tx-r-2"],
+        },
+        {
+          key: "delivery",
+          categoryId: "cat-delivery",
+          categoryLabel: "Delivery",
+          total: "1800.00",
+          occurrences: 12,
+          transactionIds: ["tx-d-1"],
+        },
+      ],
+    });
+  });
+
+  it("preserves a restaurant-only breakdown honestly without inventing a delivery half", () => {
+    const model = deriveDiagnosisViewModel(
+      inputWithAnomalies([
+        restaurantDeliveryAnomaly({
+          label: "Restaurantes",
+          deliveryTotal: "0.00",
+          combinedTotal: "7000.00",
+          restaurantTotal: "7000.00",
+          categories: [
+            {
+              key: "restaurants",
+              categoryId: "cat-restaurants",
+              categoryLabel: "Restaurantes",
+              total: "7000.00",
+              occurrences: 30,
+              transactionIds: ["tx-r-1"],
+            },
+          ],
+        }),
+      ]),
+    );
+
+    const alert = model.alerts.find(
+      (candidate) => candidate.type === "restaurant_delivery_income_ratio",
+    );
+    expect(alert!.evidence).toMatchObject({
+      type: "restaurant_delivery_income_ratio",
+      deliveryTotal: "0.00",
+    });
+    const categories =
+      alert!.evidence?.type === "restaurant_delivery_income_ratio"
+        ? alert!.evidence.categories
+        : [];
+    // Exactly one half — the absent delivery key is never zero-filled in.
+    expect(categories).toHaveLength(1);
+    expect(categories[0]).toMatchObject({ key: "restaurants" });
+  });
+
+  it("preserves the vehicle installment evidence verbatim with debt, installment, income, ratio and thresholds", () => {
+    const model = deriveDiagnosisViewModel(
+      inputWithAnomalies([vehicleInstallmentAnomaly("medium")]),
+    );
+
+    const alert = model.alerts.find(
+      (candidate) => candidate.type === "vehicle_installment_income_ratio",
+    );
+    expect(alert).toBeDefined();
+    expect(alert!.severity).toBe("attention");
+    // The alert impact amount is the monthly installment; recency the
+    // period end. The debt alert carries no transaction ids — it
+    // evaluates a declared debt, not a charge cluster.
+    expect(alert!.amount).toBe("950.00");
+    expect(alert!.date).toBe("2026-11-30");
+    expect(alert!.transactionIds).toEqual([]);
+    expect(alert!.evidence).toEqual({
+      type: "vehicle_installment_income_ratio",
+      debtId: "debt-auto-1",
+      debtName: "Crédito vehicular",
+      currency: "PEN",
+      period: { from: "2025-12-01", to: "2026-11-30" },
+      installment: "950.00",
+      income: "60000.00",
+      lookbackMonths: 12,
+      ratioPercent: "19.00",
+      attentionThresholdPercent: "15.00",
+      highThresholdPercent: "20.00",
+    });
+  });
+
+  it("maps the vehicle high band to a critical alert and the medium band to attention", () => {
+    const model = deriveDiagnosisViewModel(
+      inputWithAnomalies([
+        vehicleInstallmentAnomaly("medium", { key: "debt-auto-medium", debtId: "debt-auto-medium" }),
+        vehicleInstallmentAnomaly("high", { key: "debt-auto-high", debtId: "debt-auto-high" }),
+      ]),
+    );
+
+    const vehicle = model.alerts.filter(
+      (alert) => alert.type === "vehicle_installment_income_ratio",
+    );
+    expect(vehicle).toHaveLength(2);
+    const byId = new Map(vehicle.map((alert) => [alert.id, alert.severity]));
+    const entries = [...byId.entries()];
+    const high = entries.find(([id]) => id.includes("debt-auto-high"));
+    const medium = entries.find(([id]) => id.includes("debt-auto-medium"));
+    expect(high?.[1]).toBe("critical");
+    expect(medium?.[1]).toBe("attention");
+  });
+
+  it("keeps the T14 severity/impact ordering working across the new burden types without duplication", () => {
+    const model = deriveDiagnosisViewModel(
+      inputWithAnomalies([
+        // Endpoint order scrambled on purpose: the attention restaurant
+        // burden (7000.00 combined) arrives before the critical vehicle
+        // burden — severity must win over endpoint order.
+        restaurantDeliveryAnomaly(),
+        vehicleInstallmentAnomaly("high", { installment: "1200.00" }),
+      ]),
+    );
+
+    const types = model.alerts.map((alert) => alert.type);
+    expect(types.indexOf("vehicle_installment_income_ratio")).toBeLessThan(
+      types.indexOf("restaurant_delivery_income_ratio"),
+    );
+    // Exactly one alert per burden signal — the detectors never duplicate
+    // spike/duplicate/price-increase semantics.
+    expect(
+      types.filter((type) => type === "restaurant_delivery_income_ratio"),
+    ).toHaveLength(1);
+    expect(
+      types.filter((type) => type === "vehicle_installment_income_ratio"),
+    ).toHaveLength(1);
+  });
+
+  it("derives a safe alert without breaking the model when a future unknown anomaly type arrives", () => {
+    const futureAnomaly = {
+      type: "future_unknown_anomaly",
+      key: "future-1",
+      label: "Señal futura",
+      severity: "high",
+    };
+    const model = deriveDiagnosisViewModel(inputWithAnomalies([futureAnomaly]));
+
+    const alert = model.alerts.find(
+      (candidate) => candidate.type === "future_unknown_anomaly",
+    );
+    expect(alert).toBeDefined();
+    // Unknown types never break derivation: no fabricated amount, date,
+    // evidence or transaction ids — the panel must render it through the
+    // honest generic fallback.
+    expect(alert!.amount).toBeNull();
+    expect(alert!.date).toBeNull();
+    expect(alert!.evidence).toBeNull();
+    expect(alert!.transactionIds).toEqual([]);
+    expect(alert!.severity).toBe("critical");
+  });
+});

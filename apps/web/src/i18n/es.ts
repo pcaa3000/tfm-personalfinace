@@ -882,6 +882,10 @@ export const es = {
           "Se detectaron cargos repetidos muy similares que podrían ser duplicados.",
         subscription_price_increase:
           "El monto de este cargo recurrente aumentó frente a cobros anteriores.",
+        restaurant_delivery_income_ratio:
+          "El gasto en restaurantes o delivery representa un porcentaje alto del ingreso del período.",
+        vehicle_installment_income_ratio:
+          "La cuota del vehículo representa un porcentaje alto del ingreso.",
       },
       detailCategory: "Categoría: {{category}}.",
       detailRich: {
@@ -895,6 +899,16 @@ export const es = {
           "El gasto recurrente de la categoría {{category}} subió de {{baseline}} a {{amount}} ({{deltaPercent}} más).",
         spending_spike:
           "Se detectó un gasto de {{amount}} en {{label}}, muy por encima de tu ritmo habitual de {{baseline}}.",
+        restaurant_delivery_income_ratio:
+          "El gasto en {{label}} llegó a {{combinedTotal}} entre el {{periodFrom}} y el {{periodTo}}: el {{ratioPercent}} del ingreso de {{income}}, por encima del límite prudente del {{thresholdPercent}}.",
+        restaurant_delivery_category_line_one:
+          "{{label}}: {{total}} en {{occurrences}} cargo.",
+        restaurant_delivery_category_line_other:
+          "{{label}}: {{total}} en {{occurrences}} cargos.",
+        vehicle_installment_over_attention:
+          "La cuota mensual de {{debtName}} ({{installment}}) representa el {{ratioPercent}} del ingreso promedio mensual del período evaluado ({{periodFrom}} a {{periodTo}}, ingreso total {{income}}): supera el {{attentionThresholdPercent}} del ingreso, el límite de atención para una cuota vehicular.",
+        vehicle_installment_over_high:
+          "La cuota mensual de {{debtName}} ({{installment}}) representa el {{ratioPercent}} del ingreso promedio mensual del período evaluado ({{periodFrom}} a {{periodTo}}, ingreso total {{income}}): supera el {{highThresholdPercent}} del ingreso, un nivel de riesgo alto para una cuota vehicular.",
       },
       detailAmount: "Monto: {{amount}}.",
       detailDate: "Fecha: {{date}}.",

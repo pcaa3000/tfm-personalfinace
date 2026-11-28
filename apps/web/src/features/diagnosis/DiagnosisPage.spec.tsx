@@ -1491,3 +1491,155 @@ describe("DiagnosisPage evidence-rich alert copy (financial-diagnosis T15, S21/S
     }
   });
 });
+
+describe("DiagnosisPage income-ratio burden alerts (financial-diagnosis T16, S20/S23, L61)", () => {
+  function burdenAnomalies() {
+    return [
+      {
+        type: "restaurant_delivery_income_ratio" as const,
+        key: "restaurants+delivery",
+        label: "Restaurantes + Delivery",
+        severity: "medium" as const,
+        currency: "PEN",
+        period: { from: "2025-12-01", to: "2026-11-30" },
+        thresholdPercent: "10.00",
+        income: "60000.00",
+        restaurantTotal: "5200.00",
+        deliveryTotal: "1800.00",
+        combinedTotal: "7000.00",
+        ratioPercent: "11.67",
+        categories: [
+          {
+            key: "restaurants",
+            categoryId: "cat-restaurants",
+            categoryLabel: "Restaurantes",
+            total: "5200.00",
+            occurrences: 26,
+            transactionIds: ["tx-r-1", "tx-r-2"],
+          },
+          {
+            key: "delivery",
+            categoryId: "cat-delivery",
+            categoryLabel: "Delivery",
+            total: "1800.00",
+            occurrences: 12,
+            transactionIds: ["tx-d-1"],
+          },
+        ],
+        transactionIds: ["tx-r-1", "tx-d-1", "tx-r-2"],
+      },
+      {
+        type: "vehicle_installment_income_ratio" as const,
+        key: "debt-auto-1",
+        label: "Crédito vehicular",
+        severity: "high" as const,
+        debtId: "debt-auto-1",
+        debtName: "Crédito vehicular",
+        currency: "PEN",
+        period: { from: "2025-12-01", to: "2026-11-30" },
+        installment: "950.00",
+        income: "60000.00",
+        lookbackMonths: 12,
+        ratioPercent: "22.00",
+        attentionThresholdPercent: "15.00",
+        highThresholdPercent: "20.00",
+      },
+    ];
+  }
+
+  function mockBurdenEndpoints() {
+    mockPositiveEndpoints();
+    mocked.anomalies.mockImplementation(async (query) => ({
+      currency: query.currency,
+      window: { from: "2025-12-01", to: "2026-11-30" },
+      lookbackMonths: 12,
+      anomalies: burdenAnomalies(),
+    }));
+  }
+
+  it("renders the restaurant/delivery burden detail with ratio, income, period and honest category breakdown in the composed page", async () => {
+    mockBurdenEndpoints();
+    mockMatchMedia(true);
+    renderPage();
+    await screen.findAllByText("Índice de salud financiera");
+
+    const detail = await waitFor(() => {
+      const node = [
+        ...document.querySelectorAll('[data-part="alert-detail"]'),
+      ].find((candidate) => (candidate.textContent ?? "").includes("11,67%"));
+      expect(node).toBeDefined();
+      return node!;
+    });
+    expect(detail.textContent).toContain("60.000,00");
+    expect(detail.textContent).toContain("10%");
+    expect(detail.textContent).toMatch(/01\/12\/2025/);
+    // Per-category breakdown: both halves honestly named with real totals.
+    expect(detail.textContent).toContain("Restaurantes");
+    expect(detail.textContent).toContain("Delivery");
+    expect(detail.textContent).toContain("26");
+    expect(detail.textContent).toContain("12");
+    // Never generic advice: no vague fallback sentence.
+    expect(detail.textContent).not.toMatch(/revisa este movimiento/i);
+  });
+
+  it("escalates the high vehicle burden into the critical highlight with the debt detail", async () => {
+    mockBurdenEndpoints();
+    mockMatchMedia(true);
+    renderPage();
+    await screen.findAllByText("Índice de salud financiera");
+
+    const banner = await screen.findByRole("alert", {
+      name: "Alerta crítica prioritaria",
+    });
+    // The high vehicle burden (severity high → critical) reaches the
+    // highlight with its financially specific detail — the backend
+    // duplicate café alert is also critical, so both may surface; the
+    // vehicle debt detail must be present in the detailed panel.
+    expect(banner).toBeTruthy();
+    const details = await waitFor(() => {
+      const nodes = [
+        ...document.querySelectorAll('[data-part="alert-detail"]'),
+      ];
+      const vehicle = nodes.find((candidate) =>
+        (candidate.textContent ?? "").includes("Crédito vehicular"),
+      );
+      expect(vehicle).toBeDefined();
+      return vehicle!;
+    });
+    expect(details.textContent).toContain("950,00");
+    expect(details.textContent).toContain("22%");
+    expect(details.textContent).toContain("20%");
+  });
+
+  it("localizes the burden alert details in English without Spanish leakage", async () => {
+    await i18n.changeLanguage("en");
+    try {
+      mockBurdenEndpoints();
+      mockMatchMedia(true);
+      renderPage();
+      await screen.findAllByText("Financial health score");
+
+      const detail = await waitFor(() => {
+        const node = [
+          ...document.querySelectorAll('[data-part="alert-detail"]'),
+        ].find((candidate) => (candidate.textContent ?? "").includes("11.67%"));
+        expect(node).toBeDefined();
+        return node!;
+      });
+      // Localized template, raw user data labels.
+      expect(detail.textContent).not.toMatch(/gasto en/i);
+      expect(detail.textContent).toMatch(/spending|income/i);
+      expect(detail.textContent).toContain("Restaurantes");
+      const vehicle = [
+        ...document.querySelectorAll('[data-part="alert-detail"]'),
+      ].find((candidate) =>
+        (candidate.textContent ?? "").includes("Crédito vehicular"),
+      );
+      expect(vehicle).toBeDefined();
+      expect(vehicle!.textContent).toMatch(/installment|income/i);
+      expect(vehicle!.textContent).not.toMatch(/cuota mensual/i);
+    } finally {
+      await i18n.changeLanguage("es");
+    }
+  });
+});
