@@ -853,12 +853,7 @@ export const en: TranslationShape = {
       insufficientBody:
         "Real expense-by-category data is missing; no invented percentages or amounts are shown.",
       totalCaption: "total expenses",
-      donutChartLabel: "Expense distribution pie by category",
-      legendAriaLabel: "Category legend with amounts and percentages",
       barsAriaLabel: "Expense distribution in horizontal bars",
-      donutSlice: "{{label}} {{percent}} ({{amount}})",
-      donutDescription:
-        "Total expenses {{total}}. Distribution by category: {{slices}}.",
     },
     alerts: {
       title: "Alerts that explain the score",

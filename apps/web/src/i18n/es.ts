@@ -851,12 +851,7 @@ export const es = {
       insufficientBody:
         "Faltan datos reales de gastos por categoría; no se muestran porcentajes ni montos inventados.",
       totalCaption: "gasto total",
-      donutChartLabel: "Pastel de distribución del gasto por categoría",
-      legendAriaLabel: "Leyenda de categorías con montos y porcentajes",
       barsAriaLabel: "Distribución del gasto en barras horizontales",
-      donutSlice: "{{label}} {{percent}} ({{amount}})",
-      donutDescription:
-        "Gasto total {{total}}. Distribución por categoría: {{slices}}.",
     },
     alerts: {
       title: "Alertas que explican el score",

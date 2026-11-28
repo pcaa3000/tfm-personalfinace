@@ -5,7 +5,6 @@ import {
   Box,
   Paper,
   Typography,
-  useMediaQuery,
   useTheme,
 } from "@mui/material";
 import { alpha } from "@mui/material/styles";
@@ -20,21 +19,25 @@ import type {
 } from "./model";
 
 /**
- * financial-diagnosis T6 (S8–S9, S15) — presentational rail panels for
- * the expense distribution by category and the alerts that explain the
- * score. The distribution renders as an accessible SVG donut with an
- * amount/percent legend on desktop and as compact horizontal bars with
- * the same category/%/amount data on narrow viewports; empty or
- * insufficient distributions produce an honest explanation instead of
- * fabricated slices. Alerts are collapsible disclosure items (MUI
- * Accordion semantics: a button with aria-expanded controlling a region)
- * whose severity is always textual and colored, critical alerts open by
- * default and attention/opportunity closed. Alerts and categories render
- * exactly what the view model carries — nothing is invented here. Every
- * user-facing string arrives through the typed `copy` contracts so the
- * integration localizes centrally; the exported Spanish defaults follow
- * the artboard voice and are overridable field by field. Responsive
- * behavior is component-level (useMediaQuery/sx) — no global CSS.
+ * financial-diagnosis T6/T11 (S8–S9, S15) — presentational rail panels
+ * for the expense distribution by category and the alerts that explain
+ * the score. T11 replaced the desktop donut: the distribution renders
+ * as horizontal bars in every viewport — ranked rows pairing each
+ * category label with a proportional track and its exact percent/amount
+ * text, plus a visible total summary — because comparison, ranking,
+ * long-category legibility and responsive consistency win over the
+ * pie aesthetic. Color is only a secondary encoding: every datum also
+ * appears as text. Empty or insufficient distributions produce an
+ * honest explanation instead of fabricated bars. Alerts are collapsible
+ * disclosure items (MUI Accordion semantics: a button with
+ * aria-expanded controlling a region) whose severity is always textual
+ * and colored, critical alerts open by default and attention/opportunity
+ * closed. Alerts and categories render exactly what the view model
+ * carries — nothing is invented here. Every user-facing string arrives
+ * through the typed `copy` contracts so the integration localizes
+ * centrally; the exported Spanish defaults follow the artboard voice
+ * and are overridable field by field. Responsive behavior is
+ * component-level (sx) — no global CSS.
  */
 
 // --- Shared helpers -----------------------------------------------------------
@@ -46,17 +49,6 @@ function numeric(value: string): number | null {
 
 // --- Expense distribution (S8) -------------------------------------------------
 
-export interface DistributionSliceTextArgs {
-  readonly label: string;
-  readonly percent: string;
-  readonly amount: string;
-}
-
-export interface DistributionDonutDescriptionArgs {
-  readonly total: string;
-  readonly slices: readonly DistributionSliceTextArgs[];
-}
-
 export interface ExpenseDistributionCopy {
   readonly title: string;
   readonly hint: string;
@@ -64,29 +56,14 @@ export interface ExpenseDistributionCopy {
   readonly emptyBody: string;
   readonly insufficientTitle: string;
   readonly insufficientBody: string;
-  /** Caption under the formatted total in the donut center. */
+  /** Caption labeling the formatted total in the visible summary row. */
   readonly totalCaption: string;
-  readonly donutChartLabel: string;
-  readonly legendAriaLabel: string;
+  /** Accessible name of the horizontal bar list. */
   readonly barsAriaLabel: string;
-  /** Long textual description of the donut slices for assistive tech. */
-  readonly donutDescription: (
-    args: DistributionDonutDescriptionArgs,
-  ) => string;
 }
 
 /** Copy input accepted by the component: every field is overridable. */
 export type ExpenseDistributionCopyInput = Partial<ExpenseDistributionCopy>;
-
-function defaultDonutDescription({
-  total,
-  slices,
-}: DistributionDonutDescriptionArgs): string {
-  const parts = slices
-    .map((slice) => `${slice.label} ${slice.percent} (${slice.amount})`)
-    .join(", ");
-  return `Gasto total ${total}. Distribución por categoría: ${parts}.`;
-}
 
 /** Spanish defaults aligned with the artboard voice (S8). */
 export const defaultExpenseDistributionCopy: ExpenseDistributionCopy = {
@@ -99,10 +76,7 @@ export const defaultExpenseDistributionCopy: ExpenseDistributionCopy = {
   insufficientBody:
     "Faltan datos reales de gastos por categoría; no se muestran porcentajes ni montos inventados.",
   totalCaption: "gasto total",
-  donutChartLabel: "Pastel de distribución del gasto por categoría",
-  legendAriaLabel: "Leyenda de categorías con montos y porcentajes",
   barsAriaLabel: "Distribución del gasto en barras horizontales",
-  donutDescription: defaultDonutDescription,
 };
 
 function mergeDistributionCopy(
@@ -128,15 +102,10 @@ interface DistributionSlice {
   readonly color: string;
 }
 
-const DONUT_RADIUS = 64;
-const DONUT_CENTER = 90;
-const DONUT_STROKE_WIDTH = 27;
-const DONUT_CIRCUMFERENCE = 2 * Math.PI * DONUT_RADIUS;
-
 /**
- * Display-only slice geometry. Fractions derive from the exact decimal
- * strings of the model; converting to Number happens only here, for SVG
- * geometry — never for money arithmetic (same display rule as the
+ * Display-only slice proportions. Fractions derive from the exact
+ * decimal strings of the model; converting to Number happens only here,
+ * for bar widths — never for money arithmetic (same display rule as the
  * reports formatting helpers).
  */
 function buildSlices(
@@ -169,162 +138,6 @@ function buildSlices(
   return slices;
 }
 
-function DonutChart({
-  slices,
-  total,
-  copy,
-}: {
-  readonly slices: readonly DistributionSlice[];
-  readonly total: string;
-  readonly copy: ExpenseDistributionCopy;
-}) {
-  const titleId = useId();
-  const descId = useId();
-  let offset = 0;
-  const circles = slices.map((slice) => {
-    const length = slice.fraction * DONUT_CIRCUMFERENCE;
-    const dasharray = `${length} ${DONUT_CIRCUMFERENCE - length}`;
-    const dashoffset = -offset;
-    offset += length;
-    return (
-      <circle
-        key={slice.key}
-        data-part="donut-slice"
-        data-category-key={slice.key}
-        cx={DONUT_CENTER}
-        cy={DONUT_CENTER}
-        r={DONUT_RADIUS}
-        fill="none"
-        stroke={slice.color}
-        strokeWidth={DONUT_STROKE_WIDTH}
-        strokeDasharray={dasharray}
-        strokeDashoffset={dashoffset}
-        transform={`rotate(-90 ${DONUT_CENTER} ${DONUT_CENTER})`}
-      />
-    );
-  });
-  return (
-    <svg
-      data-part="distribution-donut"
-      viewBox="0 0 180 180"
-      role="img"
-      aria-labelledby={`${titleId} ${descId}`}
-      width={178}
-      height={178}
-    >
-      <title id={titleId}>{copy.donutChartLabel}</title>
-      <desc id={descId} data-part="donut-description">
-        {copy.donutDescription({ total, slices: slices.map((slice) => ({
-          label: slice.label,
-          percent: `${Math.round(slice.percentOfExpenses)}%`,
-          amount: slice.total,
-        })) })}
-      </desc>
-      <circle
-        cx={DONUT_CENTER}
-        cy={DONUT_CENTER}
-        r={DONUT_RADIUS}
-        fill="none"
-        strokeWidth={DONUT_STROKE_WIDTH}
-        style={{ opacity: 0.12 }}
-        stroke="currentColor"
-      />
-      {circles}
-      <text
-        x={DONUT_CENTER}
-        y={DONUT_CENTER - 2}
-        textAnchor="middle"
-        fontSize={19}
-        fontWeight={900}
-        fill="currentColor"
-      >
-        {total}
-      </text>
-      <text
-        x={DONUT_CENTER}
-        y={DONUT_CENTER + 16}
-        textAnchor="middle"
-        fontSize={10}
-        fill="currentColor"
-        opacity={0.65}
-      >
-        {copy.totalCaption}
-      </text>
-    </svg>
-  );
-}
-
-function DistributionLegend({
-  slices,
-  currency,
-  locale,
-  copy,
-}: {
-  readonly slices: readonly DistributionSlice[];
-  readonly currency: string;
-  readonly locale: string;
-  readonly copy: ExpenseDistributionCopy;
-}) {
-  return (
-    <Box
-      component="ul"
-      aria-label={copy.legendAriaLabel}
-      sx={{
-        display: "grid",
-        gap: { xs: 0.75, md: 1.25 },
-        m: 0,
-        p: 0,
-        listStyle: "none",
-        minWidth: 0,
-      }}
-    >
-      {slices.map((slice) => (
-        <Box
-          component="li"
-          key={slice.key}
-          data-part="donut-legend-row"
-          data-category-key={slice.key}
-          sx={{
-            display: "grid",
-            gridTemplateColumns: "10px minmax(0, 1fr) auto",
-            gap: 1,
-            alignItems: "center",
-            fontSize: { xs: 12, md: 13 },
-          }}
-        >
-          <Box
-            aria-hidden="true"
-            sx={{
-              width: 10,
-              height: 10,
-              borderRadius: "3px",
-              backgroundColor: slice.color,
-            }}
-          />
-          <Typography component="span" variant="body2" sx={{ minWidth: 0 }}>
-            {slice.label}{" "}
-            <Typography
-              component="small"
-              variant="body2"
-              color="text.secondary"
-              sx={{ fontSize: "0.85em" }}
-            >
-              {formatReportPercent(slice.percentOfExpenses, locale)}
-            </Typography>
-          </Typography>
-          <Typography
-            component="span"
-            variant="body2"
-            sx={{ fontWeight: 800, fontVariantNumeric: "tabular-nums" }}
-          >
-            {formatReportAmount(slice.total, currency, locale)}
-          </Typography>
-        </Box>
-      ))}
-    </Box>
-  );
-}
-
 function DistributionBars({
   slices,
   currency,
@@ -343,7 +156,7 @@ function DistributionBars({
       aria-label={copy.barsAriaLabel}
       sx={{
         display: "grid",
-        gap: 1.25,
+        gap: { xs: 1.25, md: 1.5 },
         m: 0,
         p: 0,
         listStyle: "none",
@@ -358,31 +171,40 @@ function DistributionBars({
             component="li"
             key={slice.key}
             data-category-key={slice.key}
-            sx={{ display: "grid", gap: 0.625 }}
+            sx={{
+              display: "grid",
+              // Mobile: label and figures share the first row, the track
+              // spans the full width below. Desktop: one ranked row —
+              // label, proportional track, exact figures — so categories
+              // compare at a glance and long labels stay legible.
+              gridTemplateColumns: {
+                xs: "minmax(0, 1fr) auto",
+                md: "minmax(120px, 180px) minmax(0, 1fr) auto",
+              },
+              columnGap: { xs: 1.25, md: 1.75 },
+              rowGap: 0.625,
+              alignItems: "center",
+              fontSize: { xs: 12, md: 13 },
+            }}
           >
-            <Box
+            <Typography
+              component="span"
+              variant="body2"
               sx={{
-                display: "flex",
-                justifyContent: "space-between",
-                gap: 1.25,
-                fontSize: 12,
+                gridColumn: 1,
+                gridRow: 1,
+                minWidth: 0,
+                fontSize: "inherit",
               }}
             >
-              <Typography component="span" variant="body2">
-                {slice.label}
-              </Typography>
-              <Typography
-                component="strong"
-                variant="body2"
-                sx={{ fontVariantNumeric: "tabular-nums" }}
-              >
-                {percent} · {amount}
-              </Typography>
-            </Box>
+              {slice.label}
+            </Typography>
             <Box
               aria-hidden="true"
               sx={{
-                height: 8,
+                gridColumn: { xs: "1 / -1", md: 2 },
+                gridRow: { xs: 2, md: 1 },
+                height: { xs: 8, md: 10 },
                 borderRadius: 999,
                 backgroundColor: "action.hover",
                 overflow: "hidden",
@@ -401,6 +223,19 @@ function DistributionBars({
                 }}
               />
             </Box>
+            <Typography
+              component="strong"
+              variant="body2"
+              sx={{
+                gridColumn: { xs: 2, md: 3 },
+                gridRow: 1,
+                fontSize: "inherit",
+                fontVariantNumeric: "tabular-nums",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {percent} · {amount}
+            </Typography>
           </Box>
         );
       })}
@@ -409,10 +244,11 @@ function DistributionBars({
 }
 
 /**
- * Rail panel: expense distribution by category. Desktop renders the donut
- * plus legend; narrow viewports render compact horizontal bars carrying
- * the same category/%/amount data. Empty and insufficient inputs render
- * an honest explanation — never fabricated slices.
+ * Rail panel: expense distribution by category. Horizontal bars are the
+ * primary visualization in every viewport (T11) — ranked rows with the
+ * exact category/%/amount data and a visible total summary, color only
+ * as a secondary encoding. Empty and insufficient inputs render an
+ * honest explanation — never fabricated bars.
  */
 export function ExpenseDistributionSection({
   distribution,
@@ -422,7 +258,6 @@ export function ExpenseDistributionSection({
 }: ExpenseDistributionSectionProps) {
   const copy = mergeDistributionCopy(copyInput);
   const theme = useTheme();
-  const compact = useMediaQuery("(max-width:620px)");
   const titleId = useId();
   const palette = [
     theme.palette.primary.main,
@@ -488,32 +323,50 @@ export function ExpenseDistributionSection({
             {copy.insufficientBody}
           </Typography>
         </Box>
-      ) : compact ? (
-        <DistributionBars
-          slices={slices}
-          currency={currency}
-          locale={locale}
-          copy={copy}
-        />
       ) : (
-        <Box
-          sx={{
-            display: "grid",
-            gridTemplateColumns: { md: "178px minmax(0, 1fr)" },
-            alignItems: "center",
-            gap: { md: 2 },
-          }}
-        >
-          <DonutChart
-            slices={slices}
-            total={formatReportAmount(
-              distribution.totalExpenses,
-              currency,
-              locale,
-            )}
-            copy={copy}
-          />
-          <DistributionLegend
+        <Box sx={{ display: "grid", gap: { xs: 1.5, md: 1.75 } }}>
+          <Box
+            data-part="distribution-total"
+            sx={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "baseline",
+              gap: 1.25,
+              pb: { xs: 1, md: 1.25 },
+              borderBottom: "1px solid",
+              borderColor: "divider",
+            }}
+          >
+            <Typography
+              variant="body2"
+              color="text.secondary"
+              sx={{
+                fontSize: { xs: 11, md: 12 },
+                textTransform: "uppercase",
+                letterSpacing: "0.05em",
+                fontWeight: 700,
+              }}
+            >
+              {copy.totalCaption}
+            </Typography>
+            <Typography
+              component="strong"
+              variant="body2"
+              sx={{
+                fontSize: { xs: 14, md: 16 },
+                fontWeight: 900,
+                fontVariantNumeric: "tabular-nums",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {formatReportAmount(
+                distribution.totalExpenses,
+                currency,
+                locale,
+              )}
+            </Typography>
+          </Box>
+          <DistributionBars
             slices={slices}
             currency={currency}
             locale={locale}

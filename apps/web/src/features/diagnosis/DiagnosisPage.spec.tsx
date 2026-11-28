@@ -717,6 +717,36 @@ describe("DiagnosisPage composition (financial-diagnosis T3-T7 integration)", ()
   });
 });
 
+describe("DiagnosisPage distribution horizontal bars (T11, S8)", () => {
+  it("renders the expense distribution as horizontal bars without any donut at desktop", async () => {
+    mockMatchMedia(true); // desktop
+    const { container } = renderPage();
+    await screen.findAllByText("Índice de salud financiera");
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("list", { name: /barras horizontales/i }),
+      ).toBeTruthy();
+    });
+    // T11: no donut/pie/ring visualization remains in the composed page.
+    expect(
+      container.querySelector('[data-part="distribution-donut"]'),
+    ).toBeNull();
+    expect(
+      container.querySelectorAll('[data-part="donut-slice"]'),
+    ).toHaveLength(0);
+    // Exact category/%/amount data arrives in the bars.
+    const bars = screen.getByRole("list", { name: /barras horizontales/i });
+    const items = within(bars).getAllByRole("listitem");
+    expect(items[0]!.textContent).toContain("Hogar");
+    expect(items[0]!.textContent).toContain("50%");
+    // The total summary stays visible without depending on a donut.
+    const total = container.querySelector('[data-part="distribution-total"]');
+    expect(total).toBeTruthy();
+    expect(total?.textContent).toMatch(/gasto total/i);
+  });
+});
+
 describe("DiagnosisPage English localization (integration copy)", () => {
   it("renders the composed dashboard fully in English without raw i18n keys", async () => {
     await i18n.changeLanguage("en");
@@ -901,5 +931,40 @@ describe("diagnosis i18n structural parity (T10)", () => {
     expect(esKeys.has("scaffoldBody")).toBe(false);
     expect(enKeys.has("scaffoldTitle")).toBe(false);
     expect(enKeys.has("scaffoldBody")).toBe(false);
+  });
+
+  it("carries no dead donut distribution keys in either locale while keeping bar, total, empty and insufficient copy", async () => {
+    const { es } = await import("../../i18n/es");
+    const { en } = await import("../../i18n/en");
+    const esKeys = flattenKeys(es.diagnosis, "", new Map());
+    const enKeys = flattenKeys(en.diagnosis, "", new Map());
+
+    // T11 cleanup: the donut was replaced by horizontal bars in every
+    // viewport — its copy keys must not survive in either locale.
+    for (const keys of [esKeys, enKeys]) {
+      expect(keys.has("distribution.donutChartLabel")).toBe(false);
+      expect(keys.has("distribution.legendAriaLabel")).toBe(false);
+      expect(keys.has("distribution.donutSlice")).toBe(false);
+      expect(keys.has("distribution.donutDescription")).toBe(false);
+      // Bar, total, empty and insufficient copy stays exactly in place.
+      expect(typeof keys.get("distribution.barsAriaLabel")).toBe("string");
+      expect(typeof keys.get("distribution.totalCaption")).toBe("string");
+      expect(typeof keys.get("distribution.emptyTitle")).toBe("string");
+      expect(typeof keys.get("distribution.insufficientTitle")).toBe("string");
+    }
+  });
+
+  it("builds the centralized distribution copy without dead donut keys", async () => {
+    const { buildDiagnosisCopy } = await import("./copy");
+
+    const copy = buildDiagnosisCopy(i18n.t);
+
+    expect("donutChartLabel" in copy.distribution).toBe(false);
+    expect("legendAriaLabel" in copy.distribution).toBe(false);
+    expect("donutDescription" in copy.distribution).toBe(false);
+    expect(typeof copy.distribution.barsAriaLabel).toBe("string");
+    expect(copy.distribution.barsAriaLabel.length).toBeGreaterThan(0);
+    expect(typeof copy.distribution.totalCaption).toBe("string");
+    expect(copy.distribution.totalCaption.length).toBeGreaterThan(0);
   });
 });

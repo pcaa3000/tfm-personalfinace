@@ -194,24 +194,7 @@ export function buildDiagnosisCopy(t: TFunction): DiagnosisCopy {
     insufficientTitle: t("diagnosis.distribution.insufficientTitle"),
     insufficientBody: t("diagnosis.distribution.insufficientBody"),
     totalCaption: t("diagnosis.distribution.totalCaption"),
-    donutChartLabel: t("diagnosis.distribution.donutChartLabel"),
-    legendAriaLabel: t("diagnosis.distribution.legendAriaLabel"),
     barsAriaLabel: t("diagnosis.distribution.barsAriaLabel"),
-    donutDescription: ({ total, slices }) => {
-      const parts = slices
-        .map((slice) =>
-          t("diagnosis.distribution.donutSlice", {
-            label: slice.label,
-            percent: slice.percent,
-            amount: slice.amount,
-          }),
-        )
-        .join(", ");
-      return t("diagnosis.distribution.donutDescription", {
-        total,
-        slices: parts,
-      });
-    },
   };
 
   const alerts: DiagnosisAlertsCopy = {

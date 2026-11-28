@@ -6,6 +6,7 @@ import { ThemeModeProvider } from "../../theme-mode";
 import type { ExpenseCategoryView } from "../reports/api";
 import type { DiagnosisAlert, DiagnosisDistribution } from "./model";
 import {
+  defaultExpenseDistributionCopy,
   DiagnosisAlertsSection,
   type DiagnosisAlertsSectionProps,
   ExpenseDistributionSection,
@@ -13,14 +14,15 @@ import {
 } from "./DistributionAlertsSection";
 
 /**
- * financial-diagnosis T6 (S8-S9, S15) — the distribution rail panel
- * renders a donut with an amount/percent legend on desktop and compact
- * horizontal bars with the same category/%/amount data on mobile, never
- * fabricating slices when distribution data is empty or insufficient;
- * the alerts rail panel renders collapsible disclosure items whose
- * severity is textual and colored, with critical alerts open by default
- * and attention/opportunity closed, and an honest empty state when the
- * model produces no alerts.
+ * financial-diagnosis T6/T11 (S8-S9, S15) — the distribution rail panel
+ * renders horizontal bars as the primary visualization in every
+ * viewport (T11 replaced the desktop donut: no donut/pie/ring semantics
+ * remain), carrying exact category/%/amount data plus a visible total
+ * summary, never fabricating bars when distribution data is empty or
+ * insufficient; the alerts rail panel renders collapsible disclosure
+ * items whose severity is textual and colored, with critical alerts
+ * open by default and attention/opportunity closed, and an honest
+ * empty state when the model produces no alerts.
  */
 
 function mockViewportWidth(width: number) {
@@ -182,7 +184,7 @@ function money(decimal: string): string {
 
 afterEach(cleanup);
 
-describe("ExpenseDistributionSection desktop donut (T6, S8)", () => {
+describe("ExpenseDistributionSection horizontal bars at desktop (T11, S8)", () => {
   it("renders the panel heading and artboard hint", () => {
     renderDistribution();
 
@@ -194,61 +196,73 @@ describe("ExpenseDistributionSection desktop donut (T6, S8)", () => {
     ).toBeTruthy();
   });
 
-  it("renders an accessible donut with exactly one slice per category", () => {
+  it("renders no donut, pie or progress-ring semantics at desktop", () => {
     const { container } = renderDistribution();
 
-    const donut = container.querySelector('[data-part="distribution-donut"]');
-    expect(donut).toBeTruthy();
-    expect(donut?.getAttribute("role")).toBe("img");
+    // T11: the donut is gone in every viewport — no SVG chart, no image
+    // role and no progress-ring semantics remain in the panel.
+    expect(
+      container.querySelector('[data-part="distribution-donut"]'),
+    ).toBeNull();
     expect(
       container.querySelectorAll('[data-part="donut-slice"]'),
-    ).toHaveLength(6);
-    const description = container.querySelector(
-      '[data-part="donut-description"]',
-    );
-    expect(description?.textContent).toContain("Vivienda");
-    expect(description?.textContent).toContain("Alimentación");
+    ).toHaveLength(0);
+    expect(container.querySelector("svg")).toBeNull();
+    expect(screen.queryByRole("img")).toBeNull();
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    // The donut legend rows are gone too: bars are the only visualization.
+    expect(
+      container.querySelector('[data-part="donut-legend-row"]'),
+    ).toBeNull();
   });
 
-  it("renders the locale-formatted total in the donut center", () => {
-    const { container } = renderDistribution();
-
-    const donut = container.querySelector('[data-part="distribution-donut"]');
-    expect(donut?.textContent).toContain(money("6450.00"));
-  });
-
-  it("renders a legend row per category with label, percent and formatted amount", () => {
+  it("renders horizontal bars with exact category, percent and amount at desktop", () => {
     renderDistribution();
 
-    const legend = screen.getByRole("list", {
-      name: /leyenda de categorías/i,
+    const bars = screen.getByRole("list", {
+      name: /barras horizontales/i,
     });
-    const rows = within(legend).getAllByRole("listitem");
-    expect(rows).toHaveLength(6);
-    expect(rows[0]!.textContent).toContain("Vivienda");
-    expect(rows[0]!.textContent).toContain("35%");
-    expect(rows[0]!.textContent).toContain(money("2258.00"));
-    expect(rows[1]!.textContent).toContain("Alimentación");
-    expect(rows[1]!.textContent).toContain("24%");
-    expect(rows[1]!.textContent).toContain(money("1548.00"));
+    expect(bars).toBeTruthy();
+    const items = within(bars).getAllByRole("listitem");
+    expect(items).toHaveLength(6);
+    expect(items[0]!.textContent).toContain("Vivienda");
+    expect(items[0]!.textContent).toContain("35%");
+    expect(items[0]!.textContent).toContain(money("2258.00"));
+    expect(items[1]!.textContent).toContain("Alimentación");
+    expect(items[1]!.textContent).toContain("24%");
+    expect(items[1]!.textContent).toContain(money("1548.00"));
+    expect(items[3]!.textContent).toContain("Salud");
+    expect(items[3]!.textContent).toContain("10%");
+    expect(items[3]!.textContent).toContain(money("645.00"));
   });
 
-  it("does not render the mobile bars on desktop", () => {
+  it("renders the total summary with the locale-formatted total at desktop", () => {
     const { container } = renderDistribution();
 
-    expect(
-      container.querySelector('[data-part="distribution-bars"]'),
-    ).toBeNull();
+    const total = container.querySelector('[data-part="distribution-total"]');
+    expect(total).toBeTruthy();
+    expect(total?.textContent).toContain(money("6450.00"));
+    expect(total?.textContent).toMatch(/gasto total/i);
+  });
+
+  it("sizes each horizontal bar track proportionally to the category percent", () => {
+    const { container } = renderDistribution();
+
+    const firstBar = container.querySelector(
+      '[data-part="expense-bar-fill"][data-category-key="housing"]',
+    );
+    expect(firstBar?.getAttribute("style")).toContain("width: 35%");
   });
 });
 
-describe("ExpenseDistributionSection mobile bars (T6, S8)", () => {
-  it("hides the donut and renders compact horizontal bars with the same data", () => {
-    const { container } = renderDistribution({}, 400);
+describe("ExpenseDistributionSection horizontal bars at mobile (T11, S8)", () => {
+  it("renders the same horizontal bars and total summary without any donut", () => {
+    const { container } = renderDistribution({}, 390);
 
     expect(
       container.querySelector('[data-part="distribution-donut"]'),
     ).toBeNull();
+    expect(container.querySelector("svg")).toBeNull();
     const bars = screen.getByRole("list", {
       name: /barras horizontales/i,
     });
@@ -261,10 +275,13 @@ describe("ExpenseDistributionSection mobile bars (T6, S8)", () => {
     expect(items[3]!.textContent).toContain("Salud");
     expect(items[3]!.textContent).toContain("10%");
     expect(items[3]!.textContent).toContain(money("645.00"));
+    // The total summary survives the compact viewport too.
+    const total = container.querySelector('[data-part="distribution-total"]');
+    expect(total?.textContent).toContain(money("6450.00"));
   });
 
   it("sizes each horizontal bar track proportionally to the category percent", () => {
-    const { container } = renderDistribution({}, 400);
+    const { container } = renderDistribution({}, 390);
 
     const firstBar = container.querySelector(
       '[data-part="expense-bar-fill"][data-category-key="housing"]',
@@ -273,21 +290,22 @@ describe("ExpenseDistributionSection mobile bars (T6, S8)", () => {
   });
 });
 
-describe("ExpenseDistributionSection honest empty states (T6, S8, S15)", () => {
-  it("renders an honest empty state without fabricating slices or bars", () => {
+describe("ExpenseDistributionSection honest empty states (T11, S8, S15)", () => {
+  it("renders an honest empty state without fabricating bars or a total", () => {
     const { container } = renderDistribution({
       distribution: emptyDistribution(),
     });
 
     expect(screen.getByText(/sin gastos registrados/i)).toBeTruthy();
-    expect(
-      container.querySelectorAll('[data-part="donut-slice"]'),
-    ).toHaveLength(0);
     expect(container.querySelector('[data-part="distribution-bars"]')).toBeNull();
+    expect(
+      container.querySelector('[data-part="distribution-total"]'),
+    ).toBeNull();
+    expect(container.querySelector("svg")).toBeNull();
     expect(screen.queryByText(/vivienda/i)).toBeNull();
   });
 
-  it("renders an honest insufficient state without fabricating slices or bars", () => {
+  it("renders an honest insufficient state without fabricating bars or a total", () => {
     const { container } = renderDistribution({
       distribution: insufficientDistribution(),
     });
@@ -295,20 +313,23 @@ describe("ExpenseDistributionSection honest empty states (T6, S8, S15)", () => {
     expect(
       screen.getByText(/no se pudo calcular la distribución/i),
     ).toBeTruthy();
-    expect(
-      container.querySelectorAll('[data-part="donut-slice"]'),
-    ).toHaveLength(0);
     expect(container.querySelector('[data-part="distribution-bars"]')).toBeNull();
+    expect(
+      container.querySelector('[data-part="distribution-total"]'),
+    ).toBeNull();
   });
 
   it("renders the mobile empty state without bars either", () => {
     const { container } = renderDistribution(
       { distribution: emptyDistribution() },
-      400,
+      390,
     );
 
     expect(screen.getByText(/sin gastos registrados/i)).toBeTruthy();
     expect(container.querySelector('[data-part="distribution-bars"]')).toBeNull();
+    expect(
+      container.querySelector('[data-part="distribution-total"]'),
+    ).toBeNull();
   });
 });
 
@@ -508,6 +529,25 @@ describe("indicator alert label localization (T10, S9)", () => {
 });
 
 describe("typed copy contract (T6, S8-S9)", () => {
+  it("carries no dead donut copy keys in the distribution copy defaults while keeping bar and total copy", () => {
+    // T11 cleanup: the donut was removed from every viewport, so its
+    // copy keys must not survive in the contract; bar/total/empty/
+    // insufficient copy stays exactly as before.
+    expect("donutChartLabel" in defaultExpenseDistributionCopy).toBe(false);
+    expect("legendAriaLabel" in defaultExpenseDistributionCopy).toBe(false);
+    expect("donutDescription" in defaultExpenseDistributionCopy).toBe(false);
+    expect(defaultExpenseDistributionCopy.barsAriaLabel).toBe(
+      "Distribución del gasto en barras horizontales",
+    );
+    expect(defaultExpenseDistributionCopy.totalCaption).toBe("gasto total");
+    expect(defaultExpenseDistributionCopy.emptyTitle).toBe(
+      "Sin gastos registrados en el período.",
+    );
+    expect(defaultExpenseDistributionCopy.insufficientTitle).toBe(
+      "No se pudo calcular la distribución del gasto.",
+    );
+  });
+
   it("allows the integration to override distribution copy centrally", () => {
     renderDistribution({
       copy: { title: "Custom distribution title" },
