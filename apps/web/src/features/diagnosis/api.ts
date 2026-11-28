@@ -163,12 +163,30 @@ export function fetchDiagnosisRecurringFlows(
 
 export type DiagnosisAnomalySeverity = "low" | "medium" | "high";
 
+/**
+ * Machine-readable classification of a flagged price increase
+ * (financial-diagnosis T15, S22), mirroring the backend contract
+ * one-to-one. The wire type name `subscription_price_increase` never
+ * justifies subscription copy by itself: category-grouped or unstable/
+ * weekly-cadence recurring spend is classified honestly so the UI can
+ * name it as a recurring charge or recurring category spend instead.
+ */
+export type DiagnosisPriceIncreaseClassification =
+  | "subscription"
+  | "recurring_charge"
+  | "recurring_category_spend";
+
 export interface DiagnosisSubscriptionPriceIncreaseAnomalyView {
   readonly type: "subscription_price_increase";
   readonly groupKind: "merchant" | "category";
   readonly key: string;
   readonly label: string;
   readonly severity: DiagnosisAnomalySeverity;
+  /** What the cadence/stability evidence supports — never copy input alone. */
+  readonly classification: DiagnosisPriceIncreaseClassification;
+  /** Modal category of the group's charges, null when all uncategorized. */
+  readonly categoryId: string | null;
+  readonly categoryLabel: string | null;
   readonly baselineMedian: string;
   readonly baselineOccurrences: number;
   readonly latestAmount: string;
@@ -185,11 +203,19 @@ export interface DiagnosisDuplicateChargeAnomalyView {
   readonly label: string;
   readonly severity: DiagnosisAnomalySeverity;
   readonly amount: string;
+  /** Charges consolidated in this cluster — always >= 2 (S21). */
+  readonly occurrences: number;
   readonly firstTransactionId: string;
   readonly firstDate: string;
   readonly secondTransactionId: string;
   readonly secondDate: string;
+  /** Most recent charge of the cluster — the cluster end date. */
+  readonly lastTransactionId: string;
+  readonly lastDate: string;
   readonly daysApart: number;
+  /** Modal category of the cluster charges, null when all uncategorized. */
+  readonly categoryId: string | null;
+  readonly categoryLabel: string | null;
   readonly transactionIds: string[];
 }
 
@@ -199,6 +225,9 @@ export interface DiagnosisSpendingSpikeAnomalyView {
   readonly key: string;
   readonly label: string;
   readonly severity: DiagnosisAnomalySeverity;
+  /** Modal category of the group's charges, null when all uncategorized. */
+  readonly categoryId: string | null;
+  readonly categoryLabel: string | null;
   readonly amount: string;
   readonly date: string;
   readonly transactionId: string;

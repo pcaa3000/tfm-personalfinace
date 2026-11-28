@@ -12,6 +12,7 @@ import { useId, type Ref } from "react";
 
 import { formatBusinessDate } from "../ledger/format";
 import { formatReportAmount, formatReportPercent } from "../reports/format";
+import type { DiagnosisPriceIncreaseClassification } from "./api";
 import type {
   DiagnosisAlert,
   DiagnosisAlertSeverity,
@@ -380,12 +381,85 @@ export function ExpenseDistributionSection({
 
 // --- Alerts (S9) ---------------------------------------------------------------
 
+/**
+ * Locale-formatted anomaly evidence handed to the detail copy (T15,
+ * S21/S22). Amounts, dates and the percent delta arrive already
+ * formatted for the active locale/currency; the category label stays
+ * raw backend/user data. Every field is null when the alert carries no
+ * such evidence — the copy must never fabricate it.
+ */
+export interface DiagnosisAlertDetailEvidenceArgs {
+  readonly classification: DiagnosisPriceIncreaseClassification | null;
+  readonly categoryLabel: string | null;
+  readonly occurrences: number | null;
+  /** Locale-formatted baseline/median amount. */
+  readonly baseline: string | null;
+  /** Locale-formatted percent delta. */
+  readonly deltaPercent: string | null;
+  /** Locale-formatted first charge date of a duplicate cluster. */
+  readonly firstDate: string | null;
+  /** Locale-formatted most recent charge date of a duplicate cluster. */
+  readonly lastDate: string | null;
+}
+
 export interface DiagnosisAlertDetailArgs {
   readonly alert: DiagnosisAlert;
   /** Locale-formatted amount, or null when the alert carries none. */
   readonly amount: string | null;
   /** Locale-formatted date, or null when the alert carries none. */
   readonly date: string | null;
+  readonly evidence: DiagnosisAlertDetailEvidenceArgs;
+}
+
+/**
+ * Builds the detail args for one alert: amounts, dates and the percent
+ * delta formatted in the active locale/currency exactly once, shared by
+ * the alerts panel and the critical highlight (T14/T15). Display-only
+ * formatting — no monetary arithmetic happens here.
+ */
+export function buildDiagnosisAlertDetailArgs(
+  alert: DiagnosisAlert,
+  currency: string,
+  locale: string,
+): DiagnosisAlertDetailArgs {
+  const amount =
+    alert.amount !== null
+      ? formatReportAmount(alert.amount, currency, locale)
+      : null;
+  const date =
+    alert.date !== null ? formatBusinessDate(alert.date, locale) : null;
+  const evidence = alert.evidence;
+  return {
+    alert,
+    amount,
+    date,
+    evidence: {
+      classification:
+        evidence?.type === "subscription_price_increase"
+          ? evidence.classification
+          : null,
+      categoryLabel: evidence?.categoryLabel ?? null,
+      occurrences:
+        evidence?.type === "duplicate_charge" ? evidence.occurrences : null,
+      baseline:
+        evidence?.type === "subscription_price_increase" ||
+        evidence?.type === "spending_spike"
+          ? formatReportAmount(evidence.baselineMedian, currency, locale)
+          : null,
+      deltaPercent:
+        evidence?.type === "subscription_price_increase"
+          ? formatReportPercent(evidence.deltaPercent, locale)
+          : null,
+      firstDate:
+        evidence?.type === "duplicate_charge"
+          ? formatBusinessDate(evidence.firstDate, locale)
+          : null,
+      lastDate:
+        evidence?.type === "duplicate_charge"
+          ? formatBusinessDate(evidence.lastDate, locale)
+          : null,
+    },
+  };
 }
 
 export interface DiagnosisAlertsCopy {
@@ -418,33 +492,175 @@ export type DiagnosisAlertsCopyInput = Partial<
   readonly indicatorLabels?: Readonly<Record<string, string>>;
 };
 
+/**
+ * Honest fallback sentences (T15): used only when the anomaly evidence
+ * is absent or incomplete. They are deliberately cluster- and
+ * classification-agnostic — "dos cargos" would misstate a consolidated
+ * cluster and "suscripción" must never name unclassified recurring
+ * spend (S22).
+ */
 const ALERT_TYPE_BASE_SENTENCES: Readonly<Record<string, string>> = {
   net_flow_deficit:
     "El flujo neto del mes es negativo: los gastos confirmados superan los ingresos.",
   liquidity_below_safe_floor:
     "El colchón de liquidez cubre menos de la meta de meses de gasto esencial.",
   spending_spike: "Se detectó un gasto inusualmente alto frente a tu ritmo habitual.",
-  duplicate_charge: "Se detectaron dos cargos muy similares que podrían ser un duplicado.",
-  subscription_price_increase: "El monto de esta suscripción aumentó frente a cobros anteriores.",
+  duplicate_charge: "Se detectaron cargos repetidos muy similares que podrían ser duplicados.",
+  subscription_price_increase: "El monto de este cargo recurrente aumentó frente a cobros anteriores.",
+};
+
+/**
+ * String renderer consumed by {@link composeDiagnosisAlertDetail}. The
+ * composition branching lives exactly once in the composer; each
+ * integration supplies only the localized templates — the exported
+ * Spanish defaults below and the centralized es/en copy in `copy.ts`.
+ */
+export interface DiagnosisAlertDetailRenderer {
+  readonly duplicateCluster: (params: {
+    readonly occurrences: number;
+    readonly amount: string;
+    readonly label: string;
+    readonly firstDate: string;
+    readonly lastDate: string;
+  }) => string;
+  readonly priceIncrease: (
+    classification: DiagnosisPriceIncreaseClassification,
+    params: {
+      readonly amount: string;
+      readonly baseline: string;
+      readonly deltaPercent: string;
+      readonly label: string;
+      readonly category: string;
+    },
+  ) => string;
+  readonly spendingSpike: (params: {
+    readonly amount: string;
+    readonly baseline: string;
+    readonly label: string;
+  }) => string;
+  readonly categoryFragment: (category: string) => string;
+  readonly fallbackBase: (type: string) => string;
+  readonly amountFragment: (amount: string) => string;
+  readonly dateFragment: (date: string) => string;
+}
+
+/**
+ * Evidence-aware detail composition (T15, S21/S22). When the alert
+ * carries complete evidence the sentence names the financially
+ * meaningful reason — cluster occurrences and boundary dates, baseline
+ * vs latest amount with the percent delta, the category — through the
+ * renderer templates. The price-increase branch keys its template by
+ * the backend classification, so recurring charges and recurring
+ * category spend are never presented as subscriptions. The category
+ * fragment is appended only when it adds information the base sentence
+ * does not already carry. With absent or incomplete evidence the
+ * honest fallback composes the generic base sentence with whatever
+ * amount/date the alert carries — nothing is ever fabricated.
+ */
+export function composeDiagnosisAlertDetail(
+  args: DiagnosisAlertDetailArgs,
+  renderer: DiagnosisAlertDetailRenderer,
+): string {
+  const { alert, amount, date, evidence } = args;
+  const categoryFragment =
+    evidence.categoryLabel !== null && evidence.categoryLabel !== alert.label
+      ? renderer.categoryFragment(evidence.categoryLabel)
+      : null;
+  const compose = (base: string, includeCategory: boolean): string =>
+    includeCategory && categoryFragment !== null
+      ? `${base} ${categoryFragment}`
+      : base;
+
+  if (
+    alert.type === "duplicate_charge" &&
+    evidence.occurrences !== null &&
+    amount !== null &&
+    evidence.firstDate !== null &&
+    evidence.lastDate !== null
+  ) {
+    return compose(
+      renderer.duplicateCluster({
+        occurrences: evidence.occurrences,
+        amount,
+        label: alert.label,
+        firstDate: evidence.firstDate,
+        lastDate: evidence.lastDate,
+      }),
+      true,
+    );
+  }
+  if (
+    alert.type === "subscription_price_increase" &&
+    evidence.classification !== null &&
+    amount !== null &&
+    evidence.baseline !== null &&
+    evidence.deltaPercent !== null
+  ) {
+    return compose(
+      renderer.priceIncrease(evidence.classification, {
+        amount,
+        baseline: evidence.baseline,
+        deltaPercent: evidence.deltaPercent,
+        label: alert.label,
+        category: evidence.categoryLabel ?? alert.label,
+      }),
+      // The recurring-category-spend template already names the
+      // category — appending the fragment would duplicate it.
+      evidence.classification !== "recurring_category_spend",
+    );
+  }
+  if (
+    alert.type === "spending_spike" &&
+    amount !== null &&
+    evidence.baseline !== null
+  ) {
+    return compose(
+      renderer.spendingSpike({
+        amount,
+        baseline: evidence.baseline,
+        label: alert.label,
+      }),
+      true,
+    );
+  }
+  const parts = [renderer.fallbackBase(alert.type)];
+  if (amount !== null) parts.push(renderer.amountFragment(amount));
+  if (date !== null) parts.push(renderer.dateFragment(date));
+  return parts.join(" ");
+}
+
+/** Spanish default renderer, mirroring the es locale templates. */
+const DEFAULT_SPANISH_DETAIL_RENDERER: DiagnosisAlertDetailRenderer = {
+  duplicateCluster: ({ occurrences, amount, label, firstDate, lastDate }) =>
+    `${occurrences} cargos idénticos de ${amount} en ${label}: el primero el ${firstDate} y el más reciente el ${lastDate}.`,
+  priceIncrease: (classification, { amount, baseline, deltaPercent, label, category }) => {
+    if (classification === "subscription") {
+      return `Posible suscripción: el cobro de ${label} subió de ${baseline} a ${amount} (${deltaPercent} más).`;
+    }
+    if (classification === "recurring_charge") {
+      return `El cargo recurrente ${label} subió de ${baseline} a ${amount} (${deltaPercent} más).`;
+    }
+    return `El gasto recurrente de la categoría ${category} subió de ${baseline} a ${amount} (${deltaPercent} más).`;
+  },
+  spendingSpike: ({ amount, baseline, label }) =>
+    `Se detectó un gasto de ${amount} en ${label}, muy por encima de tu ritmo habitual de ${baseline}.`,
+  categoryFragment: (category) => `Categoría: ${category}.`,
+  fallbackBase: (type) =>
+    ALERT_TYPE_BASE_SENTENCES[type] ??
+    "Revisa este movimiento para entender su impacto en tu salud financiera.",
+  amountFragment: (amount) => `Monto: ${amount}.`,
+  dateFragment: (date) => `Fecha: ${date}.`,
 };
 
 /**
  * Default detail sentence shared by the alerts panel and the critical
- * highlight (T14): type-specific base sentence plus the formatted
- * amount/date when the alert carries them.
+ * highlight (T14): the evidence-aware composition (T15) rendered with
+ * the Spanish default templates.
  */
-export function defaultDiagnosisAlertDetailText({
-  alert,
-  amount,
-  date,
-}: DiagnosisAlertDetailArgs): string {
-  const base =
-    ALERT_TYPE_BASE_SENTENCES[alert.type] ??
-    "Revisa este movimiento para entender su impacto en tu salud financiera.";
-  const parts = [base];
-  if (amount !== null) parts.push(`Monto: ${amount}.`);
-  if (date !== null) parts.push(`Fecha: ${date}.`);
-  return parts.join(" ");
+export function defaultDiagnosisAlertDetailText(
+  args: DiagnosisAlertDetailArgs,
+): string {
+  return composeDiagnosisAlertDetail(args, DEFAULT_SPANISH_DETAIL_RENDERER);
 }
 
 /** Spanish defaults aligned with the artboard voice (S9 exact phrases). */
@@ -554,13 +770,9 @@ function AlertItem({
         ? theme.palette.warning
         : theme.palette.info;
   const colors = severityColors(severityColor);
-  const amount =
-    alert.amount !== null
-      ? formatReportAmount(alert.amount, currency, locale)
-      : null;
-  const date =
-    alert.date !== null ? formatBusinessDate(alert.date, locale) : null;
-  const detail = copy.detailText({ alert, amount, date });
+  const detail = copy.detailText(
+    buildDiagnosisAlertDetailArgs(alert, currency, locale),
+  );
   const label = resolveAlertLabel(alert, copy);
 
   return (

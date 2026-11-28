@@ -1,13 +1,12 @@
 import { Box, Button, Typography, useTheme } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 
-import { formatReportAmount } from "../reports/format";
 import {
+  buildDiagnosisAlertDetailArgs,
   defaultDiagnosisAlertDetailText,
   resolveDiagnosisAlertLabel,
   type DiagnosisAlertDetailArgs,
 } from "./DistributionAlertsSection";
-import { formatBusinessDate } from "../ledger/format";
 import type { DiagnosisAlert } from "./model";
 
 /**
@@ -105,15 +104,9 @@ export function CriticalAlertHighlight({
 
   if (!principal) return null;
 
-  const amount =
-    principal.amount !== null
-      ? formatReportAmount(principal.amount, currency, locale)
-      : null;
-  const date =
-    principal.date !== null
-      ? formatBusinessDate(principal.date, locale)
-      : null;
-  const detail = copy.detailText({ alert: principal, amount, date });
+  const detail = copy.detailText(
+    buildDiagnosisAlertDetailArgs(principal, currency, locale),
+  );
   const label = resolveDiagnosisAlertLabel(principal, copy.indicatorLabels);
 
   return (

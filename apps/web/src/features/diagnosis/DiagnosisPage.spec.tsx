@@ -290,11 +290,16 @@ function mockPositiveEndpoints() {
         label: "Café",
         severity: "high" as const,
         amount: "25.00",
+        occurrences: 2,
         firstTransactionId: "tx-1",
         firstDate: "2026-11-03",
         secondTransactionId: "tx-2",
         secondDate: "2026-11-03",
+        lastTransactionId: "tx-2",
+        lastDate: "2026-11-03",
         daysApart: 0,
+        categoryId: "cat-food",
+        categoryLabel: "Alimentación",
         transactionIds: ["tx-1", "tx-2"],
       },
     ],
@@ -1142,6 +1147,9 @@ describe("DiagnosisPage critical alert highlight and priority ordering (financia
           key: "netflix",
           label: "Suscripción sube de precio",
           severity: "low" as const,
+          classification: "subscription" as const,
+          categoryId: "cat-leisure",
+          categoryLabel: "Ocio",
           baselineMedian: "30.00",
           baselineOccurrences: 4,
           latestAmount: "45.90",
@@ -1157,11 +1165,16 @@ describe("DiagnosisPage critical alert highlight and priority ordering (financia
           label: "Café",
           severity: "high" as const,
           amount: "25.00",
+          occurrences: 2,
           firstTransactionId: "tx-1",
           firstDate: "2026-11-03",
           secondTransactionId: "tx-2",
           secondDate: "2026-11-03",
+          lastTransactionId: "tx-2",
+          lastDate: "2026-11-03",
           daysApart: 0,
+          categoryId: null,
+          categoryLabel: null,
           transactionIds: ["tx-1", "tx-2"],
         },
         {
@@ -1170,6 +1183,8 @@ describe("DiagnosisPage critical alert highlight and priority ordering (financia
           key: "ocio",
           label: "Gasto inusual en ocio",
           severity: "high" as const,
+          categoryId: "cat-leisure",
+          categoryLabel: "Ocio",
           amount: "900.00",
           date: "2026-11-12",
           transactionId: "tx-spike",
@@ -1305,6 +1320,8 @@ describe("DiagnosisPage critical alert highlight and priority ordering (financia
           key: "ocio",
           label: "Ocio supera el ritmo previsto",
           severity: "medium" as const,
+          categoryId: null,
+          categoryLabel: null,
           amount: "286.00",
           date: "2026-11-12",
           transactionId: "tx-spike",
@@ -1354,6 +1371,121 @@ describe("DiagnosisPage critical alert highlight and priority ordering (financia
       // No Spanish leakage in the banner copy.
       expect(banner.textContent).not.toContain("Crítica");
       expect(banner.textContent).not.toContain("Revisar alertas");
+    } finally {
+      await i18n.changeLanguage("es");
+    }
+  });
+});
+
+describe("DiagnosisPage evidence-rich alert copy (financial-diagnosis T15, S21/S22)", () => {
+  function mockRecurringChargeEndpoints() {
+    mockPositiveEndpoints();
+    mocked.anomalies.mockImplementation(async (query) => ({
+      currency: query.currency,
+      window: { from: "2025-12-01", to: "2026-11-30" },
+      lookbackMonths: 12,
+      anomalies: [
+        {
+          type: "subscription_price_increase" as const,
+          groupKind: "merchant" as const,
+          key: "rideapp",
+          label: "RideApp",
+          severity: "medium" as const,
+          classification: "recurring_charge" as const,
+          categoryId: "cat-transport",
+          categoryLabel: "Transporte",
+          baselineMedian: "30.00",
+          baselineOccurrences: 4,
+          latestAmount: "45.90",
+          latestDate: "2026-11-03",
+          latestTransactionId: "tx-ride",
+          deltaPercent: "53.00",
+          transactionIds: ["tx-ride"],
+        },
+      ],
+    }));
+  }
+
+  it("never presents a category-grouped or plain recurring charge increase as a subscription in the composed page", async () => {
+    mockRecurringChargeEndpoints();
+    mockMatchMedia(true);
+    renderPage();
+    await screen.findAllByText("Índice de salud financiera");
+
+    const detail = await waitFor(() => {
+      const node = document.querySelector('[data-part="alert-detail"]');
+      expect(node?.textContent ?? "").toMatch(/cargo recurrente/i);
+      return node!;
+    });
+    expect(detail.textContent).not.toMatch(/suscripción/i);
+    expect(detail.textContent).toContain("RideApp");
+    // Baseline vs latest evidence: both amounts and the percent delta.
+    expect(detail.textContent).toContain("45,90");
+    expect(detail.textContent).toContain("30,00");
+    expect(detail.textContent).toContain("53%");
+  });
+
+  it("shows the duplicate cluster count, dates and category in the composed page detail", async () => {
+    mockPositiveEndpoints();
+    mocked.anomalies.mockImplementation(async (query) => ({
+      currency: query.currency,
+      window: { from: "2025-12-01", to: "2026-11-30" },
+      lookbackMonths: 12,
+      anomalies: [
+        {
+          type: "duplicate_charge" as const,
+          groupKind: "merchant" as const,
+          key: "taxi",
+          label: "Taxi",
+          severity: "high" as const,
+          amount: "18.00",
+          occurrences: 3,
+          firstTransactionId: "tx-dup-1",
+          firstDate: "2026-11-03",
+          secondTransactionId: "tx-dup-2",
+          secondDate: "2026-11-04",
+          lastTransactionId: "tx-dup-3",
+          lastDate: "2026-11-06",
+          daysApart: 1,
+          categoryId: "cat-transport",
+          categoryLabel: "Transporte",
+          transactionIds: ["tx-dup-1", "tx-dup-2", "tx-dup-3"],
+        },
+      ],
+    }));
+    mockMatchMedia(true);
+    renderPage();
+    await screen.findAllByText("Índice de salud financiera");
+
+    const detail = await waitFor(() => {
+      const node = document.querySelector('[data-part="alert-detail"]');
+      expect(node?.textContent ?? "").toContain("3 cargos");
+      return node!;
+    });
+    expect(detail.textContent).toContain("Taxi");
+    expect(detail.textContent).toMatch(/categoría: transporte/i);
+    expect(detail.textContent).toMatch(/03\/11\/2026/);
+    expect(detail.textContent).toMatch(/06\/11\/2026/);
+  });
+
+  it("localizes the rich evidence detail in English without Spanish leakage", async () => {
+    await i18n.changeLanguage("en");
+    try {
+      mockRecurringChargeEndpoints();
+      mockMatchMedia(true);
+      renderPage();
+      await screen.findAllByText("Financial health score");
+
+      const detail = await waitFor(() => {
+        const node = document.querySelector('[data-part="alert-detail"]');
+        expect(node?.textContent ?? "").toMatch(/recurring charge/i);
+        return node!;
+      });
+      expect(detail.textContent).not.toMatch(/subscription/i);
+      expect(detail.textContent).not.toMatch(/cargo recurrente/i);
+      expect(detail.textContent).toContain("RideApp");
+      // Backend category labels are user data: they stay raw in English.
+      expect(detail.textContent).toMatch(/category: transporte/i);
     } finally {
       await i18n.changeLanguage("es");
     }

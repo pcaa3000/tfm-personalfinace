@@ -881,9 +881,22 @@ export const en: TranslationShape = {
         spending_spike:
           "An unusually high expense was detected compared to your usual pace.",
         duplicate_charge:
-          "Two very similar charges were detected that could be a duplicate.",
+          "Repeated, very similar charges were detected that could be duplicates.",
         subscription_price_increase:
-          "The amount of this subscription increased compared to previous charges.",
+          "The amount of this recurring charge increased compared to previous charges.",
+      },
+      detailCategory: "Category: {{category}}.",
+      detailRich: {
+        duplicate_charge:
+          "{{occurrences}} identical charges of {{amount}} at {{label}}: the first on {{firstDate}} and the most recent on {{lastDate}}.",
+        price_increase_subscription:
+          "Possible subscription: the {{label}} charge rose from {{baseline}} to {{amount}} ({{deltaPercent}} more).",
+        price_increase_recurring_charge:
+          "The recurring charge {{label}} rose from {{baseline}} to {{amount}} ({{deltaPercent}} more).",
+        price_increase_recurring_category_spend:
+          "Recurring spending in the {{category}} category rose from {{baseline}} to {{amount}} ({{deltaPercent}} more).",
+        spending_spike:
+          "An expense of {{amount}} at {{label}} was detected, well above your usual pace of {{baseline}}.",
       },
       detailAmount: "Amount: {{amount}}.",
       detailDate: "Date: {{date}}.",

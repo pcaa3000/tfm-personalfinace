@@ -309,11 +309,16 @@ function positiveInput(): DiagnosisDerivationInput {
           label: "Café",
           severity: "high" as const,
           amount: "25.00",
+          occurrences: 2,
           firstTransactionId: "tx-1",
           firstDate: "2026-11-03",
           secondTransactionId: "tx-2",
           secondDate: "2026-11-03",
+          lastTransactionId: "tx-2",
+          lastDate: "2026-11-03",
           daysApart: 0,
+          categoryId: "cat-food",
+          categoryLabel: "Alimentación",
           transactionIds: ["tx-1", "tx-2"],
         },
       ],
@@ -868,11 +873,16 @@ describe("deriveDiagnosisViewModel alert priority ordering (financial-diagnosis 
       label: `Label ${args.key}`,
       severity: args.severity,
       amount: args.amount,
+      occurrences: 2,
       firstTransactionId: `tx-${args.key}-1`,
       firstDate: args.firstDate,
       secondTransactionId: `tx-${args.key}-2`,
       secondDate: args.firstDate,
+      lastTransactionId: `tx-${args.key}-2`,
+      lastDate: args.firstDate,
       daysApart: 0,
+      categoryId: null,
+      categoryLabel: null,
       transactionIds: [`tx-${args.key}-1`, `tx-${args.key}-2`],
     };
   }
@@ -889,6 +899,8 @@ describe("deriveDiagnosisViewModel alert priority ordering (financial-diagnosis 
       key: args.key,
       label: `Label ${args.key}`,
       severity: args.severity,
+      categoryId: null,
+      categoryLabel: null,
       amount: args.amount,
       date: args.date,
       transactionId: `tx-${args.key}`,
@@ -914,6 +926,9 @@ describe("deriveDiagnosisViewModel alert priority ordering (financial-diagnosis 
       key: args.key,
       label: `Label ${args.key}`,
       severity: args.severity,
+      classification: "subscription" as const,
+      categoryId: null,
+      categoryLabel: null,
       baselineMedian: "30.00",
       baselineOccurrences: 4,
       latestAmount: args.latestAmount,
@@ -1145,5 +1160,208 @@ describe("deriveDiagnosisViewModel alert priority ordering (financial-diagnosis 
     );
     // The critical deficit still leads the whole list.
     expect(types[0]).toBe("net_flow_deficit");
+  });
+});
+
+describe("deriveDiagnosisViewModel alert evidence preservation (financial-diagnosis T15, S21/S22)", () => {
+  function duplicateClusterAnomaly() {
+    return {
+      type: "duplicate_charge" as const,
+      groupKind: "merchant" as const,
+      key: "taxi",
+      label: "Taxi",
+      severity: "high" as const,
+      amount: "18.00",
+      occurrences: 3,
+      firstTransactionId: "tx-dup-1",
+      firstDate: "2026-11-03",
+      secondTransactionId: "tx-dup-2",
+      secondDate: "2026-11-04",
+      lastTransactionId: "tx-dup-3",
+      lastDate: "2026-11-06",
+      daysApart: 1,
+      categoryId: "cat-transport",
+      categoryLabel: "Transporte",
+      transactionIds: ["tx-dup-1", "tx-dup-2", "tx-dup-3"],
+    };
+  }
+
+  function priceIncreaseAnomaly(
+    classification: "subscription" | "recurring_charge" | "recurring_category_spend",
+  ) {
+    return {
+      type: "subscription_price_increase" as const,
+      groupKind: "merchant" as const,
+      key: "streamflix",
+      label: "Streamflix",
+      severity: "medium" as const,
+      classification,
+      categoryId: "cat-leisure",
+      categoryLabel: "Ocio",
+      baselineMedian: "30.00",
+      baselineOccurrences: 4,
+      latestAmount: "45.90",
+      latestDate: "2026-11-03",
+      latestTransactionId: "tx-sub-latest",
+      deltaPercent: "53.00",
+      transactionIds: ["tx-sub-1", "tx-sub-2", "tx-sub-latest"],
+    };
+  }
+
+  function spikeWithCategory() {
+    return {
+      type: "spending_spike" as const,
+      groupKind: "merchant" as const,
+      key: "restaurante",
+      label: "Restaurante Norte",
+      severity: "high" as const,
+      categoryId: "cat-food",
+      categoryLabel: "Alimentación",
+      amount: "286.00",
+      date: "2026-11-12",
+      transactionId: "tx-spike",
+      baselineMedian: "40.00",
+      q1: "30.00",
+      q3: "50.00",
+      iqr: "20.00",
+      upperFence: "80.00",
+      occurrences: 6,
+      transactionIds: ["tx-spike"],
+    };
+  }
+
+  function inputWithAnomaly(anomaly: unknown): DiagnosisDerivationInput {
+    return {
+      ...positiveInput(),
+      anomalies: ready({
+        currency: "PEN",
+        window: { from: "2025-12-01", to: "2026-11-30" },
+        lookbackMonths: 12,
+        anomalies: [anomaly] as never,
+      }),
+    };
+  }
+
+  it("preserves the duplicate cluster occurrences, first/last dates, category and full transaction ids in the alert evidence", () => {
+    const model = deriveDiagnosisViewModel(inputWithAnomaly(duplicateClusterAnomaly()));
+
+    expect(model.alerts).toHaveLength(1);
+    const alert = model.alerts[0]!;
+    expect(alert.type).toBe("duplicate_charge");
+    // The whole cluster survives: count, both boundary dates and every id.
+    expect(alert.evidence).toEqual({
+      type: "duplicate_charge",
+      occurrences: 3,
+      firstDate: "2026-11-03",
+      lastDate: "2026-11-06",
+      categoryId: "cat-transport",
+      categoryLabel: "Transporte",
+    });
+    expect(alert.transactionIds).toEqual(["tx-dup-1", "tx-dup-2", "tx-dup-3"]);
+  });
+
+  it.each([
+    "subscription",
+    "recurring_charge",
+    "recurring_category_spend",
+  ] as const)(
+    "preserves the price-increase classification %s verbatim with baseline, delta and category evidence",
+    (classification) => {
+      const model = deriveDiagnosisViewModel(
+        inputWithAnomaly(priceIncreaseAnomaly(classification)),
+      );
+
+      expect(model.alerts).toHaveLength(1);
+      expect(model.alerts[0]!.evidence).toEqual({
+        type: "subscription_price_increase",
+        classification,
+        categoryId: "cat-leisure",
+        categoryLabel: "Ocio",
+        baselineMedian: "30.00",
+        latestAmount: "45.90",
+        latestDate: "2026-11-03",
+        deltaPercent: "53.00",
+      });
+    },
+  );
+
+  it("preserves the spike category and baseline evidence in the alert", () => {
+    const model = deriveDiagnosisViewModel(inputWithAnomaly(spikeWithCategory()));
+
+    expect(model.alerts).toHaveLength(1);
+    expect(model.alerts[0]!.evidence).toEqual({
+      type: "spending_spike",
+      categoryId: "cat-food",
+      categoryLabel: "Alimentación",
+      amount: "286.00",
+      baselineMedian: "40.00",
+      date: "2026-11-12",
+    });
+  });
+
+  it("never fabricates a category when the backend carries none", () => {
+    const cluster = {
+      ...duplicateClusterAnomaly(),
+      categoryId: null,
+      categoryLabel: null,
+    };
+    const model = deriveDiagnosisViewModel(inputWithAnomaly(cluster));
+
+    expect(model.alerts[0]!.evidence).toMatchObject({
+      categoryId: null,
+      categoryLabel: null,
+    });
+  });
+
+  it("carries no anomaly evidence on indicator-sourced alerts", () => {
+    const model = deriveDiagnosisViewModel({
+      ...positiveInput(),
+      monthlySavings: ready({
+        ...monthlySavingsPositive(),
+        income: "3000.00",
+        expense: "3600.00",
+        saved: "-600.00",
+        observedRate: null,
+        note: "deficit" as const,
+        deficit: "600.00",
+      }),
+    });
+
+    const deficit = model.alerts.find(
+      (alert) => alert.type === "net_flow_deficit",
+    );
+    expect(deficit).toBeDefined();
+    expect(deficit!.evidence).toBeNull();
+  });
+
+  it("keeps the T14 severity/impact/recency ordering intact with evidence-rich anomalies", () => {
+    const model = deriveDiagnosisViewModel({
+      ...positiveInput(),
+      anomalies: ready({
+        currency: "PEN",
+        window: { from: "2025-12-01", to: "2026-11-30" },
+        lookbackMonths: 12,
+        // Endpoint order scrambled on purpose: small critical first,
+        // big critical second — impact must win inside the severity.
+        anomalies: [duplicateClusterAnomaly(), spikeWithCategory()] as never,
+      }),
+    });
+
+    expect(model.alerts.map((alert) => alert.type)).toEqual([
+      "spending_spike",
+      "duplicate_charge",
+    ]);
+    expect(
+      model.alerts.every((alert) => alert.severity === "critical"),
+    ).toBe(true);
+    // Evidence rides along the reordering — never dropped or swapped.
+    expect(model.alerts[0]!.evidence).toMatchObject({
+      type: "spending_spike",
+      categoryLabel: "Alimentación",
+    });
+    expect(model.alerts[1]!.evidence).toMatchObject({
+      type: "duplicate_charge",
+      occurrences: 3,
+    });
   });
 });

@@ -131,6 +131,7 @@ function alertFixtures(): readonly DiagnosisAlert[] {
       amount: "-300.00",
       date: null,
       transactionIds: [],
+      evidence: null,
     },
     {
       id: "anomaly-spending-spike-ocio-0",
@@ -141,6 +142,7 @@ function alertFixtures(): readonly DiagnosisAlert[] {
       amount: "286.00",
       date: "2026-11-12",
       transactionIds: ["trx-1"],
+      evidence: null,
     },
     {
       id: "anomaly-subscription-price_increase-netflix-1",
@@ -151,6 +153,7 @@ function alertFixtures(): readonly DiagnosisAlert[] {
       amount: "45.90",
       date: "2026-11-03",
       transactionIds: ["trx-2"],
+      evidence: null,
     },
   ];
 }
@@ -454,6 +457,7 @@ describe("indicator alert label localization (T10, S9)", () => {
       amount: null,
       date: null,
       transactionIds: [],
+      evidence: null,
     };
     renderAlerts({
       alerts: [liquidityAlert],
@@ -482,6 +486,7 @@ describe("indicator alert label localization (T10, S9)", () => {
       amount: null,
       date: null,
       transactionIds: [],
+      evidence: null,
     };
     renderAlerts({ alerts: [...alertFixtures(), liquidityAlert] });
 
@@ -499,6 +504,7 @@ describe("indicator alert label localization (T10, S9)", () => {
       amount: null,
       date: null,
       transactionIds: [],
+      evidence: null,
     };
     renderAlerts({ alerts: [futureAlert] });
 
@@ -515,6 +521,7 @@ describe("indicator alert label localization (T10, S9)", () => {
       amount: "25.00",
       date: "2026-11-03",
       transactionIds: ["trx-9"],
+      evidence: null,
     };
     renderAlerts({
       alerts: [collidingAnomaly],
@@ -570,5 +577,188 @@ describe("typed copy contract (T6, S8-S9)", () => {
       screen.getByRole("heading", { name: "Custom alerts title" }),
     ).toBeTruthy();
     expect(screen.getByText("Critical override")).toBeTruthy();
+  });
+});
+
+describe("evidence-rich alert detail (financial-diagnosis T15, S21/S22)", () => {
+  function richDuplicateAlert(): DiagnosisAlert {
+    return {
+      id: "anomaly-duplicate_charge-taxi-0",
+      source: "anomaly",
+      type: "duplicate_charge",
+      severity: "critical",
+      label: "Taxi",
+      amount: "18.00",
+      date: "2026-11-03",
+      transactionIds: ["tx-dup-1", "tx-dup-2", "tx-dup-3"],
+      evidence: {
+        type: "duplicate_charge",
+        occurrences: 3,
+        firstDate: "2026-11-03",
+        lastDate: "2026-11-06",
+        categoryId: "cat-transport",
+        categoryLabel: "Transporte",
+      },
+    };
+  }
+
+  function richPriceIncreaseAlert(
+    classification: "subscription" | "recurring_charge" | "recurring_category_spend",
+  ): DiagnosisAlert {
+    return {
+      id: `anomaly-subscription_price_increase-x-${classification}`,
+      source: "anomaly",
+      type: "subscription_price_increase",
+      severity: "attention",
+      label: "Streamflix",
+      amount: "45.90",
+      date: "2026-11-03",
+      transactionIds: ["tx-sub-latest"],
+      evidence: {
+        type: "subscription_price_increase",
+        classification,
+        categoryId: "cat-leisure",
+        categoryLabel: "Ocio",
+        baselineMedian: "30.00",
+        latestAmount: "45.90",
+        latestDate: "2026-11-03",
+        deltaPercent: "53.00",
+      },
+    };
+  }
+
+  function richSpikeAlert(): DiagnosisAlert {
+    return {
+      id: "anomaly-spending_spike-restaurante-0",
+      source: "anomaly",
+      type: "spending_spike",
+      severity: "attention",
+      label: "Restaurante Norte",
+      amount: "286.00",
+      date: "2026-11-12",
+      transactionIds: ["tx-spike"],
+      evidence: {
+        type: "spending_spike",
+        categoryId: "cat-food",
+        categoryLabel: "Alimentación",
+        amount: "286.00",
+        baselineMedian: "40.00",
+        date: "2026-11-12",
+      },
+    };
+  }
+
+  function detailTextOf(alert: DiagnosisAlert): string {
+    renderAlerts({ alerts: [alert] });
+    const detail = document.querySelector(
+      `[data-part="alert-detail"][data-alert-id="${alert.id}"]`,
+    );
+    return detail?.textContent ?? "";
+  }
+
+  it("shows the duplicate cluster occurrences, amount, merchant and first/last dates", () => {
+    const text = detailTextOf(richDuplicateAlert());
+
+    // Financially meaningful evidence: how many identical charges, of
+    // what amount, where, and the cluster boundary dates.
+    expect(text).toContain("3 cargos");
+    expect(text).toContain(money("18.00"));
+    expect(text).toContain("Taxi");
+    expect(text).toMatch(/03\/11\/2026/);
+    expect(text).toMatch(/06\/11\/2026/);
+  });
+
+  it("shows the duplicate cluster category when it differs from the merchant label", () => {
+    const text = detailTextOf(richDuplicateAlert());
+
+    expect(text).toMatch(/categoría: transporte/i);
+  });
+
+  it("presents subscription-classified increases cautiously as a possible subscription", () => {
+    const text = detailTextOf(richPriceIncreaseAlert("subscription"));
+
+    expect(text).toMatch(/posible suscripción/i);
+    expect(text).toContain("Streamflix");
+    expect(text).toContain(money("45.90"));
+    expect(text).toContain(money("30.00"));
+    expect(text).toContain("53%");
+  });
+
+  it("presents recurring_charge increases as a recurring charge, never a subscription", () => {
+    const text = detailTextOf(richPriceIncreaseAlert("recurring_charge"));
+
+    expect(text).toMatch(/cargo recurrente/i);
+    expect(text).not.toMatch(/suscripción/i);
+    expect(text).toContain("Streamflix");
+    expect(text).toContain(money("45.90"));
+    expect(text).toContain(money("30.00"));
+    expect(text).toContain("53%");
+  });
+
+  it("presents recurring_category_spend increases as recurring category spend with the category, never a subscription", () => {
+    const text = detailTextOf(
+      richPriceIncreaseAlert("recurring_category_spend"),
+    );
+
+    expect(text).toMatch(/gasto recurrente/i);
+    expect(text).not.toMatch(/suscripción/i);
+    expect(text).toContain("Ocio");
+    expect(text).toContain(money("45.90"));
+    expect(text).toContain(money("30.00"));
+  });
+
+  it("shows the spike amount against the usual baseline with the category", () => {
+    const text = detailTextOf(richSpikeAlert());
+
+    expect(text).toContain(money("286.00"));
+    expect(text).toContain("Restaurante Norte");
+    expect(text).toContain(money("40.00"));
+    expect(text).toMatch(/categoría: alimentación/i);
+  });
+
+  it("falls back to the generic honest sentence when the alert carries no evidence", () => {
+    const bareAlert: DiagnosisAlert = {
+      id: "anomaly-duplicate_charge-bare-0",
+      source: "anomaly",
+      type: "duplicate_charge",
+      severity: "attention",
+      label: "Cargo sin evidencia",
+      amount: "25.00",
+      date: "2026-11-03",
+      transactionIds: ["trx-1"],
+      evidence: null,
+    };
+    const text = detailTextOf(bareAlert);
+
+    // No occurrences count, no category, no fabricated baseline.
+    expect(text).not.toMatch(/\d+ cargos idénticos/);
+    expect(text).not.toMatch(/categoría:/i);
+    expect(text).toMatch(/cargos repetidos|duplicado/i);
+    expect(text).toContain(money("25.00"));
+  });
+
+  it("omits the category fragment when the category matches the label or is absent", () => {
+    const sameLabel = richDuplicateAlert();
+    const withSameLabel: DiagnosisAlert = {
+      ...sameLabel,
+      label: "Transporte",
+    };
+    expect(detailTextOf(withSameLabel)).not.toMatch(/categoría:/i);
+
+    const noCategory: DiagnosisAlert = {
+      ...sameLabel,
+      evidence: {
+        type: "duplicate_charge",
+        occurrences: 3,
+        firstDate: "2026-11-03",
+        lastDate: "2026-11-06",
+        categoryId: null,
+        categoryLabel: null,
+      },
+    };
+    const text = detailTextOf(noCategory);
+    expect(text).not.toMatch(/categoría:/i);
+    // The rest of the cluster evidence still renders.
+    expect(text).toContain("3 cargos");
   });
 });

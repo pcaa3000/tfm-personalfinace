@@ -2,10 +2,11 @@ import type { TFunction } from "i18next";
 
 import type { ActionPlanCopy } from "./ActionPlanSection";
 import type { CriticalAlertHighlightCopy } from "./CriticalAlertHighlight";
-import type {
-  DiagnosisAlertDetailArgs,
-  DiagnosisAlertsCopy,
-  ExpenseDistributionCopy,
+import {
+  composeDiagnosisAlertDetail,
+  type DiagnosisAlertDetailArgs,
+  type DiagnosisAlertsCopy,
+  type ExpenseDistributionCopy,
 } from "./DistributionAlertsSection";
 import type { HeroSectionCopy } from "./HeroSection";
 import type { IndicatorGridCopy } from "./IndicatorGrid";
@@ -206,21 +207,36 @@ export function buildDiagnosisCopy(t: TFunction): DiagnosisCopy {
   };
 
   // One shared detail-text implementation (T14): the alerts panel and
-  // the critical highlight speak the same localized sentences.
-  const alertDetailText = ({ alert, amount, date }: DiagnosisAlertDetailArgs) => {
-    const baseKey = `diagnosis.alerts.detail.${alert.type}`;
-    const base = t(baseKey, {
-      defaultValue: t("diagnosis.alerts.detail.default"),
+  // the critical highlight speak the same localized sentences. The
+  // evidence-aware branching lives in composeDiagnosisAlertDetail
+  // (T15); this renderer only supplies the localized templates.
+  const alertDetailText = (args: DiagnosisAlertDetailArgs) =>
+    composeDiagnosisAlertDetail(args, {
+      duplicateCluster: ({ occurrences, amount, label, firstDate, lastDate }) =>
+        t("diagnosis.alerts.detailRich.duplicate_charge", {
+          occurrences,
+          amount,
+          label,
+          firstDate,
+          lastDate,
+        }),
+      priceIncrease: (classification, params) =>
+        t(
+          `diagnosis.alerts.detailRich.price_increase_${classification}`,
+          params,
+        ),
+      spendingSpike: (params) =>
+        t("diagnosis.alerts.detailRich.spending_spike", params),
+      categoryFragment: (category) =>
+        t("diagnosis.alerts.detailCategory", { category }),
+      fallbackBase: (type) =>
+        t(`diagnosis.alerts.detail.${type}`, {
+          defaultValue: t("diagnosis.alerts.detail.default"),
+        }),
+      amountFragment: (amount) =>
+        t("diagnosis.alerts.detailAmount", { amount }),
+      dateFragment: (date) => t("diagnosis.alerts.detailDate", { date }),
     });
-    const parts = [base];
-    if (amount !== null) {
-      parts.push(t("diagnosis.alerts.detailAmount", { amount }));
-    }
-    if (date !== null) {
-      parts.push(t("diagnosis.alerts.detailDate", { date }));
-    }
-    return parts.join(" ");
-  };
 
   const alerts: DiagnosisAlertsCopy = {
     title: t("diagnosis.alerts.title"),

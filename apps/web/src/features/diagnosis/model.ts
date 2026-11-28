@@ -12,6 +12,7 @@ import type {
   DiagnosisAnomaliesView,
   DiagnosisAnomalyView,
   DiagnosisOptimizationView,
+  DiagnosisPriceIncreaseClassification,
   DiagnosisRecurringFlowsView,
   DiagnosisWeeklyCashFlowView,
 } from "./api";
@@ -288,6 +289,55 @@ export interface DiagnosisRecurringFlowsFacts {
 
 export type DiagnosisAlertSeverity = "critical" | "attention" | "opportunity";
 
+/**
+ * Duplicate-cluster evidence preserved from the backend contract
+ * (financial-diagnosis T15, S21): the consolidated occurrence count,
+ * the cluster boundary dates and the modal category of its charges —
+ * null only when every charge is uncategorized, never invented.
+ */
+export interface DiagnosisDuplicateChargeEvidence {
+  readonly type: "duplicate_charge";
+  readonly occurrences: number;
+  readonly firstDate: string;
+  readonly lastDate: string;
+  readonly categoryId: string | null;
+  readonly categoryLabel: string | null;
+}
+
+/**
+ * Price-increase evidence preserved verbatim (T15, S22): the
+ * machine-readable classification states what the cadence/stability
+ * evidence actually supports, so copy can name a recurring charge or
+ * recurring category spend honestly instead of calling everything a
+ * subscription. Baseline, latest amount and delta let the detail show
+ * the financially meaningful reason without redoing arithmetic.
+ */
+export interface DiagnosisPriceIncreaseEvidence {
+  readonly type: "subscription_price_increase";
+  readonly classification: DiagnosisPriceIncreaseClassification;
+  readonly categoryId: string | null;
+  readonly categoryLabel: string | null;
+  readonly baselineMedian: string;
+  readonly latestAmount: string;
+  readonly latestDate: string;
+  readonly deltaPercent: string;
+}
+
+/** Spike evidence preserved from the backend contract (T15, S21). */
+export interface DiagnosisSpendingSpikeEvidence {
+  readonly type: "spending_spike";
+  readonly categoryId: string | null;
+  readonly categoryLabel: string | null;
+  readonly amount: string;
+  readonly baselineMedian: string;
+  readonly date: string;
+}
+
+export type DiagnosisAlertEvidence =
+  | DiagnosisDuplicateChargeEvidence
+  | DiagnosisPriceIncreaseEvidence
+  | DiagnosisSpendingSpikeEvidence;
+
 export interface DiagnosisAlert {
   readonly id: string;
   readonly source: "anomaly" | "indicator";
@@ -297,6 +347,12 @@ export interface DiagnosisAlert {
   readonly amount: string | null;
   readonly date: string | null;
   readonly transactionIds: readonly string[];
+  /**
+   * Anomaly evidence exactly as the backend exposes it — preserved,
+   * never fabricated. Null for indicator-sourced alerts, which carry
+   * no anomaly evidence by construction.
+   */
+  readonly evidence: DiagnosisAlertEvidence | null;
 }
 
 export interface DiagnosisAction {
@@ -976,6 +1032,48 @@ function anomalyDate(anomaly: DiagnosisAnomalyView): string {
   }
 }
 
+/**
+ * Preserves the anomaly evidence the detail copy needs (T15, S21/S22)
+ * exactly as the backend exposes it: occurrence counts, cluster dates,
+ * classifications, baselines, deltas and modal categories. Null backend
+ * categories stay null — nothing is fabricated here.
+ */
+function anomalyEvidence(
+  anomaly: DiagnosisAnomalyView,
+): DiagnosisAlertEvidence {
+  switch (anomaly.type) {
+    case "duplicate_charge":
+      return {
+        type: "duplicate_charge",
+        occurrences: anomaly.occurrences,
+        firstDate: anomaly.firstDate,
+        lastDate: anomaly.lastDate,
+        categoryId: anomaly.categoryId,
+        categoryLabel: anomaly.categoryLabel,
+      };
+    case "subscription_price_increase":
+      return {
+        type: "subscription_price_increase",
+        classification: anomaly.classification,
+        categoryId: anomaly.categoryId,
+        categoryLabel: anomaly.categoryLabel,
+        baselineMedian: anomaly.baselineMedian,
+        latestAmount: anomaly.latestAmount,
+        latestDate: anomaly.latestDate,
+        deltaPercent: anomaly.deltaPercent,
+      };
+    case "spending_spike":
+      return {
+        type: "spending_spike",
+        categoryId: anomaly.categoryId,
+        categoryLabel: anomaly.categoryLabel,
+        amount: anomaly.amount,
+        baselineMedian: anomaly.baselineMedian,
+        date: anomaly.date,
+      };
+  }
+}
+
 // --- Alert priority ordering (financial-diagnosis T14, S9/S20) ------------------
 
 /** Explicit severity priority: critical first, opportunity last. */
@@ -1042,6 +1140,7 @@ function deriveAlerts(
       amount: netFlow.value,
       date: null,
       transactionIds: [],
+      evidence: null,
     });
   }
   const liquidity = indicators.liquidity;
@@ -1059,6 +1158,7 @@ function deriveAlerts(
       amount: null,
       date: null,
       transactionIds: [],
+      evidence: null,
     });
   }
   if (anomalies.status === "ready" && anomalies.value) {
@@ -1072,6 +1172,7 @@ function deriveAlerts(
         amount: anomalyAmount(anomaly),
         date: anomalyDate(anomaly),
         transactionIds: anomaly.transactionIds,
+        evidence: anomalyEvidence(anomaly),
       });
     }
   }

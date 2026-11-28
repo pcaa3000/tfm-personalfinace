@@ -59,6 +59,7 @@ function criticalAlert(
     amount,
     date: "2026-11-12",
     transactionIds: ["trx-1"],
+    evidence: null,
   };
 }
 
@@ -72,6 +73,7 @@ function attentionAlert(): DiagnosisAlert {
     amount: "286.00",
     date: "2026-11-12",
     transactionIds: ["trx-1"],
+    evidence: null,
   };
 }
 
@@ -254,5 +256,38 @@ describe("CriticalAlertHighlight copy contract (T14)", () => {
     const banner = screen.getByRole("alert");
     expect(banner.textContent).toContain("Critical override");
     expect(banner.textContent).toContain("2 custom criticals");
+  });
+});
+
+describe("CriticalAlertHighlight rich evidence detail (financial-diagnosis T15, S21)", () => {
+  it("consumes the duplicate cluster occurrences and dates in the principal detail without breaking the banner", () => {
+    const clusterCritical: DiagnosisAlert = {
+      id: "anomaly-duplicate_charge-taxi-0",
+      source: "anomaly",
+      type: "duplicate_charge",
+      severity: "critical",
+      label: "Taxi",
+      amount: "18.00",
+      date: "2026-11-03",
+      transactionIds: ["tx-dup-1", "tx-dup-2", "tx-dup-3"],
+      evidence: {
+        type: "duplicate_charge",
+        occurrences: 3,
+        firstDate: "2026-11-03",
+        lastDate: "2026-11-06",
+        categoryId: "cat-transport",
+        categoryLabel: "Transporte",
+      },
+    };
+    renderHighlight({ alerts: [clusterCritical] });
+
+    const banner = screen.getByRole("alert");
+    const detail = banner.querySelector('[data-part="critical-alert-detail"]');
+    expect(detail?.textContent).toContain("3 cargos");
+    expect(detail?.textContent).toContain(money("18.00"));
+    // Severity text, label and CTA survive the richer detail.
+    expect(banner.textContent).toContain("Crítica");
+    expect(banner.textContent).toContain("Taxi");
+    expect(screen.getByRole("button", { name: "Revisar alertas" })).toBeTruthy();
   });
 });

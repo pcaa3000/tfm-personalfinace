@@ -879,9 +879,22 @@ export const es = {
         spending_spike:
           "Se detectó un gasto inusualmente alto frente a tu ritmo habitual.",
         duplicate_charge:
-          "Se detectaron dos cargos muy similares que podrían ser un duplicado.",
+          "Se detectaron cargos repetidos muy similares que podrían ser duplicados.",
         subscription_price_increase:
-          "El monto de esta suscripción aumentó frente a cobros anteriores.",
+          "El monto de este cargo recurrente aumentó frente a cobros anteriores.",
+      },
+      detailCategory: "Categoría: {{category}}.",
+      detailRich: {
+        duplicate_charge:
+          "{{occurrences}} cargos idénticos de {{amount}} en {{label}}: el primero el {{firstDate}} y el más reciente el {{lastDate}}.",
+        price_increase_subscription:
+          "Posible suscripción: el cobro de {{label}} subió de {{baseline}} a {{amount}} ({{deltaPercent}} más).",
+        price_increase_recurring_charge:
+          "El cargo recurrente {{label}} subió de {{baseline}} a {{amount}} ({{deltaPercent}} más).",
+        price_increase_recurring_category_spend:
+          "El gasto recurrente de la categoría {{category}} subió de {{baseline}} a {{amount}} ({{deltaPercent}} más).",
+        spending_spike:
+          "Se detectó un gasto de {{amount}} en {{label}}, muy por encima de tu ritmo habitual de {{baseline}}.",
       },
       detailAmount: "Monto: {{amount}}.",
       detailDate: "Fecha: {{date}}.",
