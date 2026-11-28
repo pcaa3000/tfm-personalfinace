@@ -594,6 +594,41 @@ export const insightsDebts = pgTable(
   ],
 );
 
+/**
+ * Annual planning budget entries (annual-budget T2, S1/S6 — docs/04
+ * "Presupuestos"): typed projected entries (`income|expense|saving|debt`)
+ * with `monthly|annual` frequency. `amountMinor` is integer minor units
+ * of `currency` (INV-DIN-02/03, INV-PRB-01 positive enforced by the
+ * domain). `categoryId` is an OPTIONAL soft reference with no FK — the
+ * same policy as `ledger_transactions.categoryId`: a category is an
+ * informational tag of the workspace, never a lifecycle dependency, so
+ * category cleanup must never be blocked by budget rows. INV-PRB-05:
+ * entries are workspace-scoped on every read/write path.
+ */
+export const budgetEntries = pgTable(
+  "budget_entries",
+  {
+    id: text("id").primaryKey(),
+    workspaceId: text("workspaceId").notNull(),
+    type: text("type").notNull(),
+    categoryId: text("categoryId"),
+    concept: text("concept").notNull(),
+    frequency: text("frequency").notNull(),
+    currency: text("currency").notNull(),
+    amountMinor: bigint("amountMinor", { mode: "bigint" }).notNull(),
+    notes: text("notes"),
+    createdAt: timestamp("createdAt", { mode: "date", precision: 3 })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updatedAt", { mode: "date", precision: 3 })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("budget_entries_workspaceId_idx").on(table.workspaceId),
+  ],
+);
+
 /** Consumer output of the ledger-events queue (S2/S3). */
 export const notifications = pgTable(
   "notifications_notifications",

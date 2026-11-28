@@ -141,6 +141,12 @@ import { CreateGoalUseCase } from "../modules/savings/application/create-goal.us
 import { ListGoalsUseCase } from "../modules/savings/application/list-goals.use-case.js";
 import { UpdateGoalUseCase } from "../modules/savings/application/update-goal.use-case.js";
 import { DeleteGoalUseCase } from "../modules/savings/application/delete-goal.use-case.js";
+import { DrizzleBudgetEntryRepository } from "../modules/budgets/infrastructure/drizzle-budget-entry.repository.js";
+import { CreateBudgetEntryUseCase } from "../modules/budgets/application/create-entry.use-case.js";
+import { ListBudgetEntriesUseCase } from "../modules/budgets/application/list-entries.use-case.js";
+import { UpdateBudgetEntryUseCase } from "../modules/budgets/application/update-entry.use-case.js";
+import { DeleteBudgetEntryUseCase } from "../modules/budgets/application/delete-entry.use-case.js";
+import { GetBudgetSummaryUseCase } from "../modules/budgets/application/get-summary.use-case.js";
 import type { SavingsTransferRunnerPort } from "../modules/savings/application/ports/savings-transfer-runner.port.js";
 import {
   DomainError,
@@ -410,6 +416,8 @@ export function buildApp(env: AppEnv): BuiltApp {
   const savingsPlans = new DrizzleSavingsPlanRepository(db);
   const savingsActivity = new DrizzleSavingsActivityAdapter(db);
   const savingsGoals = new DrizzleGoalRepository(db);
+  // annual-budget T5 (S1/S6): planning budget entries persistence.
+  const budgetEntries = new DrizzleBudgetEntryRepository(db);
   // analytics-insights T7+T8 (S7+S8): the elasticity use case is
   // shared between the read endpoint and the scenario engine's
   // cut-ceiling clamp.
@@ -619,6 +627,14 @@ export function buildApp(env: AppEnv): BuiltApp {
       savingsActivity,
     ),
     deleteGoal: new DeleteGoalUseCase(savingsGoals),
+    // annual-budget T5 (S1/S3/S6): planning budget entries CRUD + the
+    // per-currency normalized summary — workspace-scoped like every
+    // read (INV-PRB-05), decimal strings on the wire (INV-DIN-03).
+    listBudgetEntries: new ListBudgetEntriesUseCase(budgetEntries),
+    createBudgetEntry: new CreateBudgetEntryUseCase(budgetEntries, ids),
+    updateBudgetEntry: new UpdateBudgetEntryUseCase(budgetEntries),
+    deleteBudgetEntry: new DeleteBudgetEntryUseCase(budgetEntries),
+    getBudgetSummary: new GetBudgetSummaryUseCase(budgetEntries),
     // analytics-insights T1 (S1+S3): liquidity radar + the on-demand
     // forecast snapshot cache (no worker dependency).
     recurringFlows,

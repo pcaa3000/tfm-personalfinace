@@ -9,6 +9,8 @@ import type { HonoEnv } from "./middleware/auth.js";
 import type { AccountRouteDeps } from "./routes/accounts.js";
 import { registerAccountRoutes } from "./routes/accounts.js";
 import type { BalanceRouteDeps } from "./routes/balance.js";
+import type { BudgetsRouteDeps } from "./routes/budgets.js";
+import { registerBudgetsRoutes } from "./routes/budgets.js";
 import { registerBalanceRoutes } from "./routes/balance.js";
 import type { CategoryRouteDeps } from "./routes/categories.js";
 import { registerCategoryRoutes } from "./routes/categories.js";
@@ -41,6 +43,7 @@ export type { HonoEnv } from "./middleware/auth.js";
 export type HonoDeps = TransactionRouteDeps &
   AccountRouteDeps &
   BalanceRouteDeps &
+  BudgetsRouteDeps &
   CategoryRouteDeps &
   CurrencyRouteDeps &
   WorkspaceRouteDeps &
@@ -204,6 +207,7 @@ export function createApp(
   registerReportsRoutes(app, deps);
   registerInsightsRoutes(app, deps);
   registerSavingsRoutes(app, deps);
+  registerBudgetsRoutes(app, deps);
   registerReceiptRoutes(app, deps);
   registerVoiceRoutes(app, deps);
   // demo-maria-login T1 (S4): /demo/reset stays dev-only — the
