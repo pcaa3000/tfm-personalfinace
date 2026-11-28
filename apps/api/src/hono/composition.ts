@@ -82,6 +82,8 @@ import { GetExpensesByCategoryUseCase } from "../modules/reports/application/get
 import { GetAvoidableExpensesUseCase } from "../modules/reports/application/get-avoidable-expenses.use-case.js";
 import { GetMonthlySavingsUseCase } from "../modules/reports/application/get-monthly-savings.use-case.js";
 import { GetWeeklyCashFlowUseCase } from "../modules/reports/application/get-weekly-cash-flow.use-case.js";
+import { GetMonthlyBalanceChangeUseCase } from "../modules/reports/application/get-monthly-balance-change.use-case.js";
+import { DrizzleMonthlyBalanceChangeReportAdapter } from "../modules/reports/infrastructure/drizzle-monthly-balance-change-report.adapter.js";
 import { ExportMonthlyReportUseCase } from "../modules/reports/application/export-monthly-report.use-case.js";
 import { ExcelJsReportExportAdapter } from "../modules/reports/infrastructure/exceljs-report-export.adapter.js";
 import { DrizzleReceiptScanRepository } from "../modules/receipts/infrastructure/drizzle-receipt-scan.repository.js";
@@ -486,6 +488,14 @@ export function buildApp(env: AppEnv): BuiltApp {
     new DrizzleWeeklyCashFlowReportAdapter(db),
     clock,
   );
+  // financial-diagnosis T17 (S24): opening/closing balance evidence of
+  // the previous complete month over the same shared period resolution
+  // and the authoritative balance semantics.
+  const monthlyBalanceChange = new GetMonthlyBalanceChangeUseCase(
+    periodCloses,
+    new DrizzleMonthlyBalanceChangeReportAdapter(db),
+    clock,
+  );
 
   const deps: HonoDeps = {
     callerResolver,
@@ -569,6 +579,7 @@ export function buildApp(env: AppEnv): BuiltApp {
     avoidableExpenses,
     monthlySavings,
     weeklyCashFlow,
+    monthlyBalanceChange,
     // savings-plan-accounts T2–T4 (S3–S6): summary, plan update and
     // the atomic mass distribution.
     getSavingsSummary: new GetSavingsSummaryUseCase(

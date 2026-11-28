@@ -8,6 +8,7 @@ import type {
   AvoidableExpensesView,
   CashFlowReportView,
   ExpensesByCategoryView,
+  MonthlyBalanceChangeView,
   MonthlySavingsView,
   ReportExportFile,
   ReportPeriod,
@@ -98,6 +99,13 @@ const WEEKLY_CASH_FLOW_VIEW: WeeklyCashFlowView = {
       isPartial: true,
     },
   ],
+};
+
+const MONTHLY_BALANCE_CHANGE_VIEW: MonthlyBalanceChangeView = {
+  period: PERIOD,
+  openingBalance: "1200.00",
+  closingBalance: "1049.50",
+  difference: "-150.50",
 };
 
 const EXPORT_CSV_FILE: ReportExportFile = {
@@ -244,6 +252,12 @@ function makeDeps(options: { authenticated?: boolean } = {}) {
       execute: vi.fn(
         async (): Promise<Result<WeeklyCashFlowView, DomainError>> =>
           ok(WEEKLY_CASH_FLOW_VIEW),
+      ),
+    },
+    monthlyBalanceChange: {
+      execute: vi.fn(
+        async (): Promise<Result<MonthlyBalanceChangeView, DomainError>> =>
+          ok(MONTHLY_BALANCE_CHANGE_VIEW),
       ),
     },
   };
@@ -587,6 +601,98 @@ describe("GET /api/v1/reports/weekly-cash-flow", () => {
   });
 });
 
+describe("GET /api/v1/reports/monthly-balance-change", () => {
+  it("returns 200 with the balance-change payload", async () => {
+    const deps = makeDeps();
+    const app = createApp(deps);
+
+    const res = await app.request(
+      "/api/v1/reports/monthly-balance-change?currency=EUR",
+    );
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual(MONTHLY_BALANCE_CHANGE_VIEW);
+  });
+
+  it("passes the currency and the server-resolved workspace timezone to the use case, never a client period", async () => {
+    const deps = makeDeps();
+    const app = createApp(deps);
+
+    await app.request(
+      "/api/v1/reports/monthly-balance-change?currency=PEN",
+    );
+
+    expect(deps.monthlyBalanceChange.execute).toHaveBeenCalledWith({
+      workspaceId: WS,
+      currency: "PEN",
+      timezone: "UTC",
+    });
+  });
+
+  it("rejects requests without an authenticated caller", async () => {
+    const deps = makeDeps({ authenticated: false });
+    const app = createApp(deps);
+
+    const res = await app.request(
+      "/api/v1/reports/monthly-balance-change?currency=EUR",
+    );
+
+    expect(res.status).toBe(401);
+    expect(deps.monthlyBalanceChange.execute).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["missing currency", ""],
+    ["invalid currency length", "currency=EURO"],
+  ])("responds 400 INVALID_QUERY when %s", async (_label, query) => {
+    const deps = makeDeps();
+    const app = createApp(deps);
+
+    const res = await app.request(
+      `/api/v1/reports/monthly-balance-change?${query}`,
+    );
+
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { code: string };
+    expect(body.code).toBe("INVALID_QUERY");
+    expect(deps.monthlyBalanceChange.execute).not.toHaveBeenCalled();
+  });
+
+  it("maps domain errors to the {code, message} envelope", async () => {
+    const deps = makeDeps();
+    deps.monthlyBalanceChange.execute.mockResolvedValue(
+      err(new DomainError("TIMEZONE_INVALID", "bad tz")),
+    );
+    const app = createApp(deps);
+
+    const res = await app.request(
+      "/api/v1/reports/monthly-balance-change?currency=EUR",
+    );
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({
+      code: "TIMEZONE_INVALID",
+      message: "bad tz",
+    });
+  });
+
+  it("does not mount the endpoint when the dep is absent (fail-closed 404)", async () => {
+    const deps = makeDeps();
+    const { monthlyBalanceChange: _mbc, ...rest } = deps;
+    const app = createApp(rest);
+
+    const balanceChange = await app.request(
+      "/api/v1/reports/monthly-balance-change?currency=EUR",
+    );
+    const cash = await app.request(
+      "/api/v1/reports/cash-flow?currency=EUR&year=2026&month=9",
+    );
+
+    expect(balanceChange.status).toBe(404);
+    expect(cash.status).toBe(200);
+  });
+});
+
 describe("GET /api/v1/reports/export", () => {
   it("returns 200 with a CSV attachment", async () => {
     const deps = makeDeps();
@@ -700,6 +806,7 @@ describe("reports routes when deps are absent", () => {
       monthlySavings: _ms,
       exportReport: _ex,
       weeklyCashFlow: _wcf,
+      monthlyBalanceChange: _mbc,
       ...rest
     } = deps;
     const app = createApp(rest);
@@ -719,6 +826,9 @@ describe("reports routes when deps are absent", () => {
     const weekly = await app.request(
       "/api/v1/reports/weekly-cash-flow?currency=EUR&year=2026&month=9",
     );
+    const balanceChange = await app.request(
+      "/api/v1/reports/monthly-balance-change?currency=EUR",
+    );
     const exportRes = await app.request(
       "/api/v1/reports/export?currency=EUR&year=2026&month=9&format=csv",
     );
@@ -728,6 +838,7 @@ describe("reports routes when deps are absent", () => {
     expect(ant.status).toBe(404);
     expect(savings.status).toBe(404);
     expect(weekly.status).toBe(404);
+    expect(balanceChange.status).toBe(404);
     expect(exportRes.status).toBe(404);
   });
 

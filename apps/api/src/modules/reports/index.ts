@@ -45,6 +45,11 @@ export {
   type WeeklyCashFlowReportQueryPort,
 } from "./application/ports/weekly-cash-flow-report.port.js";
 export {
+  MONTHLY_BALANCE_CHANGE_REPORT_QUERY,
+  type MonthlyBalanceChangeReportQueryPort,
+  type MonthlyBalanceChangeTotals,
+} from "./application/ports/monthly-balance-change-report.port.js";
+export {
   ClosePeriodUseCase,
   type ClosePeriodCommand,
 } from "./application/close-period.use-case.js";
@@ -111,6 +116,14 @@ export {
   type WeeklyCashFlowView,
   type WeeklyCashFlowWeekView,
 } from "./application/weekly-cash-flow.view.js";
+export {
+  GetMonthlyBalanceChangeUseCase,
+  type GetMonthlyBalanceChangeCommand,
+} from "./application/get-monthly-balance-change.use-case.js";
+export {
+  toMonthlyBalanceChangeView,
+  type MonthlyBalanceChangeView,
+} from "./application/monthly-balance-change.view.js";
 export {
   XLSX_REPORT_SERIALIZER,
   type XlsxReportSerializerPort,
