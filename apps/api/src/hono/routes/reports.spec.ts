@@ -11,6 +11,7 @@ import type {
   MonthlySavingsView,
   ReportExportFile,
   ReportPeriod,
+  WeeklyCashFlowView,
 } from "../../modules/reports/index.js";
 import {
   DomainError,
@@ -83,6 +84,20 @@ const MONTHLY_SAVINGS_VIEW: MonthlySavingsView = {
   observedRate: "60.00",
   note: null,
   deficit: null,
+};
+
+const WEEKLY_CASH_FLOW_VIEW: WeeklyCashFlowView = {
+  period: PERIOD,
+  weeks: [
+    {
+      from: "2026-09-01",
+      to: "2026-09-06",
+      income: "100.00",
+      expense: "40.00",
+      netFlow: "60.00",
+      isPartial: true,
+    },
+  ],
 };
 
 const EXPORT_CSV_FILE: ReportExportFile = {
@@ -223,6 +238,12 @@ function makeDeps(options: { authenticated?: boolean } = {}) {
       execute: vi.fn(
         async (): Promise<Result<ReportExportFile, DomainError>> =>
           ok(EXPORT_CSV_FILE),
+      ),
+    },
+    weeklyCashFlow: {
+      execute: vi.fn(
+        async (): Promise<Result<WeeklyCashFlowView, DomainError>> =>
+          ok(WEEKLY_CASH_FLOW_VIEW),
       ),
     },
   };
@@ -472,6 +493,100 @@ describe("GET /api/v1/reports/monthly-savings", () => {
   });
 });
 
+describe("GET /api/v1/reports/weekly-cash-flow", () => {
+  it("returns 200 with the report payload", async () => {
+    const deps = makeDeps();
+    const app = createApp(deps);
+
+    const res = await app.request(
+      "/api/v1/reports/weekly-cash-flow?currency=EUR&year=2026&month=9",
+    );
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual(WEEKLY_CASH_FLOW_VIEW);
+  });
+
+  it("passes the query period and the server-resolved workspace timezone to the use case", async () => {
+    const deps = makeDeps();
+    const app = createApp(deps);
+
+    await app.request(
+      "/api/v1/reports/weekly-cash-flow?currency=PEN&year=2026&month=4",
+    );
+
+    expect(deps.weeklyCashFlow.execute).toHaveBeenCalledWith({
+      workspaceId: WS,
+      currency: "PEN",
+      year: 2026,
+      month: 4,
+      timezone: "UTC",
+    });
+  });
+
+  it("rejects requests without an authenticated caller", async () => {
+    const deps = makeDeps({ authenticated: false });
+    const app = createApp(deps);
+
+    const res = await app.request(
+      "/api/v1/reports/weekly-cash-flow?currency=EUR&year=2026&month=9",
+    );
+
+    expect(res.status).toBe(401);
+    expect(deps.weeklyCashFlow.execute).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["missing currency", "year=2026&month=9"],
+    ["missing month", "currency=EUR&year=2026"],
+    ["out-of-range month", "currency=EUR&year=2026&month=13"],
+    ["invalid currency length", "currency=EURO&year=2026&month=9"],
+  ])("responds 400 INVALID_QUERY when %s", async (_label, query) => {
+    const deps = makeDeps();
+    const app = createApp(deps);
+
+    const res = await app.request(`/api/v1/reports/weekly-cash-flow?${query}`);
+
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { code: string };
+    expect(body.code).toBe("INVALID_QUERY");
+    expect(deps.weeklyCashFlow.execute).not.toHaveBeenCalled();
+  });
+
+  it("maps domain errors to the {code, message} envelope", async () => {
+    const deps = makeDeps();
+    deps.weeklyCashFlow.execute.mockResolvedValue(
+      err(new DomainError("TIMEZONE_INVALID", "bad tz")),
+    );
+    const app = createApp(deps);
+
+    const res = await app.request(
+      "/api/v1/reports/weekly-cash-flow?currency=EUR&year=2026&month=9",
+    );
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({
+      code: "TIMEZONE_INVALID",
+      message: "bad tz",
+    });
+  });
+
+  it("does not mount the endpoint when the dep is absent (fail-closed 404)", async () => {
+    const deps = makeDeps();
+    const { weeklyCashFlow: _wcf, ...rest } = deps;
+    const app = createApp(rest);
+
+    const weekly = await app.request(
+      "/api/v1/reports/weekly-cash-flow?currency=EUR&year=2026&month=9",
+    );
+    const cash = await app.request(
+      "/api/v1/reports/cash-flow?currency=EUR&year=2026&month=9",
+    );
+
+    expect(weekly.status).toBe(404);
+    expect(cash.status).toBe(200);
+  });
+});
+
 describe("GET /api/v1/reports/export", () => {
   it("returns 200 with a CSV attachment", async () => {
     const deps = makeDeps();
@@ -584,6 +699,7 @@ describe("reports routes when deps are absent", () => {
       avoidableExpenses: _ae,
       monthlySavings: _ms,
       exportReport: _ex,
+      weeklyCashFlow: _wcf,
       ...rest
     } = deps;
     const app = createApp(rest);
@@ -600,6 +716,9 @@ describe("reports routes when deps are absent", () => {
     const savings = await app.request(
       "/api/v1/reports/monthly-savings?currency=EUR&year=2026&month=9",
     );
+    const weekly = await app.request(
+      "/api/v1/reports/weekly-cash-flow?currency=EUR&year=2026&month=9",
+    );
     const exportRes = await app.request(
       "/api/v1/reports/export?currency=EUR&year=2026&month=9&format=csv",
     );
@@ -608,6 +727,7 @@ describe("reports routes when deps are absent", () => {
     expect(cat.status).toBe(404);
     expect(ant.status).toBe(404);
     expect(savings.status).toBe(404);
+    expect(weekly.status).toBe(404);
     expect(exportRes.status).toBe(404);
   });
 

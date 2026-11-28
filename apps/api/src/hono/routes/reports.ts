@@ -7,6 +7,7 @@ import type {
   GetCashFlowReportUseCase,
   GetExpensesByCategoryUseCase,
   GetMonthlySavingsUseCase,
+  GetWeeklyCashFlowUseCase,
 } from "../../modules/reports/index.js";
 import { DomainError } from "../../modules/shared-kernel/index.js";
 import {
@@ -52,6 +53,7 @@ export interface ReportsRouteDeps extends AuthDeps {
     "execute"
   >;
   readonly monthlySavings?: Pick<GetMonthlySavingsUseCase, "execute">;
+  readonly weeklyCashFlow?: Pick<GetWeeklyCashFlowUseCase, "execute">;
   readonly exportReport?: Pick<ExportMonthlyReportUseCase, "execute">;
 }
 
@@ -175,6 +177,29 @@ export function registerReportsRoutes(
     }
     return c.json(result.value);
   });
+
+  // financial-diagnosis T12 (S18): GET /weekly-cash-flow buckets
+  // income/expense into Monday–Sunday weeks over the same shared
+  // period resolution. Same optional-dep policy as /export — a shell
+  // wired without it answers 404 here (fail-closed).
+  const weeklyCashFlow = deps.weeklyCashFlow;
+  if (weeklyCashFlow) {
+    app.get("/api/v1/reports/weekly-cash-flow", auth, async (c) => {
+      const query = parsePeriodQuery(c);
+      const { workspace } = authContext(c);
+      const result = await weeklyCashFlow.execute({
+        workspaceId: workspace.workspaceId,
+        currency: query.currency,
+        year: query.year,
+        month: query.month,
+        timezone: workspace.timezone,
+      });
+      if (!result.ok) {
+        throw toHttpError(result.error);
+      }
+      return c.json(result.value);
+    });
+  }
 
   // T10 (S9): GET /export streams the four sections as one attachment.
   // The dep stays optional — a shell wired without it keeps the read

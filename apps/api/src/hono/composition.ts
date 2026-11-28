@@ -56,6 +56,7 @@ import { DrizzleCashFlowReportAdapter } from "../modules/reports/infrastructure/
 import { DrizzleExpensesByCategoryReportAdapter } from "../modules/reports/infrastructure/drizzle-expenses-by-category-report.adapter.js";
 import { DrizzleAvoidableExpensesReportAdapter } from "../modules/reports/infrastructure/drizzle-avoidable-expenses-report.adapter.js";
 import { DrizzleMonthlySavingsReportAdapter } from "../modules/reports/infrastructure/drizzle-monthly-savings-report.adapter.js";
+import { DrizzleWeeklyCashFlowReportAdapter } from "../modules/reports/infrastructure/drizzle-weekly-cash-flow-report.adapter.js";
 import { DrizzleRecurringFlowsQueryAdapter } from "../modules/insights/infrastructure/drizzle-recurring-flows-query.adapter.js";
 import { DrizzleForecastSnapshotRepository } from "../modules/insights/infrastructure/drizzle-forecast-snapshot.repository.js";
 import { DrizzleLedgerHeadAdapter } from "../modules/insights/infrastructure/drizzle-ledger-head.adapter.js";
@@ -80,6 +81,7 @@ import { GetCashFlowReportUseCase } from "../modules/reports/application/get-cas
 import { GetExpensesByCategoryUseCase } from "../modules/reports/application/get-expenses-by-category.use-case.js";
 import { GetAvoidableExpensesUseCase } from "../modules/reports/application/get-avoidable-expenses.use-case.js";
 import { GetMonthlySavingsUseCase } from "../modules/reports/application/get-monthly-savings.use-case.js";
+import { GetWeeklyCashFlowUseCase } from "../modules/reports/application/get-weekly-cash-flow.use-case.js";
 import { ExportMonthlyReportUseCase } from "../modules/reports/application/export-monthly-report.use-case.js";
 import { ExcelJsReportExportAdapter } from "../modules/reports/infrastructure/exceljs-report-export.adapter.js";
 import { DrizzleReceiptScanRepository } from "../modules/receipts/infrastructure/drizzle-receipt-scan.repository.js";
@@ -474,6 +476,13 @@ export function buildApp(env: AppEnv): BuiltApp {
     new DrizzleMonthlySavingsReportAdapter(db),
     clock,
   );
+  // financial-diagnosis T12 (S18): weekly cash flow over the same
+  // shared period resolution and confirmed-transaction universe.
+  const weeklyCashFlow = new GetWeeklyCashFlowUseCase(
+    periodCloses,
+    new DrizzleWeeklyCashFlowReportAdapter(db),
+    clock,
+  );
 
   const deps: HonoDeps = {
     callerResolver,
@@ -556,6 +565,7 @@ export function buildApp(env: AppEnv): BuiltApp {
     // period resolution.
     avoidableExpenses,
     monthlySavings,
+    weeklyCashFlow,
     // savings-plan-accounts T2–T4 (S3–S6): summary, plan update and
     // the atomic mass distribution.
     getSavingsSummary: new GetSavingsSummaryUseCase(

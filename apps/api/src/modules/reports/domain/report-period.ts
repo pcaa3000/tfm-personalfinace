@@ -25,3 +25,16 @@ export function shiftCalendarDays(isoDate: string, deltaDays: number): string {
   const date = new Date(Date.UTC(year ?? 0, (month ?? 1) - 1, (day ?? 1) + deltaDays));
   return date.toISOString().slice(0, 10);
 }
+
+/**
+ * Monday of the calendar week (Monday–Sunday) containing `isoDate`, as
+ * a YYYY-MM-DD date (financial-diagnosis T12, S18). Pure UTC calendar
+ * math like {@link shiftCalendarDays} — no timezone drift.
+ */
+export function mondayOfWeekContaining(isoDate: string): string {
+  const [year, month, day] = isoDate.split("-").map(Number);
+  const date = new Date(Date.UTC(year ?? 0, (month ?? 1) - 1, day ?? 1));
+  // getUTCDay: 0 = Sunday … 6 = Saturday; Monday is (day + 6) % 7 back.
+  const daysSinceMonday = (date.getUTCDay() + 6) % 7;
+  return shiftCalendarDays(isoDate, -daysSinceMonday);
+}
