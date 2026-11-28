@@ -701,18 +701,17 @@ describe("DiagnosisPage composition (financial-diagnosis T3-T7 integration)", ()
     expect(main.id).toBe("diagnosis-content");
   });
 
-  it("maps plan actions to existing real routes only", async () => {
+  it("maps evidence-backed plan actions to existing real routes only", async () => {
     mockMatchMedia(true);
     renderPage();
     await screen.findAllByText("Índice de salud financiera");
 
     await waitFor(() => {
       expect(
-        screen.getByRole("link", { name: "Proteger liquidez" }),
+        screen.getByRole("link", { name: "Revisar gastos" }),
       ).toBeTruthy();
     });
     const hrefs = [
-      screen.getByRole("link", { name: "Proteger liquidez" }),
       screen.getByRole("link", { name: "Revisar deuda" }),
       screen.getByRole("link", { name: "Revisar gastos" }),
     ].map((link) => link.getAttribute("href"));
@@ -721,13 +720,17 @@ describe("DiagnosisPage composition (financial-diagnosis T3-T7 integration)", ()
       expect(["#/ahorro", "#/", "#/reports"]).toContain(href);
     }
     expect(
-      screen
-        .getByRole("link", { name: "Proteger liquidez" })
-        .getAttribute("href"),
-    ).toBe("#/ahorro");
+      screen.getByRole("link", { name: "Revisar deuda" }).getAttribute("href"),
+    ).toBe("#/");
     expect(
       screen.getByRole("link", { name: "Revisar gastos" }).getAttribute("href"),
     ).toBe("#/reports");
+    // T18/S25: the composed plan is object-specific and monthly-money
+    // backed; none of the retired generic catalog actions may reappear.
+    expect(screen.getByText(/Reducir gasto en Café/)).toBeTruthy();
+    expect(screen.getByText(/Adelantar .* a Préstamo/)).toBeTruthy();
+    expect(screen.queryByText(/Proteger liquidez/)).toBeNull();
+    expect(screen.queryByText(/Aumentar la tasa de ahorro/)).toBeNull();
   });
 
   it("shows the honest loading state while core data is pending", async () => {
@@ -904,6 +907,11 @@ describe("DiagnosisPage English localization (integration copy)", () => {
           name: "Income, expenses and projected balance",
         }),
       ).toBeTruthy();
+      // T18/S25: action copy is localized and object-specific in English.
+      expect(await screen.findByText(/Reduce spending on Café/)).toBeTruthy();
+      expect(screen.getByText(/Advance .* toward Préstamo/)).toBeTruthy();
+      expect(screen.getByText(/Estimated savings ·/)).toBeTruthy();
+      expect(screen.queryByText(/Reducir gasto en/)).toBeNull();
       // No untranslated key ever leaks into the rendered copy.
       expect(document.body.textContent).not.toMatch(/diagnosis\.[a-z]+\./i);
     } finally {
@@ -1090,6 +1098,47 @@ describe("diagnosis i18n structural parity (T10)", () => {
       expect(typeof keys.get("distribution.totalCaption")).toBe("string");
       expect(typeof keys.get("distribution.emptyTitle")).toBe("string");
       expect(typeof keys.get("distribution.insufficientTitle")).toBe("string");
+    }
+  });
+
+  it("carries data-driven action-plan copy in both locales and no retired fixed-catalog keys (T18, S25)", async () => {
+    const { es } = await import("../../i18n/es");
+    const { en } = await import("../../i18n/en");
+
+    for (const resource of [es, en]) {
+      const keys = flattenKeys(resource.diagnosis, "", new Map());
+      for (const key of [
+        "plan.impact.monthlySavings",
+        "plan.impact.debtInterest",
+        "plan.cadence.weekly",
+        "plan.cadence.biweekly",
+        "plan.cadence.monthly",
+        "plan.cadence.quarterly",
+        "plan.steps.debtInterest.title",
+        "plan.steps.debtInterest.explanation",
+        "plan.steps.avoidableExpense.title",
+        "plan.steps.avoidableExpense.explanation_one",
+        "plan.steps.avoidableExpense.explanation_other",
+        "plan.steps.recurringFixedCharge.title",
+        "plan.steps.recurringFixedCharge.explanation",
+        "plan.steps.restaurantDeliveryRatio.title",
+        "plan.steps.restaurantDeliveryRatio.explanation_one",
+        "plan.steps.restaurantDeliveryRatio.explanation_other",
+      ]) {
+        expect(typeof keys.get(key), key).toBe("string");
+      }
+      for (const retired of [
+        "plan.impact.high",
+        "plan.impact.medium",
+        "plan.impact.low",
+        "plan.impactWithAmount",
+        "plan.steps.protectLiquidity.titleWithAmount",
+        "plan.steps.reduceDebt.titleWithAmount",
+        "plan.steps.increaseSavings.title",
+        "plan.steps.reviewAvoidableExpenses.titleWithAmount",
+      ]) {
+        expect(keys.has(retired), retired).toBe(false);
+      }
     }
   });
 

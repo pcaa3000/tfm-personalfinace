@@ -10,47 +10,43 @@ import {
 import { alpha } from "@mui/material/styles";
 import { useId } from "react";
 
-import { formatReportAmount } from "../reports/format";
-import type { DiagnosisAction } from "./model";
+import { formatReportAmount, formatReportPercent } from "../reports/format";
+import type {
+  DiagnosisAction,
+  DiagnosisActionCadence,
+  DiagnosisActionHorizon,
+  DiagnosisActionKind,
+} from "./model";
 
 /**
- * financial-diagnosis T7 (S10, S14) — presentational full-width panel
- * for the model-derived sequenced action plan. The component renders only
- * the actions it receives: liquidity protection is sequenced before debt,
- * savings and expense optimization, while empty/unavailable input produces
- * an honest empty state instead of fabricated recommendations. Monetary
- * amounts are decimal strings at the model boundary and are formatted only
- * for display through the shared Intl-based report formatter. Copy is a
- * typed prop so integration can localize centrally; action behavior is also
- * integration-owned through a typed callback and/or an optional href, never
- * through hardcoded navigation in this presentational component.
+ * financial-diagnosis T18 (S10, S14, S25) — presentational full-width panel
+ * for the evidence-backed savings/cost-reduction plan. The component renders
+ * the model's priority order verbatim: there is no fixed four-step catalog
+ * and no local reordering. Every action already carries a positive monthly
+ * savings estimate and a specific object; empty/unavailable input renders an
+ * honest empty state instead of generic advice. Monetary and percent values
+ * are decimal strings at the model boundary and are formatted only for
+ * display through the shared Intl-based report formatters. Copy is a typed
+ * prop so integration localizes centrally; behavior is integration-owned
+ * through a typed callback and/or optional href.
  */
 
 /** Model action plus the optional integration-supplied link target. */
-export interface ActionPlanAction extends DiagnosisAction {
-  readonly href?: string;
-}
-
-export type DiagnosisActionId = DiagnosisAction["id"];
-export type DiagnosisActionImpact = DiagnosisAction["impact"];
-export type DiagnosisActionHorizon = DiagnosisAction["horizon"];
+export type ActionPlanAction = DiagnosisAction & { readonly href?: string };
 
 export interface ActionPlanTextArgs {
   /** Exact model action being rendered. */
   readonly action: ActionPlanAction;
-  /** Intl-formatted amount, or null when the model action has none. */
-  readonly formattedAmount: string | null;
-  /** Localized label for the action impact. */
-  readonly impactLabel: string;
+  /** Intl-formatted estimated monthly savings/cost avoidance. */
+  readonly formattedAmount: string;
   /** Localized label for the action horizon. */
   readonly horizonLabel: string;
-}
-
-export interface ActionPlanImpactTextArgs {
-  readonly action: ActionPlanAction;
-  readonly impact: DiagnosisActionImpact;
-  readonly impactLabel: string;
-  readonly formattedAmount: string | null;
+  /** Display-only formatter for additional monetary evidence. */
+  readonly formatAmount: (amount: string) => string;
+  /** Display-only formatter for percent evidence. */
+  readonly formatPercent: (percent: string) => string;
+  /** Localized cadence label for recurring fixed-charge evidence. */
+  readonly cadenceLabel: (cadence: DiagnosisActionCadence) => string;
 }
 
 export interface ActionPlanStepCopy {
@@ -66,32 +62,43 @@ export interface ActionPlanCopy {
   readonly emptyBody: string;
   readonly listAriaLabel: string;
   readonly stepCountLabel: (count: number) => string;
-  readonly impactLabels: Readonly<Record<DiagnosisActionImpact, string>>;
   readonly horizonLabels: Readonly<Record<DiagnosisActionHorizon, string>>;
-  readonly impactText: (args: ActionPlanImpactTextArgs) => string;
-  readonly steps: Readonly<Record<DiagnosisActionId, ActionPlanStepCopy>>;
+  readonly cadenceLabels: Readonly<Record<DiagnosisActionCadence, string>>;
+  /** Monetary impact pill text — the exact estimate, never a generic impact. */
+  readonly impactText: (args: ActionPlanTextArgs) => string;
+  readonly steps: Readonly<Record<DiagnosisActionKind, ActionPlanStepCopy>>;
 }
 
 /** Copy input accepted by the component: every field is overridable. */
 export type ActionPlanCopyInput = Partial<
-  Omit<ActionPlanCopy, "impactLabels" | "horizonLabels" | "steps">
+  Omit<ActionPlanCopy, "horizonLabels" | "cadenceLabels" | "steps">
 > & {
-  readonly impactLabels?: Partial<Readonly<Record<DiagnosisActionImpact, string>>>;
   readonly horizonLabels?: Partial<
     Readonly<Record<DiagnosisActionHorizon, string>>
   >;
+  readonly cadenceLabels?: Partial<
+    Readonly<Record<DiagnosisActionCadence, string>>
+  >;
   readonly steps?: {
-    readonly [K in DiagnosisActionId]?: Partial<ActionPlanStepCopy>;
+    readonly [K in DiagnosisActionKind]?: Partial<ActionPlanStepCopy>;
   };
 };
 
 function defaultImpactText({
-  impactLabel,
+  action,
   formattedAmount,
-}: ActionPlanImpactTextArgs): string {
-  return formattedAmount === null
-    ? impactLabel
-    : `${impactLabel} · ${formattedAmount}`;
+}: ActionPlanTextArgs): string {
+  return action.kind === "debt_interest"
+    ? `Intereses evitados · ${formattedAmount} este mes`
+    : `Ahorro estimado · ${formattedAmount}/mes`;
+}
+
+function chargeCountText(count: number): string {
+  return count === 1 ? "cargo discrecional" : "cargos discrecionales";
+}
+
+function monthCountText(count: number): string {
+  return count === 1 ? "mes" : "meses";
 }
 
 /** Spanish defaults aligned with the artboard voice (S10 exact phrases). */
@@ -100,52 +107,75 @@ export const defaultActionPlanCopy: ActionPlanCopy = {
   hint: "Ordenado para proteger liquidez antes de optimizar",
   emptyTitle: "Sin plan de acción disponible.",
   emptyBody:
-    "Los indicadores aún no producen pasos accionables con datos reales; este panel se muestra vacío sin inventar recomendaciones.",
+    "No hay acciones específicas con ahorro mensual estimable a partir de la evidencia disponible; el panel queda vacío sin consejos genéricos.",
   listAriaLabel: "Pasos del plan de acción",
   stepCountLabel: (count) => (count === 1 ? "1 paso" : `${count} pasos`),
-  impactLabels: {
-    high: "Impacto alto",
-    medium: "Impacto medio",
-    low: "Impacto bajo",
-  },
   horizonLabels: {
     today: "Hoy",
     this_week: "Esta semana",
     this_month: "Este mes",
   },
+  cadenceLabels: {
+    weekly: "semanal",
+    biweekly: "quincenal",
+    monthly: "mensual",
+    quarterly: "trimestral",
+  },
   impactText: defaultImpactText,
   steps: {
-    "protect-liquidity": {
-      title: ({ formattedAmount }) =>
-        formattedAmount === null
-          ? "Proteger el fondo de emergencia"
-          : `Automatizar ${formattedAmount} al fondo de emergencia`,
-      explanation: () =>
-        "La liquidez es la primera defensa del presupuesto; completa esta brecha antes de optimizar otros objetivos.",
-      actionLabel: () => "Proteger liquidez",
-    },
-    "reduce-debt": {
-      title: ({ formattedAmount }) =>
-        formattedAmount === null
-          ? "Reducir la deuda priorizada"
-          : `Destinar ${formattedAmount} a la deuda priorizada`,
-      explanation: () =>
-        "Reducir las cuotas comprometidas libera flujo mensual y disminuye la presión sobre la liquidez.",
+    debt_interest: {
+      title: ({ action, formatAmount }) => {
+        if (action.evidence.type !== "debt_interest") {
+          return `Revisar ${action.objectLabel}`;
+        }
+        return `Adelantar ${formatAmount(action.evidence.paymentAmount)} a ${action.objectLabel}`;
+      },
+      explanation: ({ action, formattedAmount, formatPercent }) => {
+        if (action.evidence.type !== "debt_interest") {
+          return `El optimizador estima ${formattedAmount} de intereses evitados este mes.`;
+        }
+        return `El pago extra priorizado evita aproximadamente ${formattedAmount} de intereses este mes; tasa anual declarada del ${formatPercent(action.evidence.annualRatePercent)}.`;
+      },
       actionLabel: () => "Revisar deuda",
     },
-    "increase-savings": {
-      title: () => "Aumentar la tasa de ahorro",
-      explanation: () =>
-        "El ahorro observado está por debajo del objetivo; aumentar aportaciones mejora la resiliencia financiera.",
-      actionLabel: () => "Ajustar ahorro",
+    avoidable_expense: {
+      title: ({ action }) => `Reducir gasto en ${action.objectLabel}`,
+      explanation: ({ action, formatAmount }) => {
+        if (action.evidence.type !== "avoidable_expense") {
+          return `El reporte mensual respalda una reducción estimada en ${action.objectLabel}.`;
+        }
+        return `El reporte mensual detectó ${formatAmount(action.evidence.total)} en ${action.evidence.operationCount} ${chargeCountText(action.evidence.operationCount)} de ${action.objectLabel}. Revisa cuáles puedes reducir sin tocar necesidades esenciales.`;
+      },
+      actionLabel: () => "Revisar gastos",
     },
-    "review-avoidable-expenses": {
-      title: ({ formattedAmount }) =>
-        formattedAmount === null
-          ? "Revisar gastos evitables"
-          : `Revisar gastos evitables por ${formattedAmount}`,
-      explanation: () =>
-        "Los cargos evitables detectados pueden convertirse en ahorro sin afectar necesidades esenciales.",
+    recurring_fixed_charge: {
+      title: ({ action }) => `Revisar o cancelar ${action.objectLabel}`,
+      explanation: ({
+        action,
+        formattedAmount,
+        formatAmount,
+        cadenceLabel,
+      }) => {
+        if (action.evidence.type !== "recurring_fixed_charge") {
+          return `La evidencia recurrente respalda una revisión de ${action.objectLabel}.`;
+        }
+        return `El cargo fijo típico es ${formatAmount(action.evidence.typicalAmount)} con cadencia ${cadenceLabel(action.evidence.cadence)}; normalizado equivale a ${formattedAmount}/mes. La evidencia solo prueba cargos recurrentes: revisa, cancela o renegocia si corresponde.`;
+      },
+      actionLabel: () => "Revisar cargo",
+    },
+    restaurant_delivery_ratio: {
+      title: ({ action, formatPercent }) => {
+        if (action.evidence.type !== "restaurant_delivery_ratio") {
+          return `Reducir ${action.objectLabel}`;
+        }
+        return `Reducir ${action.objectLabel} hasta el ${formatPercent(action.evidence.thresholdPercent)} del ingreso`;
+      },
+      explanation: ({ action, formattedAmount, formatAmount, formatPercent }) => {
+        if (action.evidence.type !== "restaurant_delivery_ratio") {
+          return `La reducción estimada para volver al umbral es ${formattedAmount}/mes.`;
+        }
+        return `El gasto combinado fue ${formatAmount(action.evidence.combinedTotal)} frente a ingresos de ${formatAmount(action.evidence.income)} en ${action.evidence.lookbackMonths} ${monthCountText(action.evidence.lookbackMonths)} (${formatPercent(action.evidence.ratioPercent)}). Para volver al umbral, la reducción estimada es ${formattedAmount}/mes.`;
+      },
       actionLabel: () => "Revisar gastos",
     },
   },
@@ -155,30 +185,30 @@ function mergeCopy(input: ActionPlanCopyInput | undefined): ActionPlanCopy {
   return {
     ...defaultActionPlanCopy,
     ...input,
-    impactLabels: {
-      ...defaultActionPlanCopy.impactLabels,
-      ...input?.impactLabels,
-    },
     horizonLabels: {
       ...defaultActionPlanCopy.horizonLabels,
       ...input?.horizonLabels,
     },
+    cadenceLabels: {
+      ...defaultActionPlanCopy.cadenceLabels,
+      ...input?.cadenceLabels,
+    },
     steps: {
-      "protect-liquidity": {
-        ...defaultActionPlanCopy.steps["protect-liquidity"],
-        ...input?.steps?.["protect-liquidity"],
+      debt_interest: {
+        ...defaultActionPlanCopy.steps.debt_interest,
+        ...input?.steps?.debt_interest,
       },
-      "reduce-debt": {
-        ...defaultActionPlanCopy.steps["reduce-debt"],
-        ...input?.steps?.["reduce-debt"],
+      avoidable_expense: {
+        ...defaultActionPlanCopy.steps.avoidable_expense,
+        ...input?.steps?.avoidable_expense,
       },
-      "increase-savings": {
-        ...defaultActionPlanCopy.steps["increase-savings"],
-        ...input?.steps?.["increase-savings"],
+      recurring_fixed_charge: {
+        ...defaultActionPlanCopy.steps.recurring_fixed_charge,
+        ...input?.steps?.recurring_fixed_charge,
       },
-      "review-avoidable-expenses": {
-        ...defaultActionPlanCopy.steps["review-avoidable-expenses"],
-        ...input?.steps?.["review-avoidable-expenses"],
+      restaurant_delivery_ratio: {
+        ...defaultActionPlanCopy.steps.restaurant_delivery_ratio,
+        ...input?.steps?.restaurant_delivery_ratio,
       },
     },
   };
@@ -186,8 +216,9 @@ function mergeCopy(input: ActionPlanCopyInput | undefined): ActionPlanCopy {
 
 export interface ActionPlanSectionProps {
   /**
-   * Exact actions derived by the diagnosis view model. `null` represents
-   * unavailable input and renders the same honest empty state as `[]`.
+   * Exact actions derived by the diagnosis view model, already capped and
+   * sorted by monthly savings. `null` represents unavailable input and
+   * renders the same honest empty state as `[]`.
    */
   readonly actions: readonly ActionPlanAction[] | null;
   /** Currency scope used only to format model decimal-string amounts. */
@@ -197,32 +228,6 @@ export interface ActionPlanSectionProps {
   readonly onAction?: (action: ActionPlanAction) => void;
   readonly copy?: ActionPlanCopyInput;
 }
-
-const ACTION_SEQUENCE_ORDER: Record<DiagnosisActionId, number> = {
-  "protect-liquidity": 0,
-  "reduce-debt": 1,
-  "increase-savings": 2,
-  "review-avoidable-expenses": 3,
-};
-
-function sequencedActions(
-  actions: readonly ActionPlanAction[] | null,
-): readonly ActionPlanAction[] {
-  if (actions === null) return [];
-  return [...actions].sort(
-    (left, right) =>
-      ACTION_SEQUENCE_ORDER[left.id] - ACTION_SEQUENCE_ORDER[right.id],
-  );
-}
-
-const IMPACT_CHIP_COLOR: Record<
-  DiagnosisActionImpact,
-  "success" | "info" | "default"
-> = {
-  high: "success",
-  medium: "info",
-  low: "default",
-};
 
 function StepCard({
   action,
@@ -241,25 +246,28 @@ function StepCard({
 }) {
   const theme = useTheme();
   const titleId = useId();
-  const formattedAmount =
-    action.amount === null
-      ? null
-      : formatReportAmount(action.amount, currency, locale);
-  const impactLabel = copy.impactLabels[action.impact];
+  const formatAmount = (amount: string) =>
+    formatReportAmount(amount, currency, locale);
+  const formatPercent = (percent: string) =>
+    formatReportPercent(percent, locale);
+  const formattedAmount = formatAmount(action.monthlySavings);
   const horizonLabel = copy.horizonLabels[action.horizon];
   const textArgs: ActionPlanTextArgs = {
     action,
     formattedAmount,
-    impactLabel,
     horizonLabel,
+    formatAmount,
+    formatPercent,
+    cadenceLabel: (cadence) => copy.cadenceLabels[cadence],
   };
-  const stepCopy = copy.steps[action.id];
+  const stepCopy = copy.steps[action.kind];
 
   return (
     <Box
       component="li"
       data-part="action-plan-step"
       data-action-id={action.id}
+      data-action-kind={action.kind}
       aria-labelledby={titleId}
       sx={{
         display: "grid",
@@ -320,15 +328,10 @@ function StepCard({
           <Chip
             size="small"
             data-part="impact-chip"
-            data-impact={action.impact}
-            color={IMPACT_CHIP_COLOR[action.impact]}
+            data-action-kind={action.kind}
+            color="primary"
             variant="outlined"
-            label={copy.impactText({
-              action,
-              impact: action.impact,
-              impactLabel,
-              formattedAmount,
-            })}
+            label={copy.impactText(textArgs)}
             sx={{ fontWeight: 800 }}
           />
         </Box>
@@ -399,7 +402,7 @@ export function ActionPlanSection({
   const copy = mergeCopy(copyInput);
   const titleId = useId();
   const compact = useMediaQuery("(max-width:620px)");
-  const steps = sequencedActions(actions);
+  const steps = actions ?? [];
 
   return (
     <Paper

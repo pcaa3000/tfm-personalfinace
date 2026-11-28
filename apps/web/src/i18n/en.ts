@@ -1013,47 +1013,52 @@ export const en: TranslationShape = {
       hint: "Ordered to protect liquidity before optimizing",
       emptyTitle: "No action plan available.",
       emptyBody:
-        "The indicators do not yet produce actionable steps from real data; this panel stays empty without inventing recommendations.",
+        "There are no specific actions with an estimable monthly saving from the available evidence; the panel stays empty without generic advice.",
       listAriaLabel: "Action plan steps",
       stepCountOne: "1 step",
       stepCountOther: "{{count}} steps",
       impact: {
-        high: "High impact",
-        medium: "Medium impact",
-        low: "Low impact",
+        monthlySavings: "Estimated savings · {{amount}}/month",
+        debtInterest: "Interest avoided · {{amount}} this month",
       },
       horizon: {
         today: "Today",
         this_week: "This week",
         this_month: "This month",
       },
-      impactWithAmount: "{{impactLabel}} · {{amount}}",
+      cadence: {
+        weekly: "weekly",
+        biweekly: "biweekly",
+        monthly: "monthly",
+        quarterly: "quarterly",
+      },
       steps: {
-        protectLiquidity: {
-          titleWithoutAmount: "Protect the emergency fund",
-          titleWithAmount: "Automate {{amount}} to the emergency fund",
+        debtInterest: {
+          title: "Advance {{payment}} toward {{object}}",
           explanation:
-            "Liquidity is the budget's first line of defense; close this gap before optimizing other goals.",
-          actionLabel: "Protect liquidity",
-        },
-        reduceDebt: {
-          titleWithoutAmount: "Pay down the prioritized debt",
-          titleWithAmount: "Allocate {{amount}} to the prioritized debt",
-          explanation:
-            "Reducing committed installments frees monthly flow and lowers the pressure on liquidity.",
+            "The prioritized extra payment avoids approximately {{amount}} in interest this month; declared annual rate {{rate}}.",
           actionLabel: "Review debt",
         },
-        increaseSavings: {
-          title: "Increase the savings rate",
-          explanation:
-            "Observed savings are below target; increasing contributions improves financial resilience.",
-          actionLabel: "Adjust savings",
+        avoidableExpense: {
+          title: "Reduce spending on {{object}}",
+          explanation_one:
+            "The monthly report detected {{total}} in {{count}} discretionary charge for {{object}}. Review which charges you can reduce without touching essential needs.",
+          explanation_other:
+            "The monthly report detected {{total}} in {{count}} discretionary charges for {{object}}. Review which charges you can reduce without touching essential needs.",
+          actionLabel: "Review expenses",
         },
-        reviewAvoidableExpenses: {
-          titleWithoutAmount: "Review avoidable expenses",
-          titleWithAmount: "Review avoidable expenses worth {{amount}}",
+        recurringFixedCharge: {
+          title: "Review or cancel {{object}}",
           explanation:
-            "The detected avoidable charges can become savings without affecting essential needs.",
+            "The typical fixed charge is {{typical}} with {{cadence}} cadence; normalized it equals {{amount}}/month. The evidence only proves recurring charges: review, cancel or renegotiate if appropriate.",
+          actionLabel: "Review charge",
+        },
+        restaurantDeliveryRatio: {
+          title: "Reduce {{object}} back to {{thresholdPercent}} of income",
+          explanation_one:
+            "Combined spending was {{combined}} against income of {{income}} over {{count}} month ({{ratioPercent}}). To return to the threshold, the estimated reduction is {{amount}}/month.",
+          explanation_other:
+            "Combined spending was {{combined}} against income of {{income}} over {{count}} months ({{ratioPercent}}). To return to the threshold, the estimated reduction is {{amount}}/month.",
           actionLabel: "Review expenses",
         },
       },

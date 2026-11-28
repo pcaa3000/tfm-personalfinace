@@ -459,14 +459,22 @@ describe("deriveDiagnosisViewModel positive derivation (financial-diagnosis T2, 
       }),
     ]);
     expect(model.actions.map((action) => action.id)).toEqual([
-      "protect-liquidity",
-      "reduce-debt",
-      "review-avoidable-expenses",
+      "avoidable-expense:merchant:cafe",
+      "debt-interest:debt-1",
     ]);
     expect(model.actions[0]).toMatchObject({
-      horizon: "today",
-      impact: "high",
-      amount: "1800.00",
+      kind: "avoidable_expense",
+      objectKind: "merchant",
+      objectLabel: "Café",
+      horizon: "this_month",
+      monthlySavings: "250.00",
+    });
+    expect(model.actions[1]).toMatchObject({
+      kind: "debt_interest",
+      objectKind: "debt",
+      objectLabel: "Préstamo",
+      horizon: "this_month",
+      monthlySavings: "4.00",
     });
   });
 
@@ -1971,5 +1979,452 @@ describe("deriveDiagnosisViewModel balance alerts (financial-diagnosis T17, S24,
       const band = scenario.sourceBand;
       expect(scenario.finalBalance).toBe(days[29]?.[band]);
     }
+  });
+});
+
+describe("deriveDiagnosisViewModel evidence-backed action plan (financial-diagnosis T18, S25)", () => {
+  function avoidableGroup(args: {
+    readonly key: string;
+    readonly label?: string;
+    readonly total: string;
+    readonly detectors: readonly (
+      | "ant"
+      | "recurring_charge"
+      | "monthly_recurring"
+      | "concentration"
+      | "growth"
+    )[];
+    readonly groupKind?: "merchant" | "category";
+  }) {
+    return {
+      detectors: [...args.detectors] as (
+        | "ant"
+        | "recurring_charge"
+        | "monthly_recurring"
+        | "concentration"
+        | "growth"
+      )[],
+      groupKind: args.groupKind ?? ("merchant" as const),
+      key: args.key,
+      label: args.label ?? args.key,
+      operationCount: 4,
+      total: args.total,
+      average: args.total,
+      percentOfDiscretionary: 20,
+      confidence: "high" as const,
+      transactionIds: [`tx-${args.key}`],
+    };
+  }
+
+  function avoidableInput(
+    groups: readonly ReturnType<typeof avoidableGroup>[],
+  ): NonNullable<DiagnosisDerivationInput["avoidableExpenses"]> {
+    return ready({
+      period,
+      totalDiscretionary: "1000.00",
+      potentialSavings: groups
+        .reduce((sum, group) => sum + Number(group.total), 0)
+        .toFixed(2),
+      groups: [...groups],
+    });
+  }
+
+  function recurringGroup(args: {
+    readonly key: string;
+    readonly label?: string;
+    readonly cadence: "weekly" | "biweekly" | "monthly" | "quarterly" | "irregular";
+    readonly typicalAmount: string;
+    readonly classification?: "fixed" | "variable";
+    readonly kind?: "income" | "expense";
+    readonly groupKind?: "merchant" | "category";
+  }) {
+    return {
+      groupKind: args.groupKind ?? ("merchant" as const),
+      key: args.key,
+      label: args.label ?? args.key,
+      kind: args.kind ?? ("expense" as const),
+      classification: args.classification ?? ("fixed" as const),
+      cadence: args.cadence,
+      typicalAmount: args.typicalAmount,
+      occurrences: 6,
+      transactionIds: [`tx-${args.key}`],
+    };
+  }
+
+  function recurringInput(
+    groups: readonly ReturnType<typeof recurringGroup>[],
+  ): NonNullable<DiagnosisDerivationInput["recurringFlows"]> {
+    return ready({
+      currency: "PEN",
+      window: { from: "2025-12-01", to: "2026-11-30" },
+      lookbackMonths: 12,
+      groups: [...groups],
+    });
+  }
+
+  function restaurantRatioAnomaly(overrides: Record<string, unknown> = {}) {
+    return {
+      type: "restaurant_delivery_income_ratio" as const,
+      key: "restaurant_delivery",
+      label: "Restaurantes + Delivery",
+      severity: "medium" as const,
+      currency: "PEN",
+      period: { from: "2025-12-01", to: "2026-11-30" },
+      thresholdPercent: "10.00",
+      income: "50000.00",
+      restaurantTotal: "5200.00",
+      deliveryTotal: "1800.00",
+      combinedTotal: "7000.00",
+      ratioPercent: "14.00",
+      categories: [
+        {
+          key: "restaurants",
+          categoryId: "cat-restaurants",
+          categoryLabel: "Restaurantes",
+          total: "5200.00",
+          occurrences: 26,
+          transactionIds: ["tx-r-1"],
+        },
+      ],
+      transactionIds: ["tx-r-1"],
+      ...overrides,
+    };
+  }
+
+  function anomaliesInput(
+    anomalies: readonly unknown[],
+    lookbackMonths = 12,
+  ): NonNullable<DiagnosisDerivationInput["anomalies"]> {
+    return ready({
+      currency: "PEN",
+      window: { from: "2025-12-01", to: "2026-11-30" },
+      lookbackMonths,
+      anomalies: anomalies as never,
+    });
+  }
+
+  function optimizationWithAllocations(
+    allocations: readonly {
+      readonly debtId: string;
+      readonly name: string;
+      readonly amount: string;
+      readonly annualRatePercent?: string;
+      readonly monthlyInterestAvoided: string;
+    }[],
+  ): NonNullable<DiagnosisDerivationInput["optimization"]> {
+    const base = optimizationPositive();
+    return ready({
+      ...base,
+      debtAllocations: allocations.map((allocation) => ({
+        debtId: allocation.debtId,
+        name: allocation.name,
+        amount: allocation.amount,
+        annualRatePercent: allocation.annualRatePercent ?? "24.00",
+        remainingBalance: "4800.00",
+        monthlyInterestAvoided: allocation.monthlyInterestAvoided,
+      })),
+      monthlyInterestAvoided: allocations[0]?.monthlyInterestAvoided ?? "0.00",
+    });
+  }
+
+  function inputWithEvidence(
+    overrides: Partial<DiagnosisDerivationInput>,
+  ): DiagnosisDerivationInput {
+    return {
+      ...positiveInput(),
+      anomalies: anomaliesInput([]),
+      recurringFlows: recurringInput([]),
+      ...overrides,
+    };
+  }
+
+  it("returns zero actions when evidence is insufficient, even when legacy liquidity/savings/debt signals are unfavorable", () => {
+    const model = deriveDiagnosisViewModel(
+      inputWithEvidence({
+        monthlySavings: ready({
+          ...monthlySavingsPositive(),
+          observedRate: "10.00",
+        }),
+        optimization: optimizationWithAllocations([]),
+        avoidableExpenses: avoidableInput([
+          avoidableGroup({
+            key: "one-off",
+            total: "500.00",
+            detectors: ["concentration"],
+          }),
+        ]),
+      }),
+    );
+
+    expect(model.actions).toEqual([]);
+    expect(model.actions.map((action) => action.id)).not.toContain("protect-liquidity");
+    expect(model.actions.map((action) => action.id)).not.toContain("increase-savings");
+  });
+
+  it("derives a debt candidate from monthlyInterestAvoided with the exact debt object and payment evidence", () => {
+    const model = deriveDiagnosisViewModel(
+      inputWithEvidence({
+        optimization: optimizationWithAllocations([
+          {
+            debtId: "debt-1",
+            name: "Préstamo personal",
+            amount: "200.00",
+            annualRatePercent: "24.00",
+            monthlyInterestAvoided: "4.00",
+          },
+        ]),
+        avoidableExpenses: avoidableInput([]),
+      }),
+    );
+
+    expect(model.actions).toEqual([
+      expect.objectContaining({
+        id: "debt-interest:debt-1",
+        kind: "debt_interest",
+        objectKind: "debt",
+        objectLabel: "Préstamo personal",
+        monthlySavings: "4.00",
+        referenceId: "debt-1",
+        evidence: expect.objectContaining({
+          type: "debt_interest",
+          paymentAmount: "200.00",
+          annualRatePercent: "24.00",
+          monthlyInterestAvoided: "4.00",
+        }),
+      }),
+    ]);
+  });
+
+  it("sorts debt, avoidable and ratio candidates strictly by estimated monthly savings descending", () => {
+    const model = deriveDiagnosisViewModel(
+      inputWithEvidence({
+        optimization: optimizationWithAllocations([
+          {
+            debtId: "debt-low",
+            name: "Deuda baja",
+            amount: "500.00",
+            monthlyInterestAvoided: "50.00",
+          },
+        ]),
+        avoidableExpenses: avoidableInput([
+          avoidableGroup({ key: "cafe", label: "Café", total: "250.00", detectors: ["ant"] }),
+        ]),
+        anomalies: anomaliesInput([restaurantRatioAnomaly()]),
+      }),
+    );
+
+    expect(model.actions.map((action) => [action.kind, action.monthlySavings])).toEqual([
+      ["avoidable_expense", "250.00"],
+      ["restaurant_delivery_ratio", "166.67"],
+      ["debt_interest", "50.00"],
+    ]);
+  });
+
+  it("computes the restaurant+delivery monthly reduction exactly from the threshold excess over the evidence lookback months", () => {
+    const model = deriveDiagnosisViewModel(
+      inputWithEvidence({
+        optimization: optimizationWithAllocations([]),
+        avoidableExpenses: avoidableInput([]),
+        anomalies: anomaliesInput([restaurantRatioAnomaly()]),
+      }),
+    );
+
+    expect(model.actions).toEqual([
+      expect.objectContaining({
+        kind: "restaurant_delivery_ratio",
+        objectKind: "concept",
+        objectLabel: "Restaurantes + Delivery",
+        monthlySavings: "166.67",
+        evidence: expect.objectContaining({
+          type: "restaurant_delivery_ratio",
+          thresholdPercent: "10.00",
+          income: "50000.00",
+          combinedTotal: "7000.00",
+          ratioPercent: "14.00",
+          lookbackMonths: 12,
+        }),
+      }),
+    ]);
+  });
+
+  it("truncates more than five candidates to the five largest monthly savings amounts", () => {
+    const groups = ["600.00", "500.00", "400.00", "300.00", "200.00", "100.00"].map(
+      (total, index) =>
+        avoidableGroup({
+          key: `merchant-${index}`,
+          label: `Merchant ${index}`,
+          total,
+          detectors: ["ant"],
+        }),
+    );
+    const model = deriveDiagnosisViewModel(
+      inputWithEvidence({
+        optimization: optimizationWithAllocations([
+          {
+            debtId: "debt-small",
+            name: "Deuda pequeña",
+            amount: "100.00",
+            monthlyInterestAvoided: "4.00",
+          },
+        ]),
+        avoidableExpenses: avoidableInput(groups),
+      }),
+    );
+
+    expect(model.actions).toHaveLength(5);
+    expect(model.actions.map((action) => action.monthlySavings)).toEqual([
+      "600.00",
+      "500.00",
+      "400.00",
+      "300.00",
+      "200.00",
+    ]);
+    expect(model.actions.some((action) => action.monthlySavings === "100.00")).toBe(false);
+  });
+
+  it("keeps exact monetary ties stable in evidence-source order without inventing a secondary tie-break", () => {
+    const model = deriveDiagnosisViewModel(
+      inputWithEvidence({
+        optimization: optimizationWithAllocations([
+          {
+            debtId: "debt-tie",
+            name: "Deuda empate",
+            amount: "1000.00",
+            monthlyInterestAvoided: "100.00",
+          },
+        ]),
+        avoidableExpenses: avoidableInput([
+          avoidableGroup({ key: "tie-merchant", label: "Comercio empate", total: "100.00", detectors: ["ant"] }),
+        ]),
+        anomalies: anomaliesInput([
+          restaurantRatioAnomaly({
+            income: "50000.00",
+            combinedTotal: "6200.00",
+            ratioPercent: "12.40",
+          }),
+        ]),
+      }),
+    );
+
+    expect(model.actions.map((action) => action.kind)).toEqual([
+      "debt_interest",
+      "avoidable_expense",
+      "restaurant_delivery_ratio",
+    ]);
+    expect(model.actions.map((action) => action.monthlySavings)).toEqual([
+      "100.00",
+      "100.00",
+      "100.00",
+    ]);
+  });
+
+  it("omits candidates whose amount, object label or arithmetic evidence is missing or malformed", () => {
+    const model = deriveDiagnosisViewModel(
+      inputWithEvidence({
+        optimization: optimizationWithAllocations([
+          {
+            debtId: "debt-invalid",
+            name: "Deuda inválida",
+            amount: "200.00",
+            monthlyInterestAvoided: "not-a-decimal",
+          },
+          {
+            debtId: "debt-zero",
+            name: "Deuda cero",
+            amount: "200.00",
+            monthlyInterestAvoided: "0.00",
+          },
+          {
+            debtId: "debt-empty-name",
+            name: "",
+            amount: "200.00",
+            monthlyInterestAvoided: "5.00",
+          },
+        ]),
+        avoidableExpenses: avoidableInput([
+          avoidableGroup({ key: "bad-total", total: "abc", detectors: ["ant"] }),
+          avoidableGroup({ key: "zero-total", total: "0.00", detectors: ["ant"] }),
+          avoidableGroup({ key: "empty-label", label: "", total: "50.00", detectors: ["ant"] }),
+        ]),
+        anomalies: anomaliesInput([
+          restaurantRatioAnomaly({ income: "not-a-decimal" }),
+        ]),
+      }),
+    );
+
+    expect(model.actions).toEqual([]);
+  });
+
+  it("uses avoidable groups only when ant, recurring-charge or monthly-recurring evidence supports a monthly estimate", () => {
+    const model = deriveDiagnosisViewModel(
+      inputWithEvidence({
+        optimization: optimizationWithAllocations([]),
+        avoidableExpenses: avoidableInput([
+          avoidableGroup({ key: "ant", total: "30.00", detectors: ["ant"] }),
+          avoidableGroup({ key: "charge", total: "40.00", detectors: ["recurring_charge"] }),
+          avoidableGroup({ key: "cat-subscriptions", label: "Suscripciones", total: "50.00", detectors: ["monthly_recurring"], groupKind: "category" }),
+          avoidableGroup({ key: "growth", total: "500.00", detectors: ["growth"] }),
+          avoidableGroup({ key: "concentration", total: "400.00", detectors: ["concentration"] }),
+        ]),
+      }),
+    );
+
+    expect(model.actions.map((action) => action.referenceId)).toEqual([
+      "cat-subscriptions",
+      "charge",
+      "ant",
+    ]);
+    expect(model.actions[0]).toMatchObject({
+      objectKind: "category",
+      objectLabel: "Suscripciones",
+    });
+    expect(model.actions.every((action) => action.kind === "avoidable_expense")).toBe(true);
+  });
+
+  it("normalizes fixed recurring charges by cadence when the avoidable report proves they are discretionary", () => {
+    const model = deriveDiagnosisViewModel(
+      inputWithEvidence({
+        optimization: optimizationWithAllocations([]),
+        avoidableExpenses: avoidableInput([
+          avoidableGroup({ key: "gym", label: "Gimnasio", total: "40.00", detectors: ["concentration"] }),
+          avoidableGroup({ key: "disney", label: "Disney+", total: "107.70", detectors: ["concentration"] }),
+        ]),
+        recurringFlows: recurringInput([
+          recurringGroup({ key: "gym", label: "Gimnasio", cadence: "weekly", typicalAmount: "10.00" }),
+          recurringGroup({ key: "disney", label: "Disney+", cadence: "quarterly", typicalAmount: "35.90" }),
+        ]),
+      }),
+    );
+
+    expect(model.actions.map((action) => [action.objectLabel, action.kind, action.monthlySavings])).toEqual([
+      ["Gimnasio", "recurring_fixed_charge", "43.33"],
+      ["Disney+", "recurring_fixed_charge", "11.97"],
+    ]);
+    expect(model.actions[1]?.evidence).toEqual(
+      expect.objectContaining({
+        type: "recurring_fixed_charge",
+        cadence: "quarterly",
+        typicalAmount: "35.90",
+        avoidableTotal: "107.70",
+      }),
+    );
+  });
+
+  it("omits recurring fixed charges without discretionary/cancelable evidence or with variable/irregular cadence evidence", () => {
+    const model = deriveDiagnosisViewModel(
+      inputWithEvidence({
+        optimization: optimizationWithAllocations([]),
+        avoidableExpenses: avoidableInput([
+          avoidableGroup({ key: "irregular", label: "Cargo irregular", total: "80.00", detectors: ["concentration"] }),
+        ]),
+        recurringFlows: recurringInput([
+          recurringGroup({ key: "rent", label: "Renta", cadence: "monthly", typicalAmount: "900.00" }),
+          recurringGroup({ key: "irregular", label: "Cargo irregular", cadence: "irregular", typicalAmount: "80.00" }),
+          recurringGroup({ key: "variable", label: "Variable", cadence: "monthly", typicalAmount: "20.00", classification: "variable" }),
+        ]),
+      }),
+    );
+
+    expect(model.actions).toEqual([]);
   });
 });

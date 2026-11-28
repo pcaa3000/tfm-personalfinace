@@ -454,18 +454,135 @@ export interface DiagnosisAlert {
   readonly evidence: DiagnosisAlertEvidence | null;
 }
 
-export interface DiagnosisAction {
-  readonly id:
-    | "protect-liquidity"
-    | "reduce-debt"
-    | "increase-savings"
-    | "review-avoidable-expenses";
-  readonly horizon: "today" | "this_week" | "this_month";
-  readonly impact: "high" | "medium" | "low";
-  /** Exact endpoint-derived or integer-exact computed amount; null if none. */
-  readonly amount: string | null;
+/**
+ * Maximum rendered savings/cost-reduction recommendations (T18, S25).
+ * Fewer — including zero — is the honest state when fewer evidence-backed
+ * candidates exist; the model never pads the list with generic advice.
+ */
+export const DIAGNOSIS_ACTION_PLAN_MAX_ACTIONS = 5;
+
+export type DiagnosisActionHorizon = "today" | "this_week" | "this_month";
+export type DiagnosisActionKind =
+  | "debt_interest"
+  | "avoidable_expense"
+  | "restaurant_delivery_ratio"
+  | "recurring_fixed_charge";
+export type DiagnosisActionObjectKind =
+  | "debt"
+  | "merchant"
+  | "category"
+  | "concept";
+export type DiagnosisActionCadence = Exclude<
+  DiagnosisRecurringFlowsView["groups"][number]["cadence"],
+  "irregular"
+>;
+export type DiagnosisAvoidableDetector =
+  AvoidableExpensesView["groups"][number]["detectors"][number];
+
+/** Debt cost-avoidance evidence preserved from the optimizer contract. */
+export interface DiagnosisDebtInterestActionEvidence {
+  readonly type: "debt_interest";
+  readonly debtId: string;
+  readonly debtName: string;
+  /** Extra principal payment recommended by the optimizer this period. */
+  readonly paymentAmount: string;
+  readonly annualRatePercent: string;
+  /** One month of interest avoided by that payment — the action amount. */
+  readonly monthlyInterestAvoided: string;
+}
+
+/** Avoidable discretionary-spend evidence preserved from the monthly report. */
+export interface DiagnosisAvoidableExpenseActionEvidence {
+  readonly type: "avoidable_expense";
+  readonly groupKind: "merchant" | "category";
+  readonly key: string;
+  readonly label: string;
+  readonly detectors: readonly DiagnosisAvoidableDetector[];
+  readonly operationCount: number;
+  /** Observed discretionary spend in the report's monthly window. */
+  readonly total: string;
+  readonly period: { readonly from: string; readonly to: string };
+  readonly basis: "monthly_report_window";
+}
+
+/**
+ * Fixed recurring charge evidence. The recurring-flows contract supplies
+ * cadence and typical charge; the avoidable-expenses report independently
+ * proves the same merchant/category belongs to discretionary spend. Both
+ * are required — cadence alone never establishes cancelability.
+ */
+export interface DiagnosisRecurringFixedChargeActionEvidence {
+  readonly type: "recurring_fixed_charge";
+  readonly groupKind: "merchant" | "category";
+  readonly key: string;
+  readonly label: string;
+  readonly cadence: DiagnosisActionCadence;
+  readonly typicalAmount: string;
+  readonly occurrences: number;
+  /** Observed total in the avoidable report's monthly window. */
+  readonly avoidableTotal: string;
+  readonly avoidableDetectors: readonly DiagnosisAvoidableDetector[];
+  readonly basis: "fixed_cadence_monthly_normalization";
+}
+
+/** Restaurant+delivery burden evidence used for the threshold reduction. */
+export interface DiagnosisRestaurantDeliveryRatioActionEvidence {
+  readonly type: "restaurant_delivery_ratio";
+  readonly period: { readonly from: string; readonly to: string };
+  readonly thresholdPercent: string;
+  readonly income: string;
+  readonly combinedTotal: string;
+  readonly ratioPercent: string;
+  readonly lookbackMonths: number;
+}
+
+export type DiagnosisActionEvidence =
+  | DiagnosisDebtInterestActionEvidence
+  | DiagnosisAvoidableExpenseActionEvidence
+  | DiagnosisRecurringFixedChargeActionEvidence
+  | DiagnosisRestaurantDeliveryRatioActionEvidence;
+
+interface DiagnosisActionBase {
+  /** Stable machine id unique within the derived list. */
+  readonly id: string;
+  readonly horizon: DiagnosisActionHorizon;
+  /**
+   * Positive estimated monthly savings or monthly cost avoided as an exact
+   * decimal string. Candidates without this figure are omitted, so rendered
+   * actions never carry a null/fabricated amount (S25).
+   */
+  readonly monthlySavings: string;
+  /** Merchant/category key or debt id behind the action when one exists. */
   readonly referenceId: string | null;
 }
+
+export type DiagnosisAction = DiagnosisActionBase &
+  (
+    | {
+        readonly kind: "debt_interest";
+        readonly objectKind: "debt";
+        readonly objectLabel: string;
+        readonly evidence: DiagnosisDebtInterestActionEvidence;
+      }
+    | {
+        readonly kind: "avoidable_expense";
+        readonly objectKind: "merchant" | "category";
+        readonly objectLabel: string;
+        readonly evidence: DiagnosisAvoidableExpenseActionEvidence;
+      }
+    | {
+        readonly kind: "recurring_fixed_charge";
+        readonly objectKind: "merchant" | "category";
+        readonly objectLabel: string;
+        readonly evidence: DiagnosisRecurringFixedChargeActionEvidence;
+      }
+    | {
+        readonly kind: "restaurant_delivery_ratio";
+        readonly objectKind: "concept";
+        readonly objectLabel: string;
+        readonly evidence: DiagnosisRestaurantDeliveryRatioActionEvidence;
+      }
+  );
 
 export interface DiagnosisViewModel {
   readonly currency: string;
@@ -1470,96 +1587,308 @@ function deriveAlerts(
   return alerts.sort(compareAlertsByPriority);
 }
 
-function deriveActions(args: {
-  readonly liquidity: DiagnosisIndicator;
-  readonly liquidityGap: string | null;
-  readonly debt: DiagnosisIndicator;
-  readonly optimization: Resolved<DiagnosisOptimizationView>;
-  readonly savingsRate: DiagnosisIndicator;
-  readonly avoidableExpenses: Resolved<AvoidableExpensesView>;
-}): DiagnosisAction[] {
-  const actions: DiagnosisAction[] = [];
-  if (
-    args.liquidity.availability === "available" &&
-    args.liquidity.score !== null &&
-    args.liquidity.score < 100 &&
-    args.liquidityGap &&
-    args.liquidityGap !== "0.00"
-  ) {
-    actions.push({
-      id: "protect-liquidity",
-      horizon: "today",
-      impact: "high",
-      amount: args.liquidityGap,
-      referenceId: null,
-    });
-  }
+// --- Evidence-backed action plan (financial-diagnosis T18, S25) -------------
 
-  const firstDebtAllocation =
-    args.optimization.status === "ready"
-      ? args.optimization.value?.debtAllocations[0]
-      : undefined;
-  if (
-    args.debt.availability === "available" &&
-    args.debt.value !== null &&
-    args.debt.value !== "0.00"
-  ) {
-    actions.push({
-      id: "reduce-debt",
-      horizon: "this_week",
-      impact:
-        args.debt.score !== null && args.debt.score < 70 ? "high" : "medium",
-      amount: firstDebtAllocation?.amount ?? null,
-      referenceId: firstDebtAllocation?.debtId ?? null,
-    });
-  }
+/**
+ * Avoidable detectors whose semantics establish recurrence or an in-month
+ * habit, making the report-window total a truthful monthly estimate.
+ * Concentration/growth alone only prove a monthly spike, never recurrence.
+ */
+const MONTHLY_AVOIDABLE_DETECTORS: readonly DiagnosisAvoidableDetector[] = [
+  "ant",
+  "recurring_charge",
+  "monthly_recurring",
+];
 
-  if (
-    args.savingsRate.availability === "available" &&
-    args.savingsRate.value !== null
-  ) {
-    const observed = decimal(args.savingsRate.value);
-    const target = decimalOfInteger(SAVINGS_RATE_TARGET_PERCENT);
-    if (observed && compareDecimal(observed, target) < 0) {
-      actions.push({
-        id: "increase-savings",
-        horizon: "this_month",
-        impact: "medium",
-        amount: null,
-        referenceId: null,
-      });
-    }
-  }
+type RecurringFlowGroup = DiagnosisRecurringFlowsView["groups"][number];
 
-  if (
-    args.avoidableExpenses.status === "ready" &&
-    args.avoidableExpenses.value
-  ) {
-    const potential = decimal(
-      args.avoidableExpenses.value.potentialSavings,
-    );
-    if (
-      potential &&
-      compareDecimal(potential, decimalOfInteger(0)) > 0
-    ) {
-      actions.push({
-        id: "review-avoidable-expenses",
-        horizon: "this_month",
-        impact: "medium",
-        amount: args.avoidableExpenses.value.potentialSavings,
-        referenceId:
-          args.avoidableExpenses.value.groups[0]?.key ?? null,
-      });
-    }
-  }
+function positiveDecimal(value: string): ExactDecimal | null {
+  const parsed = decimal(value);
+  if (!parsed || parsed.coefficient <= 0n) return null;
+  return parsed;
+}
 
-  const order: Record<DiagnosisAction["id"], number> = {
-    "protect-liquidity": 0,
-    "reduce-debt": 1,
-    "increase-savings": 2,
-    "review-avoidable-expenses": 3,
+function nonEmptyLabel(value: string): boolean {
+  return value.trim().length > 0;
+}
+
+function actionObjectKey(
+  groupKind: "merchant" | "category",
+  key: string,
+): string {
+  return `${groupKind}:${key}`;
+}
+
+/**
+ * Canonical fixed-cadence monthly normalization in exact integer arithmetic:
+ * weekly = 52/12 = 13/3 occurrences per month, biweekly = 26/12 = 13/6,
+ * monthly = 1 and quarterly = 1/3. The result is rounded half-up to the
+ * input amount's own minor-unit scale; binary floating point is never used.
+ */
+function normalizeFixedCadenceMonthlyAmount(
+  typicalAmount: string,
+  cadence: DiagnosisActionCadence,
+): string | null {
+  const amount = positiveDecimal(typicalAmount);
+  if (!amount) return null;
+  const ratio: Record<DiagnosisActionCadence, readonly [bigint, bigint]> = {
+    weekly: [13n, 3n],
+    biweekly: [13n, 6n],
+    monthly: [1n, 1n],
+    quarterly: [1n, 3n],
   };
-  return actions.sort((a, b) => order[a.id] - order[b.id]);
+  const [numerator, denominator] = ratio[cadence];
+  const coefficient = divRoundHalfUp(
+    amount.coefficient * numerator,
+    denominator,
+  );
+  if (coefficient <= 0n) return null;
+  return formatScaled(coefficient, amount.scale);
+}
+
+/**
+ * Monthly reduction needed to return restaurant+delivery spend to the
+ * user's strict threshold. For an N-month evidence window the exact
+ * calculation is `(combinedTotal − income × thresholdPercent/100) / N`,
+ * rounded half-up to the input money scale. All intermediate arithmetic is
+ * bigint-scaled decimal arithmetic; a non-positive or malformed excess
+ * produces no candidate.
+ */
+function restaurantDeliveryMonthlyReduction(args: {
+  readonly combinedTotal: string;
+  readonly income: string;
+  readonly thresholdPercent: string;
+  readonly lookbackMonths: number;
+}): string | null {
+  const combined = positiveDecimal(args.combinedTotal);
+  const income = positiveDecimal(args.income);
+  const threshold = decimal(args.thresholdPercent);
+  if (
+    !combined ||
+    !income ||
+    !threshold ||
+    threshold.coefficient <= 0n ||
+    !Number.isInteger(args.lookbackMonths) ||
+    args.lookbackMonths <= 0
+  ) {
+    return null;
+  }
+
+  // thresholdPercent is a percent: T/10^ts / 100 = T/10^(ts+2).
+  const thresholdCostScale = income.scale + threshold.scale + 2;
+  const commonScale = Math.max(combined.scale, thresholdCostScale);
+  const combinedUnits =
+    combined.coefficient * pow10(commonScale - combined.scale);
+  const thresholdUnits =
+    income.coefficient *
+    threshold.coefficient *
+    pow10(commonScale - thresholdCostScale);
+  const excessUnits = combinedUnits - thresholdUnits;
+  if (excessUnits <= 0n) return null;
+
+  const outputScale = Math.max(combined.scale, income.scale);
+  const coefficient = divRoundHalfUp(
+    excessUnits * pow10(outputScale),
+    pow10(commonScale) * BigInt(args.lookbackMonths),
+  );
+  if (coefficient <= 0n) return null;
+  return formatScaled(coefficient, outputScale);
+}
+
+function compareActionSavingsDescending(
+  left: DiagnosisAction,
+  right: DiagnosisAction,
+): number {
+  const leftAmount = decimal(left.monthlySavings);
+  const rightAmount = decimal(right.monthlySavings);
+  if (!leftAmount || !rightAmount) return 0;
+  return compareDecimal(rightAmount, leftAmount);
+}
+
+/**
+ * Derives the savings/cost-reduction recommendation list (T18, S25).
+ * Candidate evidence is ordered by reliability — optimizer debt cost
+ * avoidance, avoidable monthly discretionary spend, restaurant/delivery
+ * threshold reduction, then cadence-normalized fixed recurring charges.
+ * The final sort is strictly monetary descending; JavaScript's stable sort
+ * preserves that evidence order only for exact monetary ties. No liquidity,
+ * generic savings or fixed-catalog action is emitted.
+ */
+function deriveActions(args: {
+  readonly optimization: Resolved<DiagnosisOptimizationView>;
+  readonly avoidableExpenses: Resolved<AvoidableExpensesView>;
+  readonly recurringFlows: Resolved<DiagnosisRecurringFlowsView>;
+  readonly anomalies: Resolved<DiagnosisAnomaliesView>;
+}): DiagnosisAction[] {
+  const debtCandidates: DiagnosisAction[] = [];
+  if (args.optimization.status === "ready" && args.optimization.value) {
+    for (const allocation of args.optimization.value.debtAllocations) {
+      const avoided = positiveDecimal(allocation.monthlyInterestAvoided);
+      const payment = positiveDecimal(allocation.amount);
+      if (!avoided || !payment || !nonEmptyLabel(allocation.name)) {
+        continue;
+      }
+      debtCandidates.push({
+        id: `debt-interest:${allocation.debtId}`,
+        kind: "debt_interest",
+        objectKind: "debt",
+        objectLabel: allocation.name,
+        horizon: "this_month",
+        monthlySavings: allocation.monthlyInterestAvoided,
+        referenceId: allocation.debtId,
+        evidence: {
+          type: "debt_interest",
+          debtId: allocation.debtId,
+          debtName: allocation.name,
+          paymentAmount: allocation.amount,
+          annualRatePercent: allocation.annualRatePercent,
+          monthlyInterestAvoided: allocation.monthlyInterestAvoided,
+        },
+      });
+    }
+  }
+
+  const fixedRecurringByObject = new Map<
+    string,
+    {
+      readonly group: RecurringFlowGroup;
+      readonly cadence: DiagnosisActionCadence;
+      readonly monthlySavings: string;
+    }
+  >();
+  if (args.recurringFlows.status === "ready" && args.recurringFlows.value) {
+    for (const group of args.recurringFlows.value.groups) {
+      const cadence = group.cadence;
+      if (
+        group.kind !== "expense" ||
+        group.classification !== "fixed" ||
+        cadence === "irregular" ||
+        !nonEmptyLabel(group.label)
+      ) {
+        continue;
+      }
+      const monthlySavings = normalizeFixedCadenceMonthlyAmount(
+        group.typicalAmount,
+        cadence,
+      );
+      if (monthlySavings === null) continue;
+      fixedRecurringByObject.set(actionObjectKey(group.groupKind, group.key), {
+        group,
+        cadence,
+        monthlySavings,
+      });
+    }
+  }
+
+  const avoidableCandidates: DiagnosisAction[] = [];
+  const recurringCandidates: DiagnosisAction[] = [];
+  if (args.avoidableExpenses.status === "ready" && args.avoidableExpenses.value) {
+    for (const group of args.avoidableExpenses.value.groups) {
+      const total = positiveDecimal(group.total);
+      if (!total || !nonEmptyLabel(group.label)) continue;
+
+      const recurring = fixedRecurringByObject.get(
+        actionObjectKey(group.groupKind, group.key),
+      );
+      if (recurring) {
+        // Avoidable membership is the discretionary/cancelable evidence;
+        // recurring-flow cadence is the monthly-normalization evidence. Both
+        // are required for this candidate type.
+        recurringCandidates.push({
+          id: `recurring-fixed-charge:${group.groupKind}:${group.key}`,
+          kind: "recurring_fixed_charge",
+          objectKind: group.groupKind,
+          objectLabel: group.label,
+          horizon: "this_week",
+          monthlySavings: recurring.monthlySavings,
+          referenceId: group.key,
+          evidence: {
+            type: "recurring_fixed_charge",
+            groupKind: group.groupKind,
+            key: group.key,
+            label: group.label,
+            cadence: recurring.cadence,
+            typicalAmount: recurring.group.typicalAmount,
+            occurrences: recurring.group.occurrences,
+            avoidableTotal: group.total,
+            avoidableDetectors: group.detectors,
+            basis: "fixed_cadence_monthly_normalization",
+          },
+        });
+        continue;
+      }
+
+      const monthlyEvidence = group.detectors.some((detector) =>
+        MONTHLY_AVOIDABLE_DETECTORS.includes(detector),
+      );
+      if (!monthlyEvidence) continue;
+      avoidableCandidates.push({
+        id: `avoidable-expense:${group.groupKind}:${group.key}`,
+        kind: "avoidable_expense",
+        objectKind: group.groupKind,
+        objectLabel: group.label,
+        horizon: "this_month",
+        monthlySavings: group.total,
+        referenceId: group.key,
+        evidence: {
+          type: "avoidable_expense",
+          groupKind: group.groupKind,
+          key: group.key,
+          label: group.label,
+          detectors: group.detectors,
+          operationCount: group.operationCount,
+          total: group.total,
+          period: {
+            from: args.avoidableExpenses.value.period.from,
+            to: args.avoidableExpenses.value.period.to,
+          },
+          basis: "monthly_report_window",
+        },
+      });
+    }
+  }
+
+  const ratioCandidates: DiagnosisAction[] = [];
+  if (args.anomalies.status === "ready" && args.anomalies.value) {
+    const lookbackMonths = args.anomalies.value.lookbackMonths;
+    for (const anomaly of args.anomalies.value.anomalies) {
+      if (anomaly.type !== "restaurant_delivery_income_ratio") continue;
+      const monthlySavings = restaurantDeliveryMonthlyReduction({
+        combinedTotal: anomaly.combinedTotal,
+        income: anomaly.income,
+        thresholdPercent: anomaly.thresholdPercent,
+        lookbackMonths,
+      });
+      if (monthlySavings === null || !nonEmptyLabel(anomaly.label)) continue;
+      ratioCandidates.push({
+        id: "restaurant-delivery-ratio",
+        kind: "restaurant_delivery_ratio",
+        objectKind: "concept",
+        objectLabel: anomaly.label,
+        horizon: "this_month",
+        monthlySavings,
+        referenceId: "restaurant_delivery_income_ratio",
+        evidence: {
+          type: "restaurant_delivery_ratio",
+          period: anomaly.period,
+          thresholdPercent: anomaly.thresholdPercent,
+          income: anomaly.income,
+          combinedTotal: anomaly.combinedTotal,
+          ratioPercent: anomaly.ratioPercent,
+          lookbackMonths,
+        },
+      });
+    }
+  }
+
+  return [
+    ...debtCandidates,
+    ...avoidableCandidates,
+    ...ratioCandidates,
+    ...recurringCandidates,
+  ]
+    .sort(compareActionSavingsDescending)
+    .slice(0, DIAGNOSIS_ACTION_PLAN_MAX_ACTIONS);
 }
 
 // --- Weekly cash-flow drivers (financial-diagnosis T12, S18/S19) --------------------
@@ -1831,12 +2160,10 @@ export function deriveDiagnosisViewModel(
       };
 
   const actions = deriveActions({
-    liquidity: liquidityResult.indicator,
-    liquidityGap: liquidityResult.threeMonthGap,
-    debt,
     optimization,
-    savingsRate,
     avoidableExpenses,
+    recurringFlows,
+    anomalies,
   });
 
   return {

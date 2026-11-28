@@ -76,18 +76,18 @@ const DESKTOP_QUERY = "(min-width:960px)";
 const AUTO_MINI_QUERY = "(min-width:960px) and (max-width:1179.98px)";
 
 /**
- * Action navigation map (integration decision): plan actions only ever
- * link to existing real hash routes — liquidity/savings steps land on
- * the savings plan, avoidable-expense review on the reports page and
- * debt review on the movements panel. No backend mutation is invented.
+ * Action navigation map (integration decision): evidence-backed plan
+ * actions only ever link to existing real hash routes — debt review lands
+ * on the movements panel and spending/charge review on the reports page.
+ * No backend mutation or invented destination exists.
  */
 const DIAGNOSIS_ACTION_HREFS: Readonly<
-  Record<DiagnosisAction["id"], string>
+  Record<DiagnosisAction["kind"], string>
 > = {
-  "protect-liquidity": "#/ahorro",
-  "reduce-debt": "#/",
-  "increase-savings": "#/ahorro",
-  "review-avoidable-expenses": "#/reports",
+  debt_interest: "#/",
+  avoidable_expense: "#/reports",
+  recurring_fixed_charge: "#/reports",
+  restaurant_delivery_ratio: "#/reports",
 };
 
 /**
@@ -180,7 +180,7 @@ export function DiagnosisPage() {
   const locale = i18n.language;
   const copy = useMemo(() => buildDiagnosisCopy(t), [t]);
   const planActions: readonly ActionPlanAction[] = viewModel.actions.map(
-    (action) => ({ ...action, href: DIAGNOSIS_ACTION_HREFS[action.id] }),
+    (action) => ({ ...action, href: DIAGNOSIS_ACTION_HREFS[action.kind] }),
   );
 
   // T14 (S20): the critical highlight escalates to the full alerts

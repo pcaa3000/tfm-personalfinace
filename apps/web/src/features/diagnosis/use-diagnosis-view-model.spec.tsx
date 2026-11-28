@@ -333,6 +333,17 @@ describe("useDiagnosisViewModel query/derivation wiring (financial-diagnosis T3-
     );
     expect(model.scenarios.availability).toBe("available");
     expect(model.distribution.availability).toBe("available");
+    // T18 (S25): the composed queries feed the evidence-backed action
+    // plan end-to-end — specific object, monthly savings estimate and
+    // descending monetary priority, never the legacy generic catalog.
+    expect(model.actions.map((action) => action.id)).toEqual([
+      "avoidable-expense:merchant:cafe",
+      "debt-interest:debt-1",
+    ]);
+    expect(model.actions[0]).toMatchObject({
+      objectLabel: "Café",
+      monthlySavings: "250.00",
+    });
 
     // Every currency-parametrized client was scoped to PEN only.
     for (const fn of [

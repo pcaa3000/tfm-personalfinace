@@ -316,67 +316,108 @@ export function buildDiagnosisCopy(t: TFunction): DiagnosisCopy {
       count === 1
         ? t("diagnosis.plan.stepCountOne")
         : t("diagnosis.plan.stepCountOther", { count }),
-    impactLabels: {
-      high: t("diagnosis.plan.impact.high"),
-      medium: t("diagnosis.plan.impact.medium"),
-      low: t("diagnosis.plan.impact.low"),
-    },
     horizonLabels: {
       today: t("diagnosis.plan.horizon.today"),
       this_week: t("diagnosis.plan.horizon.this_week"),
       this_month: t("diagnosis.plan.horizon.this_month"),
     },
-    impactText: ({ impactLabel, formattedAmount }) =>
-      formattedAmount === null
-        ? impactLabel
-        : t("diagnosis.plan.impactWithAmount", {
-            impactLabel,
-            amount: formattedAmount,
-          }),
+    cadenceLabels: {
+      weekly: t("diagnosis.plan.cadence.weekly"),
+      biweekly: t("diagnosis.plan.cadence.biweekly"),
+      monthly: t("diagnosis.plan.cadence.monthly"),
+      quarterly: t("diagnosis.plan.cadence.quarterly"),
+    },
+    impactText: ({ action, formattedAmount }) =>
+      action.kind === "debt_interest"
+        ? t("diagnosis.plan.impact.debtInterest", { amount: formattedAmount })
+        : t("diagnosis.plan.impact.monthlySavings", { amount: formattedAmount }),
     steps: {
-      "protect-liquidity": {
-        title: ({ formattedAmount }) =>
-          formattedAmount === null
-            ? t("diagnosis.plan.steps.protectLiquidity.titleWithoutAmount")
-            : t("diagnosis.plan.steps.protectLiquidity.titleWithAmount", {
-                amount: formattedAmount,
-              }),
-        explanation: () =>
-          t("diagnosis.plan.steps.protectLiquidity.explanation"),
-        actionLabel: () =>
-          t("diagnosis.plan.steps.protectLiquidity.actionLabel"),
+      debt_interest: {
+        title: ({ action, formatAmount }) => {
+          if (action.evidence.type !== "debt_interest") {
+            return action.objectLabel;
+          }
+          return t("diagnosis.plan.steps.debtInterest.title", {
+            payment: formatAmount(action.evidence.paymentAmount),
+            object: action.objectLabel,
+          });
+        },
+        explanation: ({ action, formattedAmount, formatPercent }) => {
+          if (action.evidence.type !== "debt_interest") {
+            return "";
+          }
+          return t("diagnosis.plan.steps.debtInterest.explanation", {
+            amount: formattedAmount,
+            rate: formatPercent(action.evidence.annualRatePercent),
+          });
+        },
+        actionLabel: () => t("diagnosis.plan.steps.debtInterest.actionLabel"),
       },
-      "reduce-debt": {
-        title: ({ formattedAmount }) =>
-          formattedAmount === null
-            ? t("diagnosis.plan.steps.reduceDebt.titleWithoutAmount")
-            : t("diagnosis.plan.steps.reduceDebt.titleWithAmount", {
-                amount: formattedAmount,
-              }),
-        explanation: () => t("diagnosis.plan.steps.reduceDebt.explanation"),
-        actionLabel: () => t("diagnosis.plan.steps.reduceDebt.actionLabel"),
-      },
-      "increase-savings": {
-        title: () => t("diagnosis.plan.steps.increaseSavings.title"),
-        explanation: () =>
-          t("diagnosis.plan.steps.increaseSavings.explanation"),
+      avoidable_expense: {
+        title: ({ action }) =>
+          t("diagnosis.plan.steps.avoidableExpense.title", {
+            object: action.objectLabel,
+          }),
+        explanation: ({ action, formatAmount }) => {
+          if (action.evidence.type !== "avoidable_expense") {
+            return "";
+          }
+          return t("diagnosis.plan.steps.avoidableExpense.explanation", {
+            total: formatAmount(action.evidence.total),
+            count: action.evidence.operationCount,
+            object: action.objectLabel,
+          });
+        },
         actionLabel: () =>
-          t("diagnosis.plan.steps.increaseSavings.actionLabel"),
+          t("diagnosis.plan.steps.avoidableExpense.actionLabel"),
       },
-      "review-avoidable-expenses": {
-        title: ({ formattedAmount }) =>
-          formattedAmount === null
-            ? t(
-                "diagnosis.plan.steps.reviewAvoidableExpenses.titleWithoutAmount",
-              )
-            : t(
-                "diagnosis.plan.steps.reviewAvoidableExpenses.titleWithAmount",
-                { amount: formattedAmount },
-              ),
-        explanation: () =>
-          t("diagnosis.plan.steps.reviewAvoidableExpenses.explanation"),
+      recurring_fixed_charge: {
+        title: ({ action }) =>
+          t("diagnosis.plan.steps.recurringFixedCharge.title", {
+            object: action.objectLabel,
+          }),
+        explanation: ({
+          action,
+          formattedAmount,
+          formatAmount,
+          cadenceLabel,
+        }) => {
+          if (action.evidence.type !== "recurring_fixed_charge") {
+            return "";
+          }
+          return t("diagnosis.plan.steps.recurringFixedCharge.explanation", {
+            typical: formatAmount(action.evidence.typicalAmount),
+            cadence: cadenceLabel(action.evidence.cadence),
+            amount: formattedAmount,
+          });
+        },
         actionLabel: () =>
-          t("diagnosis.plan.steps.reviewAvoidableExpenses.actionLabel"),
+          t("diagnosis.plan.steps.recurringFixedCharge.actionLabel"),
+      },
+      restaurant_delivery_ratio: {
+        title: ({ action, formatPercent }) => {
+          if (action.evidence.type !== "restaurant_delivery_ratio") {
+            return action.objectLabel;
+          }
+          return t("diagnosis.plan.steps.restaurantDeliveryRatio.title", {
+            object: action.objectLabel,
+            thresholdPercent: formatPercent(action.evidence.thresholdPercent),
+          });
+        },
+        explanation: ({ action, formattedAmount, formatAmount, formatPercent }) => {
+          if (action.evidence.type !== "restaurant_delivery_ratio") {
+            return "";
+          }
+          return t("diagnosis.plan.steps.restaurantDeliveryRatio.explanation", {
+            combined: formatAmount(action.evidence.combinedTotal),
+            income: formatAmount(action.evidence.income),
+            count: action.evidence.lookbackMonths,
+            ratioPercent: formatPercent(action.evidence.ratioPercent),
+            amount: formattedAmount,
+          });
+        },
+        actionLabel: () =>
+          t("diagnosis.plan.steps.restaurantDeliveryRatio.actionLabel"),
       },
     },
   };

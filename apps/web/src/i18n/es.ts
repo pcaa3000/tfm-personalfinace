@@ -1011,47 +1011,52 @@ export const es = {
       hint: "Ordenado para proteger liquidez antes de optimizar",
       emptyTitle: "Sin plan de acción disponible.",
       emptyBody:
-        "Los indicadores aún no producen pasos accionables con datos reales; este panel se muestra vacío sin inventar recomendaciones.",
+        "No hay acciones específicas con ahorro mensual estimable a partir de la evidencia disponible; el panel queda vacío sin consejos genéricos.",
       listAriaLabel: "Pasos del plan de acción",
       stepCountOne: "1 paso",
       stepCountOther: "{{count}} pasos",
       impact: {
-        high: "Impacto alto",
-        medium: "Impacto medio",
-        low: "Impacto bajo",
+        monthlySavings: "Ahorro estimado · {{amount}}/mes",
+        debtInterest: "Intereses evitados · {{amount}} este mes",
       },
       horizon: {
         today: "Hoy",
         this_week: "Esta semana",
         this_month: "Este mes",
       },
-      impactWithAmount: "{{impactLabel}} · {{amount}}",
+      cadence: {
+        weekly: "semanal",
+        biweekly: "quincenal",
+        monthly: "mensual",
+        quarterly: "trimestral",
+      },
       steps: {
-        protectLiquidity: {
-          titleWithoutAmount: "Proteger el fondo de emergencia",
-          titleWithAmount: "Automatizar {{amount}} al fondo de emergencia",
+        debtInterest: {
+          title: "Adelantar {{payment}} a {{object}}",
           explanation:
-            "La liquidez es la primera defensa del presupuesto; completa esta brecha antes de optimizar otros objetivos.",
-          actionLabel: "Proteger liquidez",
-        },
-        reduceDebt: {
-          titleWithoutAmount: "Reducir la deuda priorizada",
-          titleWithAmount: "Destinar {{amount}} a la deuda priorizada",
-          explanation:
-            "Reducir las cuotas comprometidas libera flujo mensual y disminuye la presión sobre la liquidez.",
+            "El pago extra priorizado evita aproximadamente {{amount}} de intereses este mes; tasa anual declarada del {{rate}}.",
           actionLabel: "Revisar deuda",
         },
-        increaseSavings: {
-          title: "Aumentar la tasa de ahorro",
-          explanation:
-            "El ahorro observado está por debajo del objetivo; aumentar aportaciones mejora la resiliencia financiera.",
-          actionLabel: "Ajustar ahorro",
+        avoidableExpense: {
+          title: "Reducir gasto en {{object}}",
+          explanation_one:
+            "El reporte mensual detectó {{total}} en {{count}} cargo discrecional de {{object}}. Revisa cuáles puedes reducir sin tocar necesidades esenciales.",
+          explanation_other:
+            "El reporte mensual detectó {{total}} en {{count}} cargos discrecionales de {{object}}. Revisa cuáles puedes reducir sin tocar necesidades esenciales.",
+          actionLabel: "Revisar gastos",
         },
-        reviewAvoidableExpenses: {
-          titleWithoutAmount: "Revisar gastos evitables",
-          titleWithAmount: "Revisar gastos evitables por {{amount}}",
+        recurringFixedCharge: {
+          title: "Revisar o cancelar {{object}}",
           explanation:
-            "Los cargos evitables detectados pueden convertirse en ahorro sin afectar necesidades esenciales.",
+            "El cargo fijo típico es {{typical}} con cadencia {{cadence}}; normalizado equivale a {{amount}}/mes. La evidencia solo prueba cargos recurrentes: revisa, cancela o renegocia si corresponde.",
+          actionLabel: "Revisar cargo",
+        },
+        restaurantDeliveryRatio: {
+          title: "Reducir {{object}} hasta el {{thresholdPercent}} del ingreso",
+          explanation_one:
+            "El gasto combinado fue {{combined}} frente a ingresos de {{income}} en {{count}} mes ({{ratioPercent}}). Para volver al umbral, la reducción estimada es {{amount}}/mes.",
+          explanation_other:
+            "El gasto combinado fue {{combined}} frente a ingresos de {{income}} en {{count}} meses ({{ratioPercent}}). Para volver al umbral, la reducción estimada es {{amount}}/mes.",
           actionLabel: "Revisar gastos",
         },
       },
