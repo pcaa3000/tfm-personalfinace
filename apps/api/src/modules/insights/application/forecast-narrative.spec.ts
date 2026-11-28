@@ -59,6 +59,9 @@ const ANOMALIES: AnomalyView[] = [
     key: "streaming plus",
     label: "Streaming Plus",
     severity: "medium",
+    classification: "subscription",
+    categoryId: null,
+    categoryLabel: null,
     baselineMedian: "12.99",
     baselineOccurrences: 5,
     latestAmount: "16.99",
@@ -74,11 +77,16 @@ const ANOMALIES: AnomalyView[] = [
     label: "Farmacia Sol",
     severity: "high",
     amount: "45.00",
+    occurrences: 2,
     firstTransactionId: "tx-dup-a",
     firstDate: "2026-09-10",
     secondTransactionId: "tx-dup-b",
     secondDate: "2026-09-12",
+    lastTransactionId: "tx-dup-b",
+    lastDate: "2026-09-12",
     daysApart: 2,
+    categoryId: null,
+    categoryLabel: null,
     transactionIds: ["tx-dup-a", "tx-dup-b"],
   },
   {
@@ -87,6 +95,8 @@ const ANOMALIES: AnomalyView[] = [
     key: "gadget shop",
     label: "Gadget Shop",
     severity: "low",
+    categoryId: null,
+    categoryLabel: null,
     amount: "400.00",
     date: "2026-09-11",
     transactionId: "tx-spike-1",
@@ -192,6 +202,59 @@ describe("renderForecastNarrativeTemplate", () => {
     // Spike: amount + baseline/fence.
     expect(es).toContain("400.00");
     expect(es).toContain("160.00");
+  });
+
+  it("narrates a multi-occurrence duplicate cluster by count and range — never as a pair", () => {
+    const cluster: AnomalyView = {
+      type: "duplicate_charge",
+      groupKind: "merchant",
+      key: "combi 22",
+      label: "Combi 22",
+      severity: "high",
+      amount: "2.50",
+      occurrences: 4,
+      firstTransactionId: "tx-c-0",
+      firstDate: "2026-09-10",
+      secondTransactionId: "tx-c-1",
+      secondDate: "2026-09-11",
+      lastTransactionId: "tx-c-3",
+      lastDate: "2026-09-13",
+      daysApart: 1,
+      categoryId: "cat-transport",
+      categoryLabel: "Transporte",
+      transactionIds: ["tx-c-0", "tx-c-1", "tx-c-2", "tx-c-3"],
+    };
+
+    const es = renderForecastNarrativeTemplate(
+      toForecastNarrativeInput(FORECAST, [cluster], "es"),
+    );
+    const en = renderForecastNarrativeTemplate(
+      toForecastNarrativeInput(FORECAST, [cluster], "en"),
+    );
+
+    // Count + first/last range, verbatim from the verified input.
+    expect(es).toContain("4");
+    expect(es).toContain("2026-09-10");
+    expect(es).toContain("2026-09-13");
+    expect(es).not.toContain("dos cargos idénticos");
+    expect(en).not.toContain("two identical charges");
+    // The numeric guard still holds for the clustered copy.
+    for (const locale of ["es", "en"] as const) {
+      const input = toForecastNarrativeInput(FORECAST, [cluster], locale);
+      const text = renderForecastNarrativeTemplate(input);
+      expect(narrativeNumbersFromInput(text, input)).toBe(true);
+    }
+  });
+
+  it("keeps the pair phrasing for a two-charge duplicate cluster", () => {
+    const pair = ANOMALIES.find((a) => a.type === "duplicate_charge");
+    if (!pair) throw new Error("fixture missing");
+
+    const es = renderForecastNarrativeTemplate(
+      toForecastNarrativeInput(FORECAST, [pair], "es"),
+    );
+
+    expect(es).toContain("dos cargos idénticos");
   });
 });
 

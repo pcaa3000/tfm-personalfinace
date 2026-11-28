@@ -212,6 +212,11 @@ function anomalySentenceEs(
     case "subscription_price_increase":
       return `Además, ${anomaly.label} subió de ${anomaly.baselineMedian} a ${anomaly.latestAmount} ${currency} el ${anomaly.latestDate} (un ${anomaly.deltaPercent}% más que tu mediana habitual).`;
     case "duplicate_charge":
+      // T15: a cluster of 3+ repeated identical charges is narrated by
+      // count and date range — never as a pair.
+      if (anomaly.occurrences > 2) {
+        return `Detectamos ${anomaly.occurrences} cargos idénticos de ${anomaly.amount} ${currency} en ${anomaly.label} entre el ${anomaly.firstDate} y el ${anomaly.lastDate} — conviene revisar si hubo cobros duplicados.`;
+      }
       return `Detectamos dos cargos idénticos de ${anomaly.amount} ${currency} en ${anomaly.label}, el ${anomaly.firstDate} y el ${anomaly.secondDate} — conviene revisar si fue un cobro duplicado.`;
     case "spending_spike":
       return `Hubo un gasto inusual de ${anomaly.amount} ${currency} en ${anomaly.label} el ${anomaly.date}, por encima de tu cerca habitual de ${anomaly.upperFence} ${currency}.`;
@@ -226,6 +231,9 @@ function anomalySentenceEn(
     case "subscription_price_increase":
       return `Also, ${anomaly.label} went up from ${anomaly.baselineMedian} to ${anomaly.latestAmount} ${currency} on ${anomaly.latestDate} (${anomaly.deltaPercent}% above your usual median).`;
     case "duplicate_charge":
+      if (anomaly.occurrences > 2) {
+        return `We spotted ${anomaly.occurrences} identical charges of ${anomaly.amount} ${currency} at ${anomaly.label} between ${anomaly.firstDate} and ${anomaly.lastDate} — worth checking for duplicate billing.`;
+      }
       return `We spotted two identical charges of ${anomaly.amount} ${currency} at ${anomaly.label}, on ${anomaly.firstDate} and ${anomaly.secondDate} — worth checking for a double charge.`;
     case "spending_spike":
       return `There was an unusual expense of ${anomaly.amount} ${currency} at ${anomaly.label} on ${anomaly.date}, above your usual fence of ${anomaly.upperFence} ${currency}.`;

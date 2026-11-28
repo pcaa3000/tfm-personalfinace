@@ -83,6 +83,14 @@ export interface FlowLineGroup {
   amountsMinor: bigint[];
   dates: string[];
   transactionIds: string[];
+  /**
+   * Per-charge category evidence (parallel to `transactionIds`, T15):
+   * the raw ledger category of each line — null when uncategorized.
+   * The anomaly detectors derive their modal category from these; the
+   * grouping key itself never changes.
+   */
+  categoryIds: (string | null)[];
+  categoryLabels: (string | null)[];
 }
 
 function toDecimal(minorUnits: bigint, currency: string): string {
@@ -118,6 +126,8 @@ export function groupFlowLines(
       existing.amountsMinor.push(line.amountMinor);
       existing.dates.push(line.businessDate);
       existing.transactionIds.push(line.transactionId);
+      existing.categoryIds.push(line.categoryId);
+      existing.categoryLabels.push(line.categoryLabel);
       continue;
     }
     const groupKind = line.merchant !== null ? "merchant" : "category";
@@ -130,6 +140,8 @@ export function groupFlowLines(
       amountsMinor: [line.amountMinor],
       dates: [line.businessDate],
       transactionIds: [line.transactionId],
+      categoryIds: [line.categoryId],
+      categoryLabels: [line.categoryLabel],
     });
   }
   return [...groups.values()];

@@ -55,11 +55,16 @@ const ANOMALY: AnomalyView = {
   label: "Farmacia Sol",
   severity: "high",
   amount: "45.00",
+  occurrences: 2,
   firstTransactionId: "tx-dup-a",
   firstDate: "2026-09-10",
   secondTransactionId: "tx-dup-b",
   secondDate: "2026-09-12",
+  lastTransactionId: "tx-dup-b",
+  lastDate: "2026-09-12",
   daysApart: 2,
+  categoryId: null,
+  categoryLabel: null,
   transactionIds: ["tx-dup-a", "tx-dup-b"],
 };
 

@@ -89,6 +89,7 @@ export {
   type AnomalyType,
   type AnomalyView,
   type DuplicateChargeAnomalyView,
+  type PriceIncreaseClassification,
   type SpendingSpikeAnomalyView,
   type SubscriptionPriceIncreaseAnomalyView,
 } from "./application/anomalies.view.js";

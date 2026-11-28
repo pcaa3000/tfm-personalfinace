@@ -121,6 +121,9 @@ describe("GetAnomaliesUseCase", () => {
           key: "streaming plus",
           label: "streaming plus",
           severity: "low",
+          classification: "subscription",
+          categoryId: "cat-cafe",
+          categoryLabel: "Café",
           baselineMedian: "100.00",
           baselineOccurrences: 4,
           latestAmount: "111.00",
@@ -250,6 +253,106 @@ describe("GetAnomaliesUseCase", () => {
       expect(result.value.anomalies).toEqual([]);
     });
 
+    it("classifies a weekly-cadence stable merchant as recurring_charge, never a subscription", async () => {
+      // Weekly stable amounts are habitual-consumption shaped (transport,
+      // food): cadence evidence keeps them out of the subscription class
+      // even though the amounts repeat exactly.
+      const { useCase } = useCaseWith([
+        ...series(everyDays("2026-07-20", 7, 4), {
+          merchant: "pasaje semanal",
+          amountMinor: 10_000n,
+        }),
+        line({
+          transactionId: "tx-weekly-latest",
+          merchant: "pasaje semanal",
+          amountMinor: 12_000n,
+          businessDate: "2026-08-17",
+        }),
+      ]);
+
+      const result = await useCase.execute(baseCommand);
+
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.value.anomalies).toEqual([
+        expect.objectContaining({
+          type: "subscription_price_increase",
+          key: "pasaje semanal",
+          classification: "recurring_charge",
+        }),
+      ]);
+    });
+
+    it("classifies a monthly merchant with unstable baseline amounts as recurring_charge", async () => {
+      // Baseline amounts vary beyond the 1.30 stability tolerance — a
+      // variable recurring spend, not a contracted periodic fee.
+      const dates = everyDays("2026-05-15", 31, 3);
+      const amounts = [10_000n, 14_000n, 10_000n];
+      const { useCase } = useCaseWith([
+        ...dates.map((businessDate, index) =>
+          line({
+            transactionId: `tx-unstable-${index}`,
+            merchant: "mercado central",
+            amountMinor: amounts[index] ?? 0n,
+            businessDate,
+          }),
+        ),
+        line({
+          transactionId: "tx-unstable-latest",
+          merchant: "mercado central",
+          amountMinor: 12_000n,
+          businessDate: "2026-09-14",
+        }),
+      ]);
+
+      const result = await useCase.execute(baseCommand);
+
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.value.anomalies).toEqual([
+        expect.objectContaining({
+          type: "subscription_price_increase",
+          key: "mercado central",
+          classification: "recurring_charge",
+        }),
+      ]);
+    });
+
+    it("never classifies category-fallback groups as subscriptions — recurring_category_spend with category evidence", async () => {
+      const { useCase } = useCaseWith([
+        ...series(everyDays("2026-05-15", 31, 3), {
+          merchant: null,
+          categoryId: "cat-transporte",
+          categoryLabel: "Transporte",
+          amountMinor: 10_000n,
+        }),
+        line({
+          transactionId: "tx-catinc-latest",
+          merchant: null,
+          categoryId: "cat-transporte",
+          categoryLabel: "Transporte",
+          amountMinor: 11_500n,
+          businessDate: "2026-09-14",
+        }),
+      ]);
+
+      const result = await useCase.execute(baseCommand);
+
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      // The public type is preserved for consumers; the machine-readable
+      // classification is what forbids subscription copy.
+      expect(result.value.anomalies).toEqual([
+        expect.objectContaining({
+          type: "subscription_price_increase",
+          groupKind: "category",
+          classification: "recurring_category_spend",
+          categoryId: "cat-transporte",
+          categoryLabel: "Transporte",
+        }),
+      ]);
+    });
+
     it("never flags an irregular-cadence group as a price increase", async () => {
       const { useCase } = useCaseWith(
         series(["2026-01-10", "2026-04-22", "2026-09-14"], {
@@ -300,11 +403,16 @@ describe("GetAnomaliesUseCase", () => {
           label: "farmacia sol",
           severity: "high",
           amount: "45.00",
+          occurrences: 2,
           firstTransactionId: "tx-dup-a",
           firstDate: "2026-09-10",
           secondTransactionId: "tx-dup-b",
           secondDate: "2026-09-12",
+          lastTransactionId: "tx-dup-b",
+          lastDate: "2026-09-12",
           daysApart: 2,
+          categoryId: "cat-cafe",
+          categoryLabel: "Café",
           transactionIds: ["tx-dup-a", "tx-dup-b"],
         },
       ]);
@@ -439,6 +547,219 @@ describe("GetAnomaliesUseCase", () => {
           groupKind: "category",
           key: "cat-misc",
           label: "Varios",
+          categoryId: "cat-misc",
+          categoryLabel: "Varios",
+        }),
+      ]);
+    });
+
+    it("collapses combi-like repeated same-amount pairs into one clustered alert", async () => {
+      // Six consecutive daily identical fares chain pair-by-pair — one
+      // financial pattern, one alert, never five pair alerts.
+      const dates = [
+        "2026-09-01",
+        "2026-09-02",
+        "2026-09-03",
+        "2026-09-04",
+        "2026-09-05",
+        "2026-09-06",
+      ];
+      const { useCase } = useCaseWith(
+        dates.map((businessDate, index) =>
+          line({
+            transactionId: `tx-combi-${index}`,
+            merchant: "combi 22",
+            categoryId: "cat-transport",
+            categoryLabel: "Transporte",
+            amountMinor: 250n,
+            businessDate,
+          }),
+        ),
+      );
+
+      const result = await useCase.execute(baseCommand);
+
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.value.anomalies).toEqual([
+        {
+          type: "duplicate_charge",
+          groupKind: "merchant",
+          key: "combi 22",
+          label: "combi 22",
+          severity: "high",
+          amount: "2.50",
+          occurrences: 6,
+          firstTransactionId: "tx-combi-0",
+          firstDate: "2026-09-01",
+          secondTransactionId: "tx-combi-1",
+          secondDate: "2026-09-02",
+          lastTransactionId: "tx-combi-5",
+          lastDate: "2026-09-06",
+          daysApart: 1,
+          categoryId: "cat-transport",
+          categoryLabel: "Transporte",
+          transactionIds: [
+            "tx-combi-0",
+            "tx-combi-1",
+            "tx-combi-2",
+            "tx-combi-3",
+            "tx-combi-4",
+            "tx-combi-5",
+          ],
+        },
+      ]);
+    });
+
+    it("chains through transitive pairs even when the cluster span exceeds 3 days", async () => {
+      // 09-01 → 09-03 → 09-05: each consecutive pair is 2 days apart,
+      // so all three form one cluster although first–last span 4 days.
+      const { useCase } = useCaseWith(
+        ["2026-09-01", "2026-09-03", "2026-09-05"].map(
+          (businessDate, index) =>
+            line({
+              transactionId: `tx-chain-${index}`,
+              merchant: "kiosco sol",
+              amountMinor: 800n,
+              businessDate,
+            }),
+        ),
+      );
+
+      const result = await useCase.execute(baseCommand);
+
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.value.anomalies).toEqual([
+        expect.objectContaining({
+          type: "duplicate_charge",
+          occurrences: 3,
+          firstDate: "2026-09-01",
+          lastDate: "2026-09-05",
+          transactionIds: ["tx-chain-0", "tx-chain-1", "tx-chain-2"],
+        }),
+      ]);
+    });
+
+    it("keeps clusters separated by a gap over 3 days as distinct alerts", async () => {
+      const dates = ["2026-09-01", "2026-09-02", "2026-09-10", "2026-09-11"];
+      const { useCase } = useCaseWith(
+        dates.map((businessDate, index) =>
+          line({
+            transactionId: `tx-gap-${index}`,
+            merchant: "grifo norte",
+            amountMinor: 5_000n,
+            businessDate,
+          }),
+        ),
+      );
+
+      const result = await useCase.execute(baseCommand);
+
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.value.anomalies).toHaveLength(2);
+      const [first, second] = result.value.anomalies;
+      expect(first).toEqual(
+        expect.objectContaining({
+          type: "duplicate_charge",
+          occurrences: 2,
+          firstDate: "2026-09-01",
+          lastDate: "2026-09-02",
+          transactionIds: ["tx-gap-0", "tx-gap-1"],
+        }),
+      );
+      expect(second).toEqual(
+        expect.objectContaining({
+          type: "duplicate_charge",
+          occurrences: 2,
+          firstDate: "2026-09-10",
+          lastDate: "2026-09-11",
+          transactionIds: ["tx-gap-2", "tx-gap-3"],
+        }),
+      );
+    });
+
+    it("keeps different amounts of the same merchant as separate clusters", async () => {
+      const { useCase } = useCaseWith([
+        line({
+          transactionId: "tx-amt-a1",
+          merchant: "grifo norte",
+          amountMinor: 250n,
+          businessDate: "2026-09-01",
+        }),
+        line({
+          transactionId: "tx-amt-a2",
+          merchant: "grifo norte",
+          amountMinor: 250n,
+          businessDate: "2026-09-02",
+        }),
+        line({
+          transactionId: "tx-amt-b1",
+          merchant: "grifo norte",
+          amountMinor: 500n,
+          businessDate: "2026-09-01",
+        }),
+        line({
+          transactionId: "tx-amt-b2",
+          merchant: "grifo norte",
+          amountMinor: 500n,
+          businessDate: "2026-09-02",
+        }),
+      ]);
+
+      const result = await useCase.execute(baseCommand);
+
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(
+        result.value.anomalies.map((a) =>
+          a.type === "duplicate_charge" ? [a.amount, a.occurrences] : null,
+        ),
+      ).toEqual([
+        ["2.50", 2],
+        ["5.00", 2],
+      ]);
+    });
+
+    it("derives the modal category of the cluster charges", async () => {
+      const { useCase } = useCaseWith([
+        line({
+          transactionId: "tx-modal-0",
+          merchant: "combi 22",
+          categoryId: "cat-transport",
+          categoryLabel: "Transporte",
+          amountMinor: 250n,
+          businessDate: "2026-09-01",
+        }),
+        // One misfiled charge does not move the cluster category.
+        line({
+          transactionId: "tx-modal-1",
+          merchant: "combi 22",
+          categoryId: "cat-food",
+          categoryLabel: "Comida",
+          amountMinor: 250n,
+          businessDate: "2026-09-02",
+        }),
+        line({
+          transactionId: "tx-modal-2",
+          merchant: "combi 22",
+          categoryId: "cat-transport",
+          categoryLabel: "Transporte",
+          amountMinor: 250n,
+          businessDate: "2026-09-03",
+        }),
+      ]);
+
+      const result = await useCase.execute(baseCommand);
+
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.value.anomalies).toEqual([
+        expect.objectContaining({
+          type: "duplicate_charge",
+          categoryId: "cat-transport",
+          categoryLabel: "Transporte",
         }),
       ]);
     });
@@ -476,6 +797,8 @@ describe("GetAnomaliesUseCase", () => {
           key: "antojos",
           label: "antojos",
           severity: "high",
+          categoryId: "cat-cafe",
+          categoryLabel: "Café",
           amount: "500.00",
           date: "2026-09-02",
           transactionId: "tx-spike",
