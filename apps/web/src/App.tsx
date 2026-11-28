@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { AuthProvider, useAuth } from "./features/auth/auth";
 import { LoginPage } from "./features/auth/LoginPage";
+import { BudgetsPage } from "./features/budgets/BudgetsPage";
 import { DiagnosisPage } from "./features/diagnosis/DiagnosisPage";
 import { LedgerPage } from "./features/ledger/LedgerPage";
 import { ReportsPage } from "./features/reports/ReportsPage";
@@ -35,6 +36,8 @@ function RoutedPage() {
   const route = useAppRoute();
   if (route === "reports") return <ReportsPage />;
   if (route === "savings") return <SavingsPage />;
+  // annual-budget T6: '#/presupuesto' renders the planning budget.
+  if (route === "budgets") return <BudgetsPage />;
   // financial-diagnosis T1 (S12): '#/salud' renders the health
   // dashboard shell.
   if (route === "diagnosis") return <DiagnosisPage />;

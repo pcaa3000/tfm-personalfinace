@@ -2,13 +2,18 @@ import { ButtonBase, Fab, Paper, Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
 
 import { HealthIcon } from "../diagnosis/icons";
-import { navigateToDiagnosis, navigateToSavings } from "../reports/route";
+import {
+  navigateToBudgets,
+  navigateToDiagnosis,
+  navigateToSavings,
+} from "../reports/route";
 import {
   ChartIcon,
   CoinIcon,
   HomeIcon,
   ListIcon,
   PlusIcon,
+  WalletIcon,
 } from "./icons";
 
 interface Props {
@@ -23,11 +28,14 @@ interface Props {
   /** savings-plan T5: navigates to '#/ahorro' (defaults to the shared
    * hash helper when omitted). */
   onNavigateSavings?: () => void;
+  /** annual-budget T6: navigates to '#/presupuesto' (same
+   * shared-hash-helper fallback as savings). */
+  onNavigateBudgets?: () => void;
   /** financial-diagnosis T1 (S12): navigates to '#/salud' (same
    * shared-hash-helper fallback as savings). */
   onNavigateDiagnosis?: () => void;
   /** Nav item rendered as current; defaults to the ledger panel. */
-  active?: "panel" | "reports" | "savings" | "diagnosis";
+  active?: "panel" | "reports" | "savings" | "budgets" | "diagnosis";
 }
 
 /**
@@ -39,6 +47,7 @@ export function MobileNav({
   onNewMovement,
   onNavigateReports,
   onNavigateSavings,
+  onNavigateBudgets,
   onNavigateDiagnosis,
   active = "panel",
 }: Props) {
@@ -119,6 +128,12 @@ export function MobileNav({
           t("nav.savings"),
           active === "savings",
           onNavigateSavings ?? navigateToSavings,
+        )}
+        {item(
+          <WalletIcon sx={{ fontSize: 20 }} />,
+          t("nav.budget"),
+          active === "budgets",
+          onNavigateBudgets ?? navigateToBudgets,
         )}
         {/* financial-diagnosis T1 (S12): fifth tab — the least
             disruptive option, since removing the redundant

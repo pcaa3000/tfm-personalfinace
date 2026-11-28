@@ -8,7 +8,11 @@ import {
 import { useTranslation } from "react-i18next";
 
 import { HealthIcon } from "../diagnosis/icons";
-import { navigateToDiagnosis, navigateToSavings } from "../reports/route";
+import {
+  navigateToBudgets,
+  navigateToDiagnosis,
+  navigateToSavings,
+} from "../reports/route";
 import { BrandMark } from "./BrandMark";
 import { RailToggle, type ManagementSection } from "./TopBar";
 import {
@@ -72,13 +76,18 @@ interface Props {
    */
   onNavigateSavings?: () => void;
   /**
+   * annual-budget T6: navigates to '#/presupuesto'. Optional — same
+   * shared-hash-helper fallback as the savings item.
+   */
+  onNavigateBudgets?: () => void;
+  /**
    * financial-diagnosis T1 (S12): navigates to '#/salud'. Optional —
    * when omitted the item routes through the shared hash helper, same
    * fallback pattern as the savings item.
    */
   onNavigateDiagnosis?: () => void;
   /** Nav item rendered as current; defaults to the ledger panel. */
-  active?: "panel" | "reports" | "savings" | "diagnosis";
+  active?: "panel" | "reports" | "savings" | "budgets" | "diagnosis";
 }
 
 interface NavItem {
@@ -103,6 +112,7 @@ export function Sidebar({
   onNavigateList,
   onNavigateReports,
   onNavigateSavings,
+  onNavigateBudgets,
   onNavigateDiagnosis,
   active = "panel",
 }: Props) {
@@ -135,6 +145,13 @@ export function Sidebar({
       label: t("nav.savings"),
       current: active === "savings",
       onClick: onNavigateSavings ?? navigateToSavings,
+    },
+    {
+      key: "budgets",
+      icon: <WalletIcon fontSize="small" />,
+      label: t("nav.budget"),
+      current: active === "budgets",
+      onClick: onNavigateBudgets ?? navigateToBudgets,
     },
     {
       key: "diagnosis",
