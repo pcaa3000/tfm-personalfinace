@@ -1,0 +1,258 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { ThemeModeProvider } from "../../theme-mode";
+import type { DiagnosisAlert } from "./model";
+import {
+  CriticalAlertHighlight,
+  type CriticalAlertHighlightProps,
+  defaultCriticalAlertHighlightCopy,
+} from "./CriticalAlertHighlight";
+
+/**
+ * financial-diagnosis T14 (S9/S20) — the critical-alert highlight is a
+ * compact escalation summary rendered near the top of the dashboard
+ * when at least one critical alert exists: severity as text (never
+ * color alone), the principal critical alert label/detail/amount, the
+ * critical count when several exist, and a keyboard-accessible action
+ * that delegates the scroll/focus escalation to the integration. With
+ * no critical alert the component renders nothing — never an empty
+ * banner. It is a summary, not a replacement: the complete alerts stay
+ * in the detailed panel.
+ */
+
+function mockViewportWidth(width: number) {
+  window.matchMedia = vi.fn().mockImplementation(
+    (query: string): MediaQueryList => {
+      const min = /\(min-width:\s*(\d+(?:\.\d+)?)px\)/.exec(query);
+      const max = /\(max-width:\s*(\d+(?:\.\d+)?)px\)/.exec(query);
+      const matches =
+        query.includes("width") &&
+        (min === null || width >= Number(min[1])) &&
+        (max === null || width <= Number(max[1]));
+      return {
+        matches,
+        media: query,
+        onchange: null,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        addListener: () => {},
+        removeListener: () => {},
+        dispatchEvent: () => false,
+      };
+    },
+  );
+}
+
+function criticalAlert(
+  id: string,
+  label: string,
+  amount: string | null,
+): DiagnosisAlert {
+  return {
+    id,
+    source: "anomaly",
+    type: "spending_spike",
+    severity: "critical",
+    label,
+    amount,
+    date: "2026-11-12",
+    transactionIds: ["trx-1"],
+  };
+}
+
+function attentionAlert(): DiagnosisAlert {
+  return {
+    id: "anomaly-spending-spike-ocio-0",
+    source: "anomaly",
+    type: "spending_spike",
+    severity: "attention",
+    label: "Ocio supera el ritmo previsto",
+    amount: "286.00",
+    date: "2026-11-12",
+    transactionIds: ["trx-1"],
+  };
+}
+
+function highlightProps(
+  overrides: Partial<CriticalAlertHighlightProps> = {},
+): CriticalAlertHighlightProps {
+  return {
+    alerts: [criticalAlert("critical-1", "Gasto inusual en ocio", "-300.00")],
+    currency: "PEN",
+    locale: "es",
+    onReview: () => {},
+    ...overrides,
+  };
+}
+
+function renderHighlight(
+  overrides: Partial<CriticalAlertHighlightProps> = {},
+  viewportWidth = 1280,
+) {
+  mockViewportWidth(viewportWidth);
+  return render(
+    <ThemeModeProvider>
+      <CriticalAlertHighlight {...highlightProps(overrides)} />
+    </ThemeModeProvider>,
+  );
+}
+
+function money(decimal: string): string {
+  return new Intl.NumberFormat("es", {
+    style: "currency",
+    currency: "PEN",
+  }).format(Number(decimal));
+}
+
+afterEach(cleanup);
+
+describe("CriticalAlertHighlight visibility rule (T14, S20)", () => {
+  it("renders nothing at all when no critical alert exists", () => {
+    const { container } = renderHighlight({
+      alerts: [attentionAlert()],
+    });
+
+    expect(container.firstChild).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("renders nothing with an empty alert list instead of an empty banner", () => {
+    const { container } = renderHighlight({ alerts: [] });
+
+    expect(container.firstChild).toBeNull();
+  });
+});
+
+describe("CriticalAlertHighlight summary content (T14, S9/S20)", () => {
+  it("renders the severity as visible text with the principal critical label, detail and amount", () => {
+    renderHighlight();
+
+    const banner = screen.getByRole("alert");
+    expect(banner).toBeTruthy();
+    // Severity is textual — never color alone.
+    expect(banner.textContent).toContain("Crítica");
+    expect(banner.textContent).toContain("Gasto inusual en ocio");
+    expect(banner.textContent).toContain(money("-300.00"));
+    // The detail sentence explains the alert, same voice as the panel.
+    expect(banner.textContent).toMatch(/gasto inusualmente alto/i);
+  });
+
+  it("carries an accessible localized name on the alert landmark", () => {
+    renderHighlight();
+
+    expect(
+      screen.getByRole("alert", { name: "Alerta crítica prioritaria" }),
+    ).toBeTruthy();
+  });
+
+  it("uses the first critical alert in priority order as the principal one", () => {
+    renderHighlight({
+      alerts: [
+        attentionAlert(),
+        criticalAlert("critical-big", "Principal por impacto", "900.00"),
+        criticalAlert("critical-small", "Secundaria menor", "25.00"),
+      ],
+    });
+
+    const banner = screen.getByRole("alert");
+    expect(banner.textContent).toContain("Principal por impacto");
+    // The secondary critical alert is summarized only through the count.
+    expect(banner.textContent).not.toContain("Secundaria menor");
+  });
+
+  it("shows the localized critical count when several critical alerts exist", () => {
+    renderHighlight({
+      alerts: [
+        criticalAlert("critical-1", "Principal por impacto", "900.00"),
+        criticalAlert("critical-2", "Secundaria menor", "25.00"),
+        criticalAlert("critical-3", "Tercera crítica", "10.00"),
+      ],
+    });
+
+    const banner = screen.getByRole("alert");
+    expect(banner.textContent).toContain("3 alertas críticas");
+  });
+
+  it("omits the count when exactly one critical alert exists", () => {
+    renderHighlight();
+
+    const banner = screen.getByRole("alert");
+    expect(banner.textContent).not.toMatch(/alertas críticas/);
+  });
+
+  it("renders the summary without amount when the principal alert carries none", () => {
+    renderHighlight({
+      alerts: [criticalAlert("critical-no-amount", "Sin monto asociado", null)],
+    });
+
+    const banner = screen.getByRole("alert");
+    expect(banner.textContent).toContain("Sin monto asociado");
+    expect(banner.textContent).not.toContain("Monto:");
+  });
+});
+
+describe("CriticalAlertHighlight review action (T14, S20)", () => {
+  it("renders a keyboard-accessible button that delegates the review escalation", () => {
+    const onReview = vi.fn();
+    renderHighlight({ onReview });
+
+    const cta = screen.getByRole("button", { name: "Revisar alertas" });
+    // A native button: keyboard operable without extra wiring.
+    expect(cta.tagName).toBe("BUTTON");
+    fireEvent.click(cta);
+    expect(onReview).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("CriticalAlertHighlight compact mobile structure (T14, S11)", () => {
+  it("renders the complete summary and action without horizontal overflow primitives at 390px", () => {
+    const { container } = renderHighlight({}, 390);
+
+    const banner = screen.getByRole("alert");
+    expect(banner.textContent).toContain("Crítica");
+    expect(banner.textContent).toContain("Gasto inusual en ocio");
+    expect(screen.getByRole("button", { name: "Revisar alertas" })).toBeTruthy();
+    // No fixed-width or horizontal-scroll primitives: the compact layout
+    // must shrink inside the viewport instead of overflowing it.
+    expect(container.querySelector("[style*='width']")).toBeNull();
+    expect(banner.getAttribute("data-part")).toBe("critical-alert-highlight");
+  });
+});
+
+describe("CriticalAlertHighlight copy contract (T14)", () => {
+  it("pins the exact default Spanish copy", () => {
+    expect(defaultCriticalAlertHighlightCopy.ariaLabel).toBe(
+      "Alerta crítica prioritaria",
+    );
+    expect(defaultCriticalAlertHighlightCopy.ctaLabel).toBe("Revisar alertas");
+    expect(defaultCriticalAlertHighlightCopy.severityLabel).toBe("Crítica");
+    expect(defaultCriticalAlertHighlightCopy.multipleCountText(2)).toBe(
+      "2 alertas críticas",
+    );
+  });
+
+  it("honours integration copy overrides centrally", () => {
+    renderHighlight({
+      copy: {
+        ctaLabel: "Custom review",
+        ariaLabel: "Custom critical",
+        severityLabel: "Critical override",
+        multipleCountText: (count) => `${count} custom criticals`,
+      },
+      alerts: [
+        criticalAlert("critical-1", "Principal", "900.00"),
+        criticalAlert("critical-2", "Secundaria", "25.00"),
+      ],
+    });
+
+    expect(
+      screen.getByRole("alert", { name: "Custom critical" }),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Custom review" })).toBeTruthy();
+    const banner = screen.getByRole("alert");
+    expect(banner.textContent).toContain("Critical override");
+    expect(banner.textContent).toContain("2 custom criticals");
+  });
+});

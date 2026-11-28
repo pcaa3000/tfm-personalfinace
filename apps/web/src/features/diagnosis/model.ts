@@ -976,6 +976,56 @@ function anomalyDate(anomaly: DiagnosisAnomalyView): string {
   }
 }
 
+// --- Alert priority ordering (financial-diagnosis T14, S9/S20) ------------------
+
+/** Explicit severity priority: critical first, opportunity last. */
+const ALERT_SEVERITY_ORDER: Readonly<Record<DiagnosisAlertSeverity, number>> = {
+  critical: 0,
+  attention: 1,
+  opportunity: 2,
+};
+
+/** Absolute value of a decimal string as an exact decimal — never float. */
+function absoluteDecimal(value: string): ExactDecimal | null {
+  const parsed = decimal(value);
+  if (!parsed) return null;
+  return {
+    coefficient:
+      parsed.coefficient < 0n ? -parsed.coefficient : parsed.coefficient,
+    scale: parsed.scale,
+  };
+}
+
+/**
+ * Priority comparator (S20): severity first (critical → attention →
+ * opportunity); within the same severity, higher absolute monetary
+ * impact first when both amounts are available and parseable — compared
+ * with integer-scaled exact decimals, never binary floating point —
+ * then the more recent date first (ISO dates compare lexicographically);
+ * full ties and non-comparable pairs preserve the original derivation
+ * order because the sort is stable.
+ */
+function compareAlertsByPriority(
+  a: DiagnosisAlert,
+  b: DiagnosisAlert,
+): number {
+  const severity =
+    ALERT_SEVERITY_ORDER[a.severity] - ALERT_SEVERITY_ORDER[b.severity];
+  if (severity !== 0) return severity;
+  if (a.amount !== null && b.amount !== null) {
+    const impactA = absoluteDecimal(a.amount);
+    const impactB = absoluteDecimal(b.amount);
+    if (impactA && impactB) {
+      const impact = compareDecimal(impactB, impactA);
+      if (impact !== 0) return impact;
+    }
+  }
+  if (a.date !== null && b.date !== null && a.date !== b.date) {
+    return a.date < b.date ? 1 : -1;
+  }
+  return 0;
+}
+
 function deriveAlerts(
   anomalies: Resolved<DiagnosisAnomaliesView>,
   indicators: Readonly<Record<DiagnosisIndicatorKey, DiagnosisIndicator>>,
@@ -1025,7 +1075,10 @@ function deriveAlerts(
       });
     }
   }
-  return alerts;
+  // Array.prototype.sort is stable (ES2019+): full ties and pairs whose
+  // amounts/dates are not comparable keep the original derivation order
+  // — indicator alerts first, then anomalies in endpoint order (S20).
+  return alerts.sort(compareAlertsByPriority);
 }
 
 function deriveActions(args: {

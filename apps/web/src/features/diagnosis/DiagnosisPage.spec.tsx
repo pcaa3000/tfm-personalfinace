@@ -1121,3 +1121,241 @@ describe("diagnosis i18n structural parity (T10)", () => {
     expect(copy.distribution.totalCaption.length).toBeGreaterThan(0);
   });
 });
+
+describe("DiagnosisPage critical alert highlight and priority ordering (financial-diagnosis T14, S9/S20)", () => {
+  /**
+   * Deficit month with a scrambled anomaly list: one opportunity, one
+   * low-impact critical and one high-impact critical. The model must
+   * surface three critical alerts (spike 900.00, deficit -600.00,
+   * duplicate 25.00) ahead of the opportunity.
+   */
+  function mockMultiCriticalEndpoints() {
+    mockDeficitEndpoints();
+    mocked.anomalies.mockImplementation(async (query) => ({
+      currency: query.currency,
+      window: { from: "2025-12-01", to: "2026-11-30" },
+      lookbackMonths: 12,
+      anomalies: [
+        {
+          type: "subscription_price_increase" as const,
+          groupKind: "merchant" as const,
+          key: "netflix",
+          label: "Suscripción sube de precio",
+          severity: "low" as const,
+          baselineMedian: "30.00",
+          baselineOccurrences: 4,
+          latestAmount: "45.90",
+          latestDate: "2026-11-03",
+          latestTransactionId: "tx-sub",
+          deltaPercent: "50.00",
+          transactionIds: ["tx-sub"],
+        },
+        {
+          type: "duplicate_charge" as const,
+          groupKind: "merchant" as const,
+          key: "cafe",
+          label: "Café",
+          severity: "high" as const,
+          amount: "25.00",
+          firstTransactionId: "tx-1",
+          firstDate: "2026-11-03",
+          secondTransactionId: "tx-2",
+          secondDate: "2026-11-03",
+          daysApart: 0,
+          transactionIds: ["tx-1", "tx-2"],
+        },
+        {
+          type: "spending_spike" as const,
+          groupKind: "merchant" as const,
+          key: "ocio",
+          label: "Gasto inusual en ocio",
+          severity: "high" as const,
+          amount: "900.00",
+          date: "2026-11-12",
+          transactionId: "tx-spike",
+          baselineMedian: "40.00",
+          q1: "30.00",
+          q3: "50.00",
+          iqr: "20.00",
+          upperFence: "80.00",
+          occurrences: 6,
+          transactionIds: ["tx-spike"],
+        },
+      ],
+    }));
+  }
+
+  it("renders the localized critical highlight after the hero and before the indicators", async () => {
+    mockMultiCriticalEndpoints();
+    mockMatchMedia(true);
+    renderPage();
+    await screen.findAllByText("Índice de salud financiera");
+
+    const banner = await screen.findByRole("alert", {
+      name: "Alerta crítica prioritaria",
+    });
+    // Severity as text, principal critical label, count and CTA — the
+    // principal is the highest-impact critical (spike 900.00).
+    expect(banner.textContent).toContain("Crítica");
+    expect(banner.textContent).toContain("Gasto inusual en ocio");
+    expect(banner.textContent).toContain("3 alertas críticas");
+    expect(
+      within(banner).getByRole("button", { name: "Revisar alertas" }),
+    ).toBeTruthy();
+
+    // Placement: after the hero region, before the indicator grid.
+    const heroSection = screen
+      .getAllByRole("heading", { level: 1 })
+      .map((heading) => heading.closest("section"))
+      .find((section) => section !== null);
+    const indicators = screen.getByRole("region", {
+      name: "Seis indicadores de salud financiera",
+    });
+    expect(heroSection).toBeTruthy();
+    expect(
+      banner.compareDocumentPosition(indicators) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      (heroSection as HTMLElement).compareDocumentPosition(banner) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("sorts the detailed alerts panel by severity, absolute impact and recency", async () => {
+    mockMultiCriticalEndpoints();
+    mockMatchMedia(true);
+    const { container } = renderPage();
+    await screen.findAllByText("Índice de salud financiera");
+
+    await waitFor(() => {
+      expect(
+        container.querySelectorAll("[data-severity]").length,
+      ).toBeGreaterThan(0);
+    });
+    const items = [...container.querySelectorAll("[data-severity]")];
+    // Highest absolute impact critical first: spike 900.00 beats the
+    // deficit -600.00, which beats the duplicate 25.00; the opportunity
+    // subscription closes the list.
+    expect(items.map((item) => item.getAttribute("data-severity"))).toEqual([
+      "critical",
+      "critical",
+      "critical",
+      "opportunity",
+    ]);
+    expect(items[0]!.textContent).toContain("Gasto inusual en ocio");
+    expect(items[1]!.textContent).toMatch(/flujo neto/i);
+    expect(items[2]!.textContent).toContain("Café");
+    expect(items[3]!.textContent).toContain("Suscripción sube de precio");
+  });
+
+  it("scrolls and focuses the full alerts panel from the highlight action without hiding the detailed alerts", async () => {
+    const scrollIntoView = vi.fn();
+    const original = window.HTMLElement.prototype.scrollIntoView;
+    window.HTMLElement.prototype.scrollIntoView = scrollIntoView;
+    try {
+      mockMultiCriticalEndpoints();
+      mockMatchMedia(true);
+      renderPage();
+      const banner = await screen.findByRole("alert", {
+        name: "Alerta crítica prioritaria",
+      });
+
+      fireEvent.click(
+        within(banner).getByRole("button", { name: "Revisar alertas" }),
+      );
+
+      expect(scrollIntoView).toHaveBeenCalled();
+      // No hash navigation: the app already uses hash routing.
+      expect(window.location.hash).toBe("");
+      // Focus lands on the full alerts panel itself.
+      const alertsHeading = screen.getByRole("heading", {
+        name: "Alertas que explican el score",
+      });
+      const panel = alertsHeading.closest("section");
+      expect(panel).toBeTruthy();
+      expect(document.activeElement).toBe(panel);
+      // The complete critical alerts stay in the detailed panel: the
+      // highlight is a summary/escalation, never a replacement.
+      expect(
+        within(panel as HTMLElement).getByRole("button", {
+          name: /gasto inusual en ocio/i,
+        }),
+      ).toBeTruthy();
+      expect(
+        within(panel as HTMLElement).getByRole("button", {
+          name: /crítica\s*flujo neto/i,
+        }),
+      ).toBeTruthy();
+    } finally {
+      window.HTMLElement.prototype.scrollIntoView = original;
+    }
+  });
+
+  it("renders no critical highlight at all when no critical alert exists", async () => {
+    mockPositiveEndpoints();
+    mocked.anomalies.mockImplementation(async (query) => ({
+      currency: query.currency,
+      window: { from: "2025-12-01", to: "2026-11-30" },
+      lookbackMonths: 12,
+      anomalies: [
+        {
+          type: "spending_spike" as const,
+          groupKind: "merchant" as const,
+          key: "ocio",
+          label: "Ocio supera el ritmo previsto",
+          severity: "medium" as const,
+          amount: "286.00",
+          date: "2026-11-12",
+          transactionId: "tx-spike",
+          baselineMedian: "40.00",
+          q1: "30.00",
+          q3: "50.00",
+          iqr: "20.00",
+          upperFence: "80.00",
+          occurrences: 6,
+          transactionIds: ["tx-spike"],
+        },
+      ],
+    }));
+    mockMatchMedia(true);
+    renderPage();
+    await screen.findAllByText("Índice de salud financiera");
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: /ocio supera el ritmo previsto/i }),
+      ).toBeTruthy();
+    });
+    // No empty banner, no critical CTA: nothing is rendered at the top.
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Revisar alertas" }),
+    ).toBeNull();
+    expect(document.querySelector('[data-part="critical-alert-highlight"]')).toBeNull();
+  });
+
+  it("localizes the critical highlight in English through the centralized copy", async () => {
+    await i18n.changeLanguage("en");
+    try {
+      mockMultiCriticalEndpoints();
+      mockMatchMedia(true);
+      renderPage();
+      await screen.findAllByText("Financial health score");
+
+      const banner = await screen.findByRole("alert", {
+        name: "Priority critical alert",
+      });
+      expect(banner.textContent).toContain("Critical");
+      expect(banner.textContent).toContain("3 critical alerts");
+      expect(
+        within(banner).getByRole("button", { name: "Review alerts" }),
+      ).toBeTruthy();
+      // No Spanish leakage in the banner copy.
+      expect(banner.textContent).not.toContain("Crítica");
+      expect(banner.textContent).not.toContain("Revisar alertas");
+    } finally {
+      await i18n.changeLanguage("es");
+    }
+  });
+});

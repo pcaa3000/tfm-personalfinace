@@ -853,3 +853,297 @@ describe("diagnosis explicit lifecycle states (S15)", () => {
     expect(model.scenarios.availability).toBe("insufficient");
   });
 });
+
+describe("deriveDiagnosisViewModel alert priority ordering (financial-diagnosis T14, S9/S20)", () => {
+  function duplicateChargeAnomaly(args: {
+    readonly key: string;
+    readonly severity: "low" | "medium" | "high";
+    readonly amount: string;
+    readonly firstDate: string;
+  }) {
+    return {
+      type: "duplicate_charge" as const,
+      groupKind: "merchant" as const,
+      key: args.key,
+      label: `Label ${args.key}`,
+      severity: args.severity,
+      amount: args.amount,
+      firstTransactionId: `tx-${args.key}-1`,
+      firstDate: args.firstDate,
+      secondTransactionId: `tx-${args.key}-2`,
+      secondDate: args.firstDate,
+      daysApart: 0,
+      transactionIds: [`tx-${args.key}-1`, `tx-${args.key}-2`],
+    };
+  }
+
+  function spendingSpikeAnomaly(args: {
+    readonly key: string;
+    readonly severity: "low" | "medium" | "high";
+    readonly amount: string;
+    readonly date: string;
+  }) {
+    return {
+      type: "spending_spike" as const,
+      groupKind: "merchant" as const,
+      key: args.key,
+      label: `Label ${args.key}`,
+      severity: args.severity,
+      amount: args.amount,
+      date: args.date,
+      transactionId: `tx-${args.key}`,
+      baselineMedian: "10.00",
+      q1: "8.00",
+      q3: "12.00",
+      iqr: "4.00",
+      upperFence: "18.00",
+      occurrences: 5,
+      transactionIds: [`tx-${args.key}`],
+    };
+  }
+
+  function subscriptionIncreaseAnomaly(args: {
+    readonly key: string;
+    readonly severity: "low" | "medium" | "high";
+    readonly latestAmount: string;
+    readonly latestDate: string;
+  }) {
+    return {
+      type: "subscription_price_increase" as const,
+      groupKind: "merchant" as const,
+      key: args.key,
+      label: `Label ${args.key}`,
+      severity: args.severity,
+      baselineMedian: "30.00",
+      baselineOccurrences: 4,
+      latestAmount: args.latestAmount,
+      latestDate: args.latestDate,
+      latestTransactionId: `tx-${args.key}`,
+      deltaPercent: "50.00",
+      transactionIds: [`tx-${args.key}`],
+    };
+  }
+
+  type AnyAnomaly =
+    | ReturnType<typeof duplicateChargeAnomaly>
+    | ReturnType<typeof spendingSpikeAnomaly>
+    | ReturnType<typeof subscriptionIncreaseAnomaly>;
+
+  function inputWithAnomalies(anomalies: readonly AnyAnomaly[]): DiagnosisDerivationInput {
+    return {
+      ...positiveInput(),
+      anomalies: ready({
+        currency: "PEN",
+        window: { from: "2025-12-01", to: "2026-11-30" },
+        lookbackMonths: 12,
+        anomalies: anomalies as never,
+      }),
+    };
+  }
+
+  /**
+   * Deficit month + low liquidity: the model derives the critical
+   * `net_flow_deficit` indicator alert (amount -600.00) and the
+   * attention `liquidity_below_safe_floor` indicator alert (no amount,
+   * no date) on top of whatever anomalies the test injects.
+   */
+  function deficitLowLiquidityInput(
+    anomalies: readonly AnyAnomaly[],
+  ): DiagnosisDerivationInput {
+    const base = inputWithAnomalies(anomalies);
+    const optimization = optimizationPositive();
+    return {
+      ...base,
+      monthlySavings: ready({
+        ...monthlySavingsPositive(),
+        income: "3000.00",
+        expense: "3600.00",
+        saved: "-600.00",
+        observedRate: null,
+        note: "deficit" as const,
+        deficit: "600.00",
+      }),
+      optimization: ready({
+        ...optimization,
+        inputs: {
+          ...optimization.inputs,
+          emergencyFloor: {
+            target: "1500.00",
+            savingsBalance: "300.00",
+            need: "1200.00",
+          },
+        },
+      }),
+    };
+  }
+
+  function alertTypes(model: ReturnType<typeof deriveDiagnosisViewModel>) {
+    return model.alerts.map((alert) => alert.type);
+  }
+
+  it("orders alerts critical → attention → opportunity regardless of endpoint order", () => {
+    const model = deriveDiagnosisViewModel(
+      deficitLowLiquidityInput([
+        // Endpoint order is deliberately scrambled: opportunity first.
+        subscriptionIncreaseAnomaly({
+          key: "netflix",
+          severity: "low",
+          latestAmount: "45.90",
+          latestDate: "2026-11-03",
+        }),
+        duplicateChargeAnomaly({
+          key: "cafe",
+          severity: "high",
+          amount: "25.00",
+          firstDate: "2026-11-03",
+        }),
+        spendingSpikeAnomaly({
+          key: "ocio",
+          severity: "medium",
+          amount: "286.00",
+          date: "2026-11-12",
+        }),
+      ]),
+    );
+
+    // Critical group first (deficit 600.00 abs impact beats duplicate
+    // 25.00), then attention (the liquidity indicator keeps its stable
+    // position before the spike — neither amounts nor dates are
+    // comparable), opportunity last.
+    expect(alertTypes(model)).toEqual([
+      "net_flow_deficit",
+      "duplicate_charge",
+      "liquidity_below_safe_floor",
+      "spending_spike",
+      "subscription_price_increase",
+    ]);
+    expect(model.alerts.map((alert) => alert.severity)).toEqual([
+      "critical",
+      "critical",
+      "attention",
+      "attention",
+      "opportunity",
+    ]);
+  });
+
+  it("orders same-severity alerts by higher absolute monetary impact first", () => {
+    const model = deriveDiagnosisViewModel(
+      inputWithAnomalies([
+        duplicateChargeAnomaly({
+          key: "small",
+          severity: "high",
+          amount: "25.00",
+          firstDate: "2026-11-03",
+        }),
+        spendingSpikeAnomaly({
+          key: "big",
+          severity: "high",
+          amount: "900.00",
+          date: "2026-11-02",
+        }),
+      ]),
+    );
+
+    expect(alertTypes(model)).toEqual(["spending_spike", "duplicate_charge"]);
+    expect(model.alerts.map((alert) => alert.amount)).toEqual([
+      "900.00",
+      "25.00",
+    ]);
+  });
+
+  it("compares negative amounts by absolute impact, never by signed value", () => {
+    const model = deriveDiagnosisViewModel(
+      inputWithAnomalies([
+        duplicateChargeAnomaly({
+          key: "positive-nine-hundred",
+          severity: "high",
+          amount: "900.00",
+          firstDate: "2026-11-03",
+        }),
+        spendingSpikeAnomaly({
+          key: "negative-nine-fifty",
+          severity: "high",
+          amount: "-950.00",
+          date: "2026-11-02",
+        }),
+      ]),
+    );
+
+    // |-950.00| = 950.00 beats 900.00 even though the signed value is lower.
+    expect(alertTypes(model)).toEqual(["spending_spike", "duplicate_charge"]);
+  });
+
+  it("breaks same-severity amount ties by more recent date first", () => {
+    const model = deriveDiagnosisViewModel(
+      inputWithAnomalies([
+        spendingSpikeAnomaly({
+          key: "older",
+          severity: "medium",
+          amount: "100.00",
+          date: "2026-11-02",
+        }),
+        duplicateChargeAnomaly({
+          key: "recent",
+          severity: "medium",
+          amount: "100.00",
+          firstDate: "2026-11-15",
+        }),
+      ]),
+    );
+
+    expect(alertTypes(model)).toEqual(["duplicate_charge", "spending_spike"]);
+    expect(model.alerts.map((alert) => alert.date)).toEqual([
+      "2026-11-15",
+      "2026-11-02",
+    ]);
+  });
+
+  it("preserves the original stable order when severity, amount and date all tie", () => {
+    const model = deriveDiagnosisViewModel(
+      inputWithAnomalies([
+        spendingSpikeAnomaly({
+          key: "alpha",
+          severity: "medium",
+          amount: "100.00",
+          date: "2026-11-10",
+        }),
+        duplicateChargeAnomaly({
+          key: "beta",
+          severity: "medium",
+          amount: "100.00",
+          firstDate: "2026-11-10",
+        }),
+      ]),
+    );
+
+    // Full tie: the endpoint order survives untouched.
+    expect(alertTypes(model)).toEqual(["spending_spike", "duplicate_charge"]);
+    expect(model.alerts.map((alert) => alert.id)).toEqual([
+      "anomaly-spending_spike-alpha-0",
+      "anomaly-duplicate_charge-beta-1",
+    ]);
+  });
+
+  it("falls back to recency and stable order when amounts are not comparable", () => {
+    const model = deriveDiagnosisViewModel(
+      deficitLowLiquidityInput([
+        spendingSpikeAnomaly({
+          key: "ocio",
+          severity: "medium",
+          amount: "286.00",
+          date: "2026-11-12",
+        }),
+      ]),
+    );
+
+    const types = alertTypes(model);
+    // The liquidity indicator alert carries neither amount nor date, so
+    // neither tie-break can compare it against the spike: the original
+    // derivation order (indicators before anomalies) is preserved.
+    expect(types.indexOf("liquidity_below_safe_floor")).toBeLessThan(
+      types.indexOf("spending_spike"),
+    );
+    // The critical deficit still leads the whole list.
+    expect(types[0]).toBe("net_flow_deficit");
+  });
+});

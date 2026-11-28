@@ -8,7 +8,7 @@ import {
   useTheme,
 } from "@mui/material";
 import { alpha } from "@mui/material/styles";
-import { useId } from "react";
+import { useId, type Ref } from "react";
 
 import { formatBusinessDate } from "../ledger/format";
 import { formatReportAmount, formatReportPercent } from "../reports/format";
@@ -428,7 +428,12 @@ const ALERT_TYPE_BASE_SENTENCES: Readonly<Record<string, string>> = {
   subscription_price_increase: "El monto de esta suscripción aumentó frente a cobros anteriores.",
 };
 
-function defaultDetailText({
+/**
+ * Default detail sentence shared by the alerts panel and the critical
+ * highlight (T14): type-specific base sentence plus the formatted
+ * amount/date when the alert carries them.
+ */
+export function defaultDiagnosisAlertDetailText({
   alert,
   amount,
   date,
@@ -458,7 +463,7 @@ export const defaultDiagnosisAlertsCopy: DiagnosisAlertsCopy = {
     net_flow_deficit: "Flujo neto",
     liquidity_below_safe_floor: "Liquidez",
   },
-  detailText: defaultDetailText,
+  detailText: defaultDiagnosisAlertDetailText,
 };
 
 function mergeAlertsCopy(
@@ -482,14 +487,22 @@ function mergeAlertsCopy(
  * Visible label for one alert. Indicator-sourced alerts are localized
  * through copy by their stable type key, falling back to the model label
  * for unknown future types; anomaly-sourced labels are backend/user data
- * and always render raw — never translated.
+ * and always render raw — never translated. Shared by the alerts panel
+ * and the critical highlight (T14).
  */
+export function resolveDiagnosisAlertLabel(
+  alert: DiagnosisAlert,
+  indicatorLabels: Readonly<Record<string, string>>,
+): string {
+  if (alert.source !== "indicator") return alert.label;
+  return indicatorLabels[alert.type] ?? alert.label;
+}
+
 function resolveAlertLabel(
   alert: DiagnosisAlert,
   copy: DiagnosisAlertsCopy,
 ): string {
-  if (alert.source !== "indicator") return alert.label;
-  return copy.indicatorLabels[alert.type] ?? alert.label;
+  return resolveDiagnosisAlertLabel(alert, copy.indicatorLabels);
 }
 
 export interface DiagnosisAlertsSectionProps {
@@ -498,6 +511,13 @@ export interface DiagnosisAlertsSectionProps {
   readonly currency: string;
   readonly locale: string;
   readonly copy?: DiagnosisAlertsCopyInput;
+  /**
+   * Optional ref to the panel root (React 19 ref-as-prop). The
+   * diagnosis page uses it as the scroll/focus target of the critical
+   * highlight review action (T14, S20) — the panel root is
+   * programmatically focusable via `tabIndex={-1}`, never in tab order.
+   */
+  readonly ref?: Ref<HTMLElement>;
 }
 
 const SEVERITY_GLYPHS: Readonly<Record<DiagnosisAlertSeverity, string>> = {
@@ -654,15 +674,18 @@ export function DiagnosisAlertsSection({
   currency,
   locale,
   copy: copyInput,
+  ref,
 }: DiagnosisAlertsSectionProps) {
   const copy = mergeAlertsCopy(copyInput);
   const titleId = useId();
 
   return (
     <Paper
+      ref={ref}
       component="section"
       variant="outlined"
       aria-labelledby={titleId}
+      tabIndex={-1}
       sx={{
         position: "relative",
         minWidth: 0,

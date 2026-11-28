@@ -888,6 +888,11 @@ export const en: TranslationShape = {
       detailAmount: "Amount: {{amount}}.",
       detailDate: "Date: {{date}}.",
     },
+    criticalBanner: {
+      ariaLabel: "Priority critical alert",
+      multipleCount: "{{count}} critical alerts",
+      ctaLabel: "Review alerts",
+    },
     plan: {
       title: "Sequenced action plan",
       hint: "Ordered to protect liquidity before optimizing",

@@ -1,7 +1,9 @@
 import type { TFunction } from "i18next";
 
 import type { ActionPlanCopy } from "./ActionPlanSection";
+import type { CriticalAlertHighlightCopy } from "./CriticalAlertHighlight";
 import type {
+  DiagnosisAlertDetailArgs,
   DiagnosisAlertsCopy,
   ExpenseDistributionCopy,
 } from "./DistributionAlertsSection";
@@ -28,6 +30,7 @@ export interface DiagnosisCopy {
   readonly projection: ProjectionSectionCopy;
   readonly distribution: ExpenseDistributionCopy;
   readonly alerts: DiagnosisAlertsCopy;
+  readonly criticalBanner: CriticalAlertHighlightCopy;
   readonly plan: ActionPlanCopy;
 }
 
@@ -202,6 +205,23 @@ export function buildDiagnosisCopy(t: TFunction): DiagnosisCopy {
     barsAriaLabel: t("diagnosis.distribution.barsAriaLabel"),
   };
 
+  // One shared detail-text implementation (T14): the alerts panel and
+  // the critical highlight speak the same localized sentences.
+  const alertDetailText = ({ alert, amount, date }: DiagnosisAlertDetailArgs) => {
+    const baseKey = `diagnosis.alerts.detail.${alert.type}`;
+    const base = t(baseKey, {
+      defaultValue: t("diagnosis.alerts.detail.default"),
+    });
+    const parts = [base];
+    if (amount !== null) {
+      parts.push(t("diagnosis.alerts.detailAmount", { amount }));
+    }
+    if (date !== null) {
+      parts.push(t("diagnosis.alerts.detailDate", { date }));
+    }
+    return parts.join(" ");
+  };
+
   const alerts: DiagnosisAlertsCopy = {
     title: t("diagnosis.alerts.title"),
     hint: t("diagnosis.alerts.hint"),
@@ -218,19 +238,21 @@ export function buildDiagnosisCopy(t: TFunction): DiagnosisCopy {
         "diagnosis.alerts.indicatorLabels.liquidity_below_safe_floor",
       ),
     },
-    detailText: ({ alert, amount, date }) => {
-      const baseKey = `diagnosis.alerts.detail.${alert.type}`;
-      const base = t(baseKey, {
-        defaultValue: t("diagnosis.alerts.detail.default"),
-      });
-      const parts = [base];
-      if (amount !== null) {
-        parts.push(t("diagnosis.alerts.detailAmount", { amount }));
-      }
-      if (date !== null) {
-        parts.push(t("diagnosis.alerts.detailDate", { date }));
-      }
-      return parts.join(" ");
+    detailText: alertDetailText,
+  };
+
+  const criticalBanner: CriticalAlertHighlightCopy = {
+    ariaLabel: t("diagnosis.criticalBanner.ariaLabel"),
+    severityLabel: t("diagnosis.alerts.severity.critical"),
+    multipleCountText: (count) =>
+      t("diagnosis.criticalBanner.multipleCount", { count }),
+    ctaLabel: t("diagnosis.criticalBanner.ctaLabel"),
+    detailText: alertDetailText,
+    indicatorLabels: {
+      net_flow_deficit: t("diagnosis.alerts.indicatorLabels.net_flow_deficit"),
+      liquidity_below_safe_floor: t(
+        "diagnosis.alerts.indicatorLabels.liquidity_below_safe_floor",
+      ),
     },
   };
 
@@ -309,5 +331,13 @@ export function buildDiagnosisCopy(t: TFunction): DiagnosisCopy {
     },
   };
 
-  return { hero, indicators, projection, distribution, alerts, plan };
+  return {
+    hero,
+    indicators,
+    projection,
+    distribution,
+    alerts,
+    criticalBanner,
+    plan,
+  };
 }

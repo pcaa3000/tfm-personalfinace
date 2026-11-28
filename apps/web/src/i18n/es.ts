@@ -886,6 +886,11 @@ export const es = {
       detailAmount: "Monto: {{amount}}.",
       detailDate: "Fecha: {{date}}.",
     },
+    criticalBanner: {
+      ariaLabel: "Alerta crítica prioritaria",
+      multipleCount: "{{count}} alertas críticas",
+      ctaLabel: "Revisar alertas",
+    },
     plan: {
       title: "Plan de acción secuenciado",
       hint: "Ordenado para proteger liquidez antes de optimizar",

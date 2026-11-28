@@ -10,7 +10,7 @@ import {
   Typography,
   useMediaQuery,
 } from "@mui/material";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { AccountsDialog } from "../ledger/AccountsDialog";
@@ -57,6 +57,7 @@ import type {
 import { navigateToPanel, navigateToReports, navigateToSavings } from "../reports/route";
 import { ActionPlanSection, type ActionPlanAction } from "./ActionPlanSection";
 import { buildDiagnosisCopy } from "./copy";
+import { CriticalAlertHighlight } from "./CriticalAlertHighlight";
 import {
   DiagnosisAlertsSection,
   ExpenseDistributionSection,
@@ -181,6 +182,18 @@ export function DiagnosisPage() {
   const planActions: readonly ActionPlanAction[] = viewModel.actions.map(
     (action) => ({ ...action, href: DIAGNOSIS_ACTION_HREFS[action.id] }),
   );
+
+  // T14 (S20): the critical highlight escalates to the full alerts
+  // panel through a React ref with scrollIntoView + programmatic focus
+  // — never fragment hash navigation, because the app already uses
+  // hash routing. The panel root is focusable via tabIndex={-1} only.
+  const alertsPanelRef = useRef<HTMLElement>(null);
+  const reviewAlerts = () => {
+    const panel = alertsPanelRef.current;
+    if (!panel) return;
+    panel.scrollIntoView({ block: "start" });
+    panel.focus({ preventScroll: true });
+  };
 
   const categories = categoriesQuery.data ?? [];
   const allAccounts = accountsQuery.data ?? [];
@@ -427,6 +440,22 @@ export function DiagnosisPage() {
                 copy={copy.hero}
               />
 
+              {/* T14 (S9/S20): compact critical-alert escalation summary
+                  immediately after the hero and before the indicators.
+                  It renders nothing when no critical alert exists, and
+                  the complete alerts stay in the detailed panel below. */}
+              {viewModel.alerts.some((alert) => alert.severity === "critical") ? (
+                <Box sx={{ mt: { xs: 1.5, md: 2 } }}>
+                  <CriticalAlertHighlight
+                    alerts={viewModel.alerts}
+                    currency={currency}
+                    locale={locale}
+                    onReview={reviewAlerts}
+                    copy={copy.criticalBanner}
+                  />
+                </Box>
+              ) : null}
+
               <Box sx={{ mt: { xs: 1.5, md: 2 } }}>
                 <IndicatorGrid
                   indicators={viewModel.indicators}
@@ -491,6 +520,7 @@ export function DiagnosisPage() {
                     copy={copy.distribution}
                   />
                   <DiagnosisAlertsSection
+                    ref={alertsPanelRef}
                     alerts={viewModel.alerts}
                     currency={currency}
                     locale={locale}
