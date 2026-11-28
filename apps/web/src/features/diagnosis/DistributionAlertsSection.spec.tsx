@@ -1,0 +1,534 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { ThemeModeProvider } from "../../theme-mode";
+import type { ExpenseCategoryView } from "../reports/api";
+import type { DiagnosisAlert, DiagnosisDistribution } from "./model";
+import {
+  DiagnosisAlertsSection,
+  type DiagnosisAlertsSectionProps,
+  ExpenseDistributionSection,
+  type ExpenseDistributionSectionProps,
+} from "./DistributionAlertsSection";
+
+/**
+ * financial-diagnosis T6 (S8-S9, S15) — the distribution rail panel
+ * renders a donut with an amount/percent legend on desktop and compact
+ * horizontal bars with the same category/%/amount data on mobile, never
+ * fabricating slices when distribution data is empty or insufficient;
+ * the alerts rail panel renders collapsible disclosure items whose
+ * severity is textual and colored, with critical alerts open by default
+ * and attention/opportunity closed, and an honest empty state when the
+ * model produces no alerts.
+ */
+
+function mockViewportWidth(width: number) {
+  window.matchMedia = vi.fn().mockImplementation(
+    (query: string): MediaQueryList => {
+      const min = /\(min-width:\s*(\d+(?:\.\d+)?)px\)/.exec(query);
+      const max = /\(max-width:\s*(\d+(?:\.\d+)?)px\)/.exec(query);
+      const matches =
+        query.includes("width") &&
+        (min === null || width >= Number(min[1])) &&
+        (max === null || width <= Number(max[1]));
+      return {
+        matches,
+        media: query,
+        onchange: null,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        addListener: () => {},
+        removeListener: () => {},
+        dispatchEvent: () => false,
+      };
+    },
+  );
+}
+
+function category(
+  key: string,
+  label: string,
+  total: string,
+  percentOfExpenses: number,
+): ExpenseCategoryView {
+  return {
+    categoryId: `cat-${key}`,
+    key,
+    label,
+    nature: "essential",
+    total,
+    percentOfExpenses,
+    transactionCount: 3,
+  };
+}
+
+function availableDistribution(): DiagnosisDistribution {
+  return {
+    availability: "available",
+    totalExpenses: "6450.00",
+    categories: [
+      category("housing", "Vivienda", "2258.00", 35),
+      category("food", "Alimentación", "1548.00", 24),
+      category("transport", "Transporte", "839.00", 13),
+      category("health", "Salud", "645.00", 10),
+      category("leisure", "Ocio", "580.00", 9),
+      category("other", "Otros", "580.00", 9),
+    ],
+  };
+}
+
+function emptyDistribution(): DiagnosisDistribution {
+  return {
+    availability: "empty",
+    totalExpenses: "0.00",
+    categories: [],
+  };
+}
+
+function insufficientDistribution(): DiagnosisDistribution {
+  return {
+    availability: "insufficient",
+    reason: "missing_expenses_by_category",
+    totalExpenses: null,
+    categories: [],
+  };
+}
+
+function distributionProps(
+  overrides: Partial<ExpenseDistributionSectionProps> = {},
+): ExpenseDistributionSectionProps {
+  return {
+    distribution: availableDistribution(),
+    currency: "PEN",
+    locale: "es",
+    ...overrides,
+  };
+}
+
+function renderDistribution(
+  overrides: Partial<ExpenseDistributionSectionProps> = {},
+  viewportWidth = 1280,
+) {
+  mockViewportWidth(viewportWidth);
+  return render(
+    <ThemeModeProvider>
+      <ExpenseDistributionSection {...distributionProps(overrides)} />
+    </ThemeModeProvider>,
+  );
+}
+
+function alertFixtures(): readonly DiagnosisAlert[] {
+  return [
+    {
+      id: "indicator-net-flow-deficit",
+      source: "indicator",
+      type: "net_flow_deficit",
+      severity: "critical",
+      label: "Flujo neto",
+      amount: "-300.00",
+      date: null,
+      transactionIds: [],
+    },
+    {
+      id: "anomaly-spending-spike-ocio-0",
+      source: "anomaly",
+      type: "spending_spike",
+      severity: "attention",
+      label: "Ocio supera el ritmo previsto",
+      amount: "286.00",
+      date: "2026-11-12",
+      transactionIds: ["trx-1"],
+    },
+    {
+      id: "anomaly-subscription-price_increase-netflix-1",
+      source: "anomaly",
+      type: "subscription_price_increase",
+      severity: "opportunity",
+      label: "Suscripción sube de precio",
+      amount: "45.90",
+      date: "2026-11-03",
+      transactionIds: ["trx-2"],
+    },
+  ];
+}
+
+function alertsProps(
+  overrides: Partial<DiagnosisAlertsSectionProps> = {},
+): DiagnosisAlertsSectionProps {
+  return {
+    alerts: alertFixtures(),
+    currency: "PEN",
+    locale: "es",
+    ...overrides,
+  };
+}
+
+function renderAlerts(overrides: Partial<DiagnosisAlertsSectionProps> = {}) {
+  mockViewportWidth(1280);
+  return render(
+    <ThemeModeProvider>
+      <DiagnosisAlertsSection {...alertsProps(overrides)} />
+    </ThemeModeProvider>,
+  );
+}
+
+function money(decimal: string): string {
+  return new Intl.NumberFormat("es", {
+    style: "currency",
+    currency: "PEN",
+  }).format(Number(decimal));
+}
+
+afterEach(cleanup);
+
+describe("ExpenseDistributionSection desktop donut (T6, S8)", () => {
+  it("renders the panel heading and artboard hint", () => {
+    renderDistribution();
+
+    expect(
+      screen.getByRole("heading", { name: "Distribución del gasto" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/participación por categoría/i),
+    ).toBeTruthy();
+  });
+
+  it("renders an accessible donut with exactly one slice per category", () => {
+    const { container } = renderDistribution();
+
+    const donut = container.querySelector('[data-part="distribution-donut"]');
+    expect(donut).toBeTruthy();
+    expect(donut?.getAttribute("role")).toBe("img");
+    expect(
+      container.querySelectorAll('[data-part="donut-slice"]'),
+    ).toHaveLength(6);
+    const description = container.querySelector(
+      '[data-part="donut-description"]',
+    );
+    expect(description?.textContent).toContain("Vivienda");
+    expect(description?.textContent).toContain("Alimentación");
+  });
+
+  it("renders the locale-formatted total in the donut center", () => {
+    const { container } = renderDistribution();
+
+    const donut = container.querySelector('[data-part="distribution-donut"]');
+    expect(donut?.textContent).toContain(money("6450.00"));
+  });
+
+  it("renders a legend row per category with label, percent and formatted amount", () => {
+    renderDistribution();
+
+    const legend = screen.getByRole("list", {
+      name: /leyenda de categorías/i,
+    });
+    const rows = within(legend).getAllByRole("listitem");
+    expect(rows).toHaveLength(6);
+    expect(rows[0]!.textContent).toContain("Vivienda");
+    expect(rows[0]!.textContent).toContain("35%");
+    expect(rows[0]!.textContent).toContain(money("2258.00"));
+    expect(rows[1]!.textContent).toContain("Alimentación");
+    expect(rows[1]!.textContent).toContain("24%");
+    expect(rows[1]!.textContent).toContain(money("1548.00"));
+  });
+
+  it("does not render the mobile bars on desktop", () => {
+    const { container } = renderDistribution();
+
+    expect(
+      container.querySelector('[data-part="distribution-bars"]'),
+    ).toBeNull();
+  });
+});
+
+describe("ExpenseDistributionSection mobile bars (T6, S8)", () => {
+  it("hides the donut and renders compact horizontal bars with the same data", () => {
+    const { container } = renderDistribution({}, 400);
+
+    expect(
+      container.querySelector('[data-part="distribution-donut"]'),
+    ).toBeNull();
+    const bars = screen.getByRole("list", {
+      name: /barras horizontales/i,
+    });
+    expect(bars).toBeTruthy();
+    const items = within(bars).getAllByRole("listitem");
+    expect(items).toHaveLength(6);
+    expect(items[0]!.textContent).toContain("Vivienda");
+    expect(items[0]!.textContent).toContain("35%");
+    expect(items[0]!.textContent).toContain(money("2258.00"));
+    expect(items[3]!.textContent).toContain("Salud");
+    expect(items[3]!.textContent).toContain("10%");
+    expect(items[3]!.textContent).toContain(money("645.00"));
+  });
+
+  it("sizes each horizontal bar track proportionally to the category percent", () => {
+    const { container } = renderDistribution({}, 400);
+
+    const firstBar = container.querySelector(
+      '[data-part="expense-bar-fill"][data-category-key="housing"]',
+    );
+    expect(firstBar?.getAttribute("style")).toContain("width: 35%");
+  });
+});
+
+describe("ExpenseDistributionSection honest empty states (T6, S8, S15)", () => {
+  it("renders an honest empty state without fabricating slices or bars", () => {
+    const { container } = renderDistribution({
+      distribution: emptyDistribution(),
+    });
+
+    expect(screen.getByText(/sin gastos registrados/i)).toBeTruthy();
+    expect(
+      container.querySelectorAll('[data-part="donut-slice"]'),
+    ).toHaveLength(0);
+    expect(container.querySelector('[data-part="distribution-bars"]')).toBeNull();
+    expect(screen.queryByText(/vivienda/i)).toBeNull();
+  });
+
+  it("renders an honest insufficient state without fabricating slices or bars", () => {
+    const { container } = renderDistribution({
+      distribution: insufficientDistribution(),
+    });
+
+    expect(
+      screen.getByText(/no se pudo calcular la distribución/i),
+    ).toBeTruthy();
+    expect(
+      container.querySelectorAll('[data-part="donut-slice"]'),
+    ).toHaveLength(0);
+    expect(container.querySelector('[data-part="distribution-bars"]')).toBeNull();
+  });
+
+  it("renders the mobile empty state without bars either", () => {
+    const { container } = renderDistribution(
+      { distribution: emptyDistribution() },
+      400,
+    );
+
+    expect(screen.getByText(/sin gastos registrados/i)).toBeTruthy();
+    expect(container.querySelector('[data-part="distribution-bars"]')).toBeNull();
+  });
+});
+
+describe("DiagnosisAlertsSection disclosure behavior (T6, S9)", () => {
+  it("renders the panel heading and the exact artboard hint", () => {
+    renderAlerts();
+
+    expect(
+      screen.getByRole("heading", { name: "Alertas que explican el score" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Cada alerta indica severidad con texto y color; despliega para ver el detalle",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("renders every alert with its severity as visible text", () => {
+    renderAlerts();
+
+    expect(screen.getByText("Crítica")).toBeTruthy();
+    expect(screen.getByText("Atención")).toBeTruthy();
+    expect(screen.getByText("Oportunidad")).toBeTruthy();
+    expect(screen.getByText("Ocio supera el ritmo previsto")).toBeTruthy();
+  });
+
+  it("binds the severity color semantically per alert item", () => {
+    const { container } = renderAlerts();
+
+    expect(
+      container.querySelector('[data-severity="critical"]'),
+    ).toBeTruthy();
+    expect(
+      container.querySelector('[data-severity="attention"]'),
+    ).toBeTruthy();
+    expect(
+      container.querySelector('[data-severity="opportunity"]'),
+    ).toBeTruthy();
+  });
+
+  it("opens the critical alert by default and keeps attention/opportunity closed", () => {
+    renderAlerts();
+
+    const critical = screen.getByRole("button", { name: /flujo neto/i });
+    const attention = screen.getByRole("button", {
+      name: /ocio supera el ritmo previsto/i,
+    });
+    const opportunity = screen.getByRole("button", {
+      name: /suscripción sube de precio/i,
+    });
+    expect(critical.getAttribute("aria-expanded")).toBe("true");
+    expect(attention.getAttribute("aria-expanded")).toBe("false");
+    expect(opportunity.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("expands a closed alert when its disclosure control is activated", () => {
+    renderAlerts();
+
+    const attention = screen.getByRole("button", {
+      name: /ocio supera el ritmo previsto/i,
+    });
+    fireEvent.click(attention);
+    expect(attention.getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("collapses the default-open critical alert when activated", () => {
+    renderAlerts();
+
+    const critical = screen.getByRole("button", { name: /flujo neto/i });
+    fireEvent.click(critical);
+    expect(critical.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("renders detail content with locale-formatted amount and date", () => {
+    renderAlerts();
+
+    const attention = screen.getByRole("button", {
+      name: /ocio supera el ritmo previsto/i,
+    });
+    fireEvent.click(attention);
+    const detail = document.querySelector(
+      '[data-part="alert-detail"][data-alert-id="anomaly-spending-spike-ocio-0"]',
+    );
+    expect(detail?.textContent).toContain(money("286.00"));
+    expect(detail?.textContent).toMatch(/2026|noviembre|nov\./i);
+  });
+
+  it("renders an honest empty state when the model produces no alerts", () => {
+    renderAlerts({ alerts: [] });
+
+    expect(screen.getByText(/sin alertas/i)).toBeTruthy();
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
+    expect(screen.queryByText("Crítica")).toBeNull();
+  });
+});
+
+describe("indicator alert label localization (T10, S9)", () => {
+  it("resolves indicator alert labels through copy by stable type key", () => {
+    renderAlerts({
+      copy: {
+        indicatorLabels: { net_flow_deficit: "Custom net flow label" },
+      },
+    });
+
+    expect(
+      screen.getByRole("button", { name: /custom net flow label/i }),
+    ).toBeTruthy();
+    // The hardcoded model label no longer renders for the indicator alert.
+    expect(screen.queryByRole("button", { name: /flujo neto/i })).toBeNull();
+    // Backend anomaly labels render raw — never translated user data.
+    expect(screen.getByText("Ocio supera el ritmo previsto")).toBeTruthy();
+    expect(screen.getByText("Suscripción sube de precio")).toBeTruthy();
+  });
+
+  it("resolves the liquidity indicator label through copy by its stable type key", () => {
+    const liquidityAlert: DiagnosisAlert = {
+      id: "indicator-liquidity-low",
+      source: "indicator",
+      type: "liquidity_below_safe_floor",
+      severity: "attention",
+      label: "Liquidez",
+      amount: null,
+      date: null,
+      transactionIds: [],
+    };
+    renderAlerts({
+      alerts: [liquidityAlert],
+      copy: {
+        indicatorLabels: {
+          liquidity_below_safe_floor: "Custom liquidity label",
+        },
+      },
+    });
+
+    expect(
+      screen.getByRole("button", { name: /custom liquidity label/i }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: /liquidez/i }),
+    ).toBeNull();
+  });
+
+  it("keeps the exact default Spanish labels for the known indicator types", () => {
+    const liquidityAlert: DiagnosisAlert = {
+      id: "indicator-liquidity-low",
+      source: "indicator",
+      type: "liquidity_below_safe_floor",
+      severity: "attention",
+      label: "Liquidez",
+      amount: null,
+      date: null,
+      transactionIds: [],
+    };
+    renderAlerts({ alerts: [...alertFixtures(), liquidityAlert] });
+
+    expect(screen.getByRole("button", { name: /flujo neto/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /liquidez/i })).toBeTruthy();
+  });
+
+  it("falls back to the model label for indicator alerts of unknown future types", () => {
+    const futureAlert: DiagnosisAlert = {
+      id: "indicator-future-unknown",
+      source: "indicator",
+      type: "future_unknown_type",
+      severity: "attention",
+      label: "Etiqueta futura del modelo",
+      amount: null,
+      date: null,
+      transactionIds: [],
+    };
+    renderAlerts({ alerts: [futureAlert] });
+
+    expect(screen.getByText("Etiqueta futura del modelo")).toBeTruthy();
+  });
+
+  it("never translates backend anomaly labels even when the type collides with an indicator key", () => {
+    const collidingAnomaly: DiagnosisAlert = {
+      id: "anomaly-net-flow-collision",
+      source: "anomaly",
+      type: "net_flow_deficit",
+      severity: "attention",
+      label: "Café duplicado",
+      amount: "25.00",
+      date: "2026-11-03",
+      transactionIds: ["trx-9"],
+    };
+    renderAlerts({
+      alerts: [collidingAnomaly],
+      copy: {
+        indicatorLabels: { net_flow_deficit: "Custom net flow label" },
+      },
+    });
+
+    expect(screen.getByText("Café duplicado")).toBeTruthy();
+    expect(screen.queryByText(/custom net flow label/i)).toBeNull();
+  });
+});
+
+describe("typed copy contract (T6, S8-S9)", () => {
+  it("allows the integration to override distribution copy centrally", () => {
+    renderDistribution({
+      copy: { title: "Custom distribution title" },
+    });
+
+    expect(
+      screen.getByRole("heading", { name: "Custom distribution title" }),
+    ).toBeTruthy();
+  });
+
+  it("allows the integration to override alert copy centrally", () => {
+    renderAlerts({
+      copy: {
+        title: "Custom alerts title",
+        severityLabels: { critical: "Critical override" },
+      },
+    });
+
+    expect(
+      screen.getByRole("heading", { name: "Custom alerts title" }),
+    ).toBeTruthy();
+    expect(screen.getByText("Critical override")).toBeTruthy();
+  });
+});
