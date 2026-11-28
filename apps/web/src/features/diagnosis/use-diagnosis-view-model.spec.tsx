@@ -1,0 +1,441 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { renderHook, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+  fetchDiagnosisAnomalies,
+  fetchDiagnosisAvoidableExpenses,
+  fetchDiagnosisBalance,
+  fetchDiagnosisCashFlowReport,
+  fetchDiagnosisExpensesByCategory,
+  fetchDiagnosisForecast,
+  fetchDiagnosisGoals,
+  fetchDiagnosisMonthlySavings,
+  fetchDiagnosisOptimization,
+  fetchDiagnosisRecurringFlows,
+  fetchDiagnosisSavingsSummary,
+} from "./api";
+import { useDiagnosisViewModel } from "./use-diagnosis-view-model";
+
+/**
+ * financial-diagnosis T3–T7 integration (S13–S15): the TanStack Query
+ * composition must fetch the existing typed endpoint clients scoped to
+ * exactly one currency, re-fetch only that currency on switch, never
+ * consolidate currencies and derive the view model through
+ * `deriveDiagnosisViewModel` — honestly surfacing loading/error/empty.
+ */
+vi.mock("./api", () => ({
+  fetchDiagnosisMonthlySavings: vi.fn(),
+  fetchDiagnosisExpensesByCategory: vi.fn(),
+  fetchDiagnosisCashFlowReport: vi.fn(),
+  fetchDiagnosisAvoidableExpenses: vi.fn(),
+  fetchDiagnosisBalance: vi.fn(),
+  fetchDiagnosisSavingsSummary: vi.fn(),
+  fetchDiagnosisGoals: vi.fn(),
+  fetchDiagnosisForecast: vi.fn(),
+  fetchDiagnosisRecurringFlows: vi.fn(),
+  fetchDiagnosisAnomalies: vi.fn(),
+  fetchDiagnosisOptimization: vi.fn(),
+}));
+
+const mocked = {
+  monthlySavings: vi.mocked(fetchDiagnosisMonthlySavings),
+  expensesByCategory: vi.mocked(fetchDiagnosisExpensesByCategory),
+  cashFlow: vi.mocked(fetchDiagnosisCashFlowReport),
+  avoidableExpenses: vi.mocked(fetchDiagnosisAvoidableExpenses),
+  balance: vi.mocked(fetchDiagnosisBalance),
+  savingsSummary: vi.mocked(fetchDiagnosisSavingsSummary),
+  goals: vi.mocked(fetchDiagnosisGoals),
+  forecast: vi.mocked(fetchDiagnosisForecast),
+  recurringFlows: vi.mocked(fetchDiagnosisRecurringFlows),
+  anomalies: vi.mocked(fetchDiagnosisAnomalies),
+  optimization: vi.mocked(fetchDiagnosisOptimization),
+};
+
+function period(currency: string) {
+  return {
+    from: "2026-11-01",
+    to: "2026-11-30",
+    currency,
+    periodStatus: "provisional" as const,
+  };
+}
+
+function monthlySavingsPositive(currency: string) {
+  return {
+    period: period(currency),
+    income: "5000.00",
+    expense: "3600.00",
+    saved: "1400.00",
+    observedRate: "28.00",
+    note: null,
+    deficit: null,
+  };
+}
+
+function optimizationPositive(currency: string) {
+  return {
+    currency,
+    state: "optimized" as const,
+    inputs: {
+      recoverableAmount: "250.00",
+      period: period(currency),
+      emergencyFloor: {
+        target: "1500.00",
+        savingsBalance: "2700.00",
+        need: "0.00",
+      },
+      debts: [
+        {
+          id: "debt-1",
+          name: "Préstamo",
+          kind: "personal",
+          currency,
+          balance: "5000.00",
+          annualRatePercent: "24.00",
+          minInstallment: "1100.00",
+          headroom: "3900.00",
+        },
+      ],
+      goals: [],
+    },
+    reserve: { amount: "0.00" },
+    debtAllocations: [
+      {
+        debtId: "debt-1",
+        name: "Préstamo",
+        amount: "200.00",
+        annualRatePercent: "24.00",
+        remainingBalance: "4800.00",
+        monthlyInterestAvoided: "4.00",
+      },
+    ],
+    goalAllocations: [],
+    unallocated: "50.00",
+    monthlyInterestAvoided: "4.00",
+  };
+}
+
+function expensesPositive(currency: string) {
+  return {
+    period: period(currency),
+    totalExpenses: "3600.00",
+    natureTotals: {
+      essential: "2500.00",
+      discretionary: "900.00",
+      obligation: "200.00",
+    },
+    categories: [
+      {
+        categoryId: "cat-home",
+        key: "home",
+        label: "Hogar",
+        nature: "essential",
+        total: "1800.00",
+        percentOfExpenses: 50,
+        transactionCount: 4,
+      },
+    ],
+  };
+}
+
+function forecastPositive(currency: string) {
+  return {
+    cached: false,
+    forecast: {
+      currency,
+      snapshotDate: "2026-11-15",
+      horizonDays: 30,
+      seed: 7,
+      trajectories: 1000,
+      lastTxHash: "hash",
+      window: { from: "2026-11-16", to: "2026-12-15" },
+      lookbackMonths: 12,
+      startBalance: "4200.00",
+      groups: [],
+      fixedProjections: [],
+      variableGroups: [],
+      days: [
+        { date: "2026-11-16", p20: "4100.00", p50: "4200.00", p90: "4300.00" },
+        { date: "2026-11-30", p20: "3950.00", p50: "4100.00", p90: "4400.00" },
+        { date: "2026-12-15", p20: "3800.00", p50: "4100.00", p90: "4500.00" },
+      ],
+      negativeTrajectories: 100,
+      probabilityBelowZero: "0.1000",
+    },
+  };
+}
+
+/** Positive fixtures for one currency — every endpoint in scope. */
+function mockPositive(currency: string) {
+  mocked.monthlySavings.mockImplementation(async (query) =>
+    monthlySavingsPositive(query.currency),
+  );
+  mocked.expensesByCategory.mockImplementation(async (query) =>
+    expensesPositive(query.currency),
+  );
+  mocked.cashFlow.mockImplementation(async (query) => ({
+    period: period(query.currency),
+    accounts: [
+      {
+        accountId: "acc-1",
+        name: "BCP",
+        kind: "bank",
+        income: "5000.00",
+        expense: "3600.00",
+        transfersIn: "0.00",
+        transfersOut: "0.00",
+        netFlow: "1400.00",
+      },
+    ],
+  }));
+  mocked.avoidableExpenses.mockImplementation(async (query) => ({
+    period: period(query.currency),
+    totalDiscretionary: "900.00",
+    potentialSavings: "250.00",
+    groups: [
+      {
+        detectors: ["ant" as const],
+        groupKind: "merchant" as const,
+        key: "cafe",
+        label: "Café",
+        operationCount: 8,
+        total: "250.00",
+        average: "31.25",
+        percentOfDiscretionary: 27.78,
+        confidence: "high" as const,
+        transactionIds: ["tx-1"],
+      },
+    ],
+  }));
+  mocked.balance.mockImplementation(async () => [
+    {
+      currency,
+      initialBalance: "1000.00",
+      income: "9000.00",
+      expenses: "5800.00",
+      net: "3200.00",
+      balance: "4200.00",
+    },
+  ]);
+  mocked.savingsSummary.mockImplementation(async () => ({
+    currency,
+    targetPercent: 20,
+    accounts: [],
+    excludedAccounts: [],
+    recommendation: {
+      recommendedPercent: 20,
+      recommendedMinor: "100000",
+      basis: "reference" as const,
+      monthsWithData: 4,
+    },
+  }));
+  mocked.goals.mockImplementation(async () => []);
+  mocked.forecast.mockImplementation(async (query) =>
+    forecastPositive(query.currency),
+  );
+  mocked.recurringFlows.mockImplementation(async (query) => ({
+    currency: query.currency,
+    window: { from: "2025-12-01", to: "2026-11-30" },
+    lookbackMonths: 12,
+    groups: [],
+  }));
+  mocked.anomalies.mockImplementation(async (query) => ({
+    currency: query.currency,
+    window: { from: "2025-12-01", to: "2026-11-30" },
+    lookbackMonths: 12,
+    anomalies: [],
+  }));
+  mocked.optimization.mockImplementation(async (query) =>
+    optimizationPositive(query.currency),
+  );
+}
+
+function createWrapper() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return function Wrapper({ children }: { readonly children: ReactNode }) {
+    return (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+  };
+}
+
+const PERIOD_ARGS = { year: 2026, month: 11 } as const;
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+describe("useDiagnosisViewModel query/derivation wiring (financial-diagnosis T3-T7 integration)", () => {
+  it("fetches the existing endpoint clients scoped to the selected currency and derives the view model", async () => {
+    mockPositive("PEN");
+    const { result } = renderHook(
+      () => useDiagnosisViewModel({ currency: "PEN", ...PERIOD_ARGS }),
+      { wrapper: createWrapper() },
+    );
+
+    await waitFor(() => {
+      expect(result.current.viewModel.lifecycle).toBe("ready");
+    });
+
+    const model = result.current.viewModel;
+    expect(model.currency).toBe("PEN");
+    expect(model.score.value).toBe(85);
+    expect(model.score.availability).toBe("partial");
+    expect(model.indicators.netFlow.availability).toBe("available");
+    expect(model.indicators.budgetDiscipline.availability).toBe(
+      "insufficient",
+    );
+    expect(model.scenarios.availability).toBe("available");
+    expect(model.distribution.availability).toBe("available");
+
+    // Every currency-parametrized client was scoped to PEN only.
+    for (const fn of [
+      mocked.monthlySavings,
+      mocked.expensesByCategory,
+      mocked.cashFlow,
+      mocked.avoidableExpenses,
+    ]) {
+      expect(fn).toHaveBeenCalledWith(
+        expect.objectContaining({ currency: "PEN", year: 2026, month: 11 }),
+      );
+    }
+    expect(mocked.forecast).toHaveBeenCalledWith(
+      expect.objectContaining({ currency: "PEN", horizonDays: 30 }),
+    );
+    expect(mocked.optimization).toHaveBeenCalledWith({ currency: "PEN" });
+    expect(mocked.recurringFlows).toHaveBeenCalledWith(
+      expect.objectContaining({ currency: "PEN" }),
+    );
+    expect(mocked.anomalies).toHaveBeenCalledWith(
+      expect.objectContaining({ currency: "PEN" }),
+    );
+  });
+
+  it("re-fetches only the selected currency on switch and never consolidates", async () => {
+    mockPositive("PEN");
+    const wrapper = createWrapper();
+    const { result, rerender } = renderHook(
+      ({ currency }: { readonly currency: string }) =>
+        useDiagnosisViewModel({ currency, ...PERIOD_ARGS }),
+      { wrapper, initialProps: { currency: "PEN" } },
+    );
+
+    await waitFor(() => {
+      expect(result.current.viewModel.lifecycle).toBe("ready");
+    });
+    expect(result.current.viewModel.currency).toBe("PEN");
+
+    const balanceCallsBefore = mocked.balance.mock.calls.length;
+    const summaryCallsBefore = mocked.savingsSummary.mock.calls.length;
+    const goalsCallsBefore = mocked.goals.mock.calls.length;
+
+    mocked.monthlySavings.mockClear();
+    rerender({ currency: "USD" });
+
+    await waitFor(() => {
+      expect(mocked.monthlySavings).toHaveBeenCalledWith(
+        expect.objectContaining({ currency: "USD" }),
+      );
+    });
+    await waitFor(() => {
+      expect(result.current.viewModel.currency).toBe("USD");
+      expect(result.current.viewModel.lifecycle).toBe("ready");
+    });
+
+    // No fetch ever combined currencies: each call carries exactly one
+    // currency, and no call mixes PEN with USD.
+    for (const fn of [
+      mocked.monthlySavings,
+      mocked.expensesByCategory,
+      mocked.cashFlow,
+      mocked.forecast,
+      mocked.optimization,
+    ]) {
+      for (const call of fn.mock.calls) {
+        const query = call[0] as { readonly currency: string };
+        expect(["PEN", "USD"]).toContain(query.currency);
+      }
+    }
+
+    // Cross-currency endpoints (balance, savings summary, goals) are not
+    // re-fetched by a currency switch: the model re-filters their rows.
+    expect(mocked.balance.mock.calls.length).toBe(balanceCallsBefore);
+    expect(mocked.savingsSummary.mock.calls.length).toBe(summaryCallsBefore);
+    expect(mocked.goals.mock.calls.length).toBe(goalsCallsBefore);
+  });
+
+  it("exposes hero facts only from real endpoint data", async () => {
+    mockPositive("PEN");
+    const { result } = renderHook(
+      () => useDiagnosisViewModel({ currency: "PEN", ...PERIOD_ARGS }),
+      { wrapper: createWrapper() },
+    );
+
+    await waitFor(() => {
+      expect(result.current.viewModel.lifecycle).toBe("ready");
+    });
+    expect(result.current.heroFacts).toEqual({
+      income: "5000.00",
+      essential: "2500.00",
+      variable: "900.00",
+    });
+  });
+
+  it("keeps hero facts null when the endpoints do not carry them", async () => {
+    mockPositive("PEN");
+    mocked.monthlySavings.mockImplementation(async (query) => ({
+      ...monthlySavingsPositive(query.currency),
+      income: "0.00",
+      expense: "0.00",
+      saved: "0.00",
+      observedRate: null,
+    }));
+    mocked.expensesByCategory.mockImplementation(async (query) => ({
+      period: period(query.currency),
+      totalExpenses: "0.00",
+      natureTotals: {},
+      categories: [],
+    }));
+    const { result } = renderHook(
+      () => useDiagnosisViewModel({ currency: "PEN", ...PERIOD_ARGS }),
+      { wrapper: createWrapper() },
+    );
+
+    await waitFor(() => {
+      expect(result.current.viewModel.lifecycle).toBe("ready");
+    });
+    expect(result.current.heroFacts.essential).toBeNull();
+    expect(result.current.heroFacts.variable).toBeNull();
+  });
+
+  it("reports the loading lifecycle while core queries are pending", () => {
+    for (const fn of Object.values(mocked)) {
+      fn.mockImplementation(() => new Promise(() => {}) as never);
+    }
+    const { result } = renderHook(
+      () => useDiagnosisViewModel({ currency: "PEN", ...PERIOD_ARGS }),
+      { wrapper: createWrapper() },
+    );
+    expect(result.current.viewModel.lifecycle).toBe("loading");
+  });
+
+  it("reports the error lifecycle when a core query fails", async () => {
+    mockPositive("PEN");
+    mocked.monthlySavings.mockImplementation(async () => {
+      throw new Error("boom");
+    });
+    const { result } = renderHook(
+      () => useDiagnosisViewModel({ currency: "PEN", ...PERIOD_ARGS }),
+      { wrapper: createWrapper() },
+    );
+
+    await waitFor(() => {
+      expect(result.current.viewModel.lifecycle).toBe("error");
+    });
+  });
+});

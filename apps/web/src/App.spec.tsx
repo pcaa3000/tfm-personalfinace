@@ -246,6 +246,28 @@ describe("App auth gate (T6-web)", () => {
     expect(screen.queryByRole("button", { name: "Iniciar sesión" })).toBeNull();
   });
 
+  // financial-diagnosis T1 (S12): "#/salud" renders the diagnosis
+  // shell through the same RoutedPage dispatch.
+  it("renders DiagnosisPage on the '#/salud' hash for a signed-in session", async () => {
+    window.location.hash = "#/salud";
+    isAuthConfigured.mockReturnValue(true);
+    useAuth.mockReturnValue(
+      authValue({
+        session: {
+          access_token: "tok",
+          user: { id: "u", email: "a@b.c" },
+        },
+      }),
+    );
+
+    render(<App />);
+
+    expect(
+      await screen.findByRole("heading", { name: "Salud financiera" }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Iniciar sesión" })).toBeNull();
+  });
+
   it("keeps LedgerPage on the default hash", async () => {
     window.location.hash = "#/";
     isAuthConfigured.mockReturnValue(true);

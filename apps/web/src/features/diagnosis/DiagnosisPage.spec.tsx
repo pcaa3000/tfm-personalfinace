@@ -1,0 +1,905 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+import i18n from "../../i18n";
+import { ThemeModeProvider } from "../../theme-mode";
+import {
+  fetchDiagnosisAnomalies,
+  fetchDiagnosisAvoidableExpenses,
+  fetchDiagnosisBalance,
+  fetchDiagnosisCashFlowReport,
+  fetchDiagnosisExpensesByCategory,
+  fetchDiagnosisForecast,
+  fetchDiagnosisGoals,
+  fetchDiagnosisMonthlySavings,
+  fetchDiagnosisOptimization,
+  fetchDiagnosisRecurringFlows,
+  fetchDiagnosisSavingsSummary,
+} from "./api";
+import { DiagnosisPage } from "./DiagnosisPage";
+
+// Same shared-chrome stubs as the savings/reports page specs: the
+// diagnosis shell wires the same management/movement dialogs.
+vi.mock("../ledger/api", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../ledger/api")>();
+  return {
+    ...original,
+    listTransactions: vi.fn(async () => []),
+    fetchBalance: vi.fn(async () => []),
+    listAccounts: vi.fn(async () => []),
+    listCategories: vi.fn(async () => []),
+    listCurrencies: vi.fn(async () => [
+      {
+        id: "cur-pen",
+        workspaceId: "ws-1",
+        code: "PEN",
+        nameEn: "Peruvian Sol",
+        nameEs: "Sol peruano",
+        minorUnitExponent: 2,
+        archivedAt: null,
+      },
+    ]),
+    listCurrencyCatalog: vi.fn(async () => []),
+    getWorkspace: vi.fn(async () => ({
+      workspaceId: "ws-1",
+      timezone: "UTC",
+      defaultCurrency: "PEN",
+    })),
+    createTransaction: vi.fn(),
+    createAccount: vi.fn(),
+    reviseAccount: vi.fn(),
+    archiveAccount: vi.fn(),
+    unarchiveAccount: vi.fn(),
+    createCategory: vi.fn(),
+    reviseCategory: vi.fn(),
+    archiveCategory: vi.fn(),
+    addCurrency: vi.fn(),
+    reviseCurrency: vi.fn(),
+    archiveCurrency: vi.fn(),
+    updateWorkspace: vi.fn(),
+  };
+});
+
+vi.mock("../ledger/offline/create-or-queue", async (importOriginal) => {
+  const original =
+    await importOriginal<typeof import("../ledger/offline/create-or-queue")>();
+  return {
+    createTransactionOrQueue: vi.fn(),
+    toPendingView: original.toPendingView,
+  };
+});
+
+// The integration composes the typed endpoint clients added in T2; the
+// page spec stubs them at the diagnosis api surface so composition,
+// currency scoping and honest states are exercised end to end.
+vi.mock("./api", () => ({
+  fetchDiagnosisMonthlySavings: vi.fn(),
+  fetchDiagnosisExpensesByCategory: vi.fn(),
+  fetchDiagnosisCashFlowReport: vi.fn(),
+  fetchDiagnosisAvoidableExpenses: vi.fn(),
+  fetchDiagnosisBalance: vi.fn(),
+  fetchDiagnosisSavingsSummary: vi.fn(),
+  fetchDiagnosisGoals: vi.fn(),
+  fetchDiagnosisForecast: vi.fn(),
+  fetchDiagnosisRecurringFlows: vi.fn(),
+  fetchDiagnosisAnomalies: vi.fn(),
+  fetchDiagnosisOptimization: vi.fn(),
+}));
+
+const mocked = {
+  monthlySavings: vi.mocked(fetchDiagnosisMonthlySavings),
+  expensesByCategory: vi.mocked(fetchDiagnosisExpensesByCategory),
+  cashFlow: vi.mocked(fetchDiagnosisCashFlowReport),
+  avoidableExpenses: vi.mocked(fetchDiagnosisAvoidableExpenses),
+  balance: vi.mocked(fetchDiagnosisBalance),
+  savingsSummary: vi.mocked(fetchDiagnosisSavingsSummary),
+  goals: vi.mocked(fetchDiagnosisGoals),
+  forecast: vi.mocked(fetchDiagnosisForecast),
+  recurringFlows: vi.mocked(fetchDiagnosisRecurringFlows),
+  anomalies: vi.mocked(fetchDiagnosisAnomalies),
+  optimization: vi.mocked(fetchDiagnosisOptimization),
+};
+
+function period(currency: string) {
+  return {
+    from: "2026-11-01",
+    to: "2026-11-30",
+    currency,
+    periodStatus: "provisional" as const,
+  };
+}
+
+/** Positive fixtures parameterized by currency: composition never mixes. */
+function mockPositiveEndpoints() {
+  mocked.monthlySavings.mockImplementation(async (query) => ({
+    period: period(query.currency),
+    income: "5000.00",
+    expense: "3600.00",
+    saved: "1400.00",
+    observedRate: "28.00",
+    note: null,
+    deficit: null,
+  }));
+  mocked.expensesByCategory.mockImplementation(async (query) => ({
+    period: period(query.currency),
+    totalExpenses: "3600.00",
+    natureTotals: {
+      essential: "2500.00",
+      discretionary: "900.00",
+      obligation: "200.00",
+    },
+    categories: [
+      {
+        categoryId: "cat-home",
+        key: "home",
+        label: "Hogar",
+        nature: "essential",
+        total: "1800.00",
+        percentOfExpenses: 50,
+        transactionCount: 4,
+      },
+      {
+        categoryId: "cat-fun",
+        key: "leisure",
+        label: "Ocio",
+        nature: "discretionary",
+        total: "900.00",
+        percentOfExpenses: 25,
+        transactionCount: 6,
+      },
+    ],
+  }));
+  mocked.cashFlow.mockImplementation(async (query) => ({
+    period: period(query.currency),
+    accounts: [
+      {
+        accountId: "acc-1",
+        name: "BCP",
+        kind: "bank",
+        income: "5000.00",
+        expense: "3600.00",
+        transfersIn: "0.00",
+        transfersOut: "0.00",
+        netFlow: "1400.00",
+      },
+    ],
+  }));
+  mocked.avoidableExpenses.mockImplementation(async (query) => ({
+    period: period(query.currency),
+    totalDiscretionary: "900.00",
+    potentialSavings: "250.00",
+    groups: [
+      {
+        detectors: ["ant" as const],
+        groupKind: "merchant" as const,
+        key: "cafe",
+        label: "Café",
+        operationCount: 8,
+        total: "250.00",
+        average: "31.25",
+        percentOfDiscretionary: 27.78,
+        confidence: "high" as const,
+        transactionIds: ["tx-1"],
+      },
+    ],
+  }));
+  mocked.balance.mockImplementation(async () => [
+    {
+      currency: "PEN",
+      initialBalance: "1000.00",
+      income: "9000.00",
+      expenses: "5800.00",
+      net: "3200.00",
+      balance: "4200.00",
+    },
+    {
+      currency: "USD",
+      initialBalance: "500.00",
+      income: "1000.00",
+      expenses: "400.00",
+      net: "600.00",
+      balance: "1100.00",
+    },
+  ]);
+  mocked.savingsSummary.mockImplementation(async () => ({
+    currency: "PEN",
+    targetPercent: 20,
+    accounts: [],
+    excludedAccounts: [],
+    recommendation: {
+      recommendedPercent: 20,
+      recommendedMinor: "100000",
+      basis: "reference" as const,
+      monthsWithData: 4,
+    },
+  }));
+  mocked.goals.mockImplementation(async () => []);
+  mocked.forecast.mockImplementation(async (query) => ({
+    cached: false,
+    forecast: {
+      currency: query.currency,
+      snapshotDate: "2026-11-15",
+      horizonDays: 30,
+      seed: 7,
+      trajectories: 1000,
+      lastTxHash: "hash",
+      window: { from: "2026-11-16", to: "2026-12-15" },
+      lookbackMonths: 12,
+      startBalance: "4200.00",
+      groups: [],
+      fixedProjections: [],
+      variableGroups: [],
+      days: [
+        { date: "2026-11-16", p20: "4100.00", p50: "4200.00", p90: "4300.00" },
+        { date: "2026-11-30", p20: "3950.00", p50: "4100.00", p90: "4400.00" },
+        { date: "2026-12-15", p20: "3800.00", p50: "4100.00", p90: "4500.00" },
+      ],
+      negativeTrajectories: 100,
+      probabilityBelowZero: "0.1000",
+    },
+  }));
+  mocked.recurringFlows.mockImplementation(async (query) => ({
+    currency: query.currency,
+    window: { from: "2025-12-01", to: "2026-11-30" },
+    lookbackMonths: 12,
+    groups: [],
+  }));
+  mocked.anomalies.mockImplementation(async (query) => ({
+    currency: query.currency,
+    window: { from: "2025-12-01", to: "2026-11-30" },
+    lookbackMonths: 12,
+    anomalies: [
+      {
+        type: "duplicate_charge" as const,
+        groupKind: "merchant" as const,
+        key: "cafe",
+        label: "Café",
+        severity: "high" as const,
+        amount: "25.00",
+        firstTransactionId: "tx-1",
+        firstDate: "2026-11-03",
+        secondTransactionId: "tx-2",
+        secondDate: "2026-11-03",
+        daysApart: 0,
+        transactionIds: ["tx-1", "tx-2"],
+      },
+    ],
+  }));
+  mocked.optimization.mockImplementation(async (query) => ({
+    currency: query.currency,
+    state: "optimized" as const,
+    inputs: {
+      recoverableAmount: "250.00",
+      period: period(query.currency),
+      emergencyFloor: {
+        target: "1500.00",
+        savingsBalance: "2700.00",
+        need: "0.00",
+      },
+      debts: [
+        {
+          id: "debt-1",
+          name: "Préstamo",
+          kind: "personal",
+          currency: query.currency,
+          balance: "5000.00",
+          annualRatePercent: "24.00",
+          minInstallment: "1100.00",
+          headroom: "3900.00",
+        },
+      ],
+      goals: [],
+    },
+    reserve: { amount: "0.00" },
+    debtAllocations: [
+      {
+        debtId: "debt-1",
+        name: "Préstamo",
+        amount: "200.00",
+        annualRatePercent: "24.00",
+        remainingBalance: "4800.00",
+        monthlyInterestAvoided: "4.00",
+      },
+    ],
+    goalAllocations: [],
+    unallocated: "50.00",
+    monthlyInterestAvoided: "4.00",
+  }));
+}
+
+/** Honest empty workspace: endpoints resolve but carry no usable data. */
+function mockEmptyEndpoints() {
+  mocked.monthlySavings.mockImplementation(async (query) => ({
+    period: period(query.currency),
+    income: "0.00",
+    expense: "0.00",
+    saved: "0.00",
+    observedRate: null,
+    note: null,
+    deficit: null,
+  }));
+  mocked.expensesByCategory.mockImplementation(async (query) => ({
+    period: period(query.currency),
+    totalExpenses: "0.00",
+    natureTotals: {},
+    categories: [],
+  }));
+  mocked.cashFlow.mockImplementation(async (query) => ({
+    period: period(query.currency),
+    accounts: [],
+  }));
+  mocked.avoidableExpenses.mockImplementation(async (query) => ({
+    period: period(query.currency),
+    totalDiscretionary: "0.00",
+    potentialSavings: "0.00",
+    groups: [],
+  }));
+  mocked.balance.mockImplementation(async () => []);
+  mocked.savingsSummary.mockImplementation(async () => {
+    throw new Error("no savings plan");
+  });
+  mocked.goals.mockImplementation(async () => []);
+  mocked.forecast.mockImplementation(async (query) => ({
+    cached: false,
+    forecast: {
+      currency: query.currency,
+      snapshotDate: "2026-11-15",
+      horizonDays: 30,
+      seed: 7,
+      trajectories: 1000,
+      lastTxHash: "hash",
+      window: { from: "2026-11-16", to: "2026-12-15" },
+      lookbackMonths: 12,
+      startBalance: "0.00",
+      groups: [],
+      fixedProjections: [],
+      variableGroups: [],
+      days: [],
+      negativeTrajectories: 0,
+      probabilityBelowZero: "0.0000",
+    },
+  }));
+  mocked.recurringFlows.mockImplementation(async (query) => ({
+    currency: query.currency,
+    window: { from: "2025-12-01", to: "2026-11-30" },
+    lookbackMonths: 12,
+    groups: [],
+  }));
+  mocked.anomalies.mockImplementation(async (query) => ({
+    currency: query.currency,
+    window: { from: "2025-12-01", to: "2026-11-30" },
+    lookbackMonths: 12,
+    anomalies: [],
+  }));
+  mocked.optimization.mockImplementation(async (query) => ({
+    currency: query.currency,
+    state: "nothing_to_optimize" as const,
+    inputs: {
+      recoverableAmount: "0.00",
+      period: period(query.currency),
+      emergencyFloor: {
+        target: "0.00",
+        savingsBalance: "0.00",
+        need: "0.00",
+      },
+      debts: [],
+      goals: [],
+    },
+    reserve: { amount: "0.00" },
+    debtAllocations: [],
+    goalAllocations: [],
+    unallocated: "0.00",
+    monthlyInterestAvoided: "0.00",
+  }));
+}
+
+/**
+ * Deficit month (T10): confirmed expenses exceed income, so the model
+ * derives the critical `net_flow_deficit` indicator alert. Everything
+ * else stays on the positive fixtures.
+ */
+function mockDeficitEndpoints() {
+  mockPositiveEndpoints();
+  mocked.monthlySavings.mockImplementation(async (query) => ({
+    period: period(query.currency),
+    income: "3000.00",
+    expense: "3600.00",
+    saved: "-600.00",
+    observedRate: null,
+    note: "deficit" as const,
+    deficit: "600.00",
+  }));
+}
+
+function mockPendingEndpoints() {
+  for (const fn of Object.values(mocked)) {
+    fn.mockImplementation(() => new Promise(() => {}) as never);
+  }
+}
+
+function renderPage() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={client}>
+      <ThemeModeProvider>
+        <DiagnosisPage />
+      </ThemeModeProvider>
+    </QueryClientProvider>,
+  );
+}
+
+function mockMatchMedia(matches: boolean) {
+  window.matchMedia = vi.fn().mockImplementation(
+    (query: string): MediaQueryList => ({
+      // Wide-viewport model: the auto-mini rail band carries a
+      // max-width clause, so it never matches here — the sidebar
+      // stays expanded and its labels render.
+      matches: query.includes("max-width")
+        ? false
+        : query.includes("min-width")
+          ? matches
+          : false,
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    }),
+  );
+}
+
+async function mockWorkspaceCurrencies(codes: readonly string[]) {
+  const { listCurrencies } = await import("../ledger/api");
+  vi.mocked(listCurrencies).mockImplementation(async () =>
+    codes.map((code) => ({
+      id: `cur-${code.toLowerCase()}`,
+      workspaceId: "ws-1",
+      code,
+      nameEn: code,
+      nameEs: code,
+      minorUnitExponent: 2,
+      archivedAt: null,
+    })),
+  );
+}
+
+beforeAll(async () => {
+  await i18n.changeLanguage("es");
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  localStorage.clear();
+  mockPositiveEndpoints();
+});
+
+afterEach(() => {
+  cleanup();
+  window.location.hash = "";
+});
+
+describe("DiagnosisPage shell (financial-diagnosis T1, S12)", () => {
+  it("renders the Salud financiera heading without the scaffolding placeholder", async () => {
+    mockMatchMedia(true); // desktop
+    renderPage();
+
+    expect(
+      await screen.findByRole("heading", { name: "Salud financiera" }),
+    ).toBeTruthy();
+    // The T1 placeholder is gone: the real composition replaced it.
+    await waitFor(() => {
+      expect(screen.queryByText(/en construcción/i)).toBeNull();
+    });
+  });
+
+  it("integrates the desktop Sidebar with the Salud item current", async () => {
+    mockMatchMedia(true);
+    renderPage();
+
+    await screen.findByRole("heading", { name: "Salud financiera" });
+    const nav = screen.getByRole("navigation", { name: "Navegación principal" });
+    const health = within(nav).getByRole("button", { name: "Salud" });
+    expect(health.getAttribute("aria-current")).toBe("page");
+    // The existing items survive the addition.
+    for (const label of ["Panel", "Movimientos", "Reportes", "Ahorro"]) {
+      expect(within(nav).getByRole("button", { name: label })).toBeTruthy();
+    }
+    // Management group stays available on this page's chrome.
+    expect(within(nav).getByRole("button", { name: "Cuentas" })).toBeTruthy();
+  });
+
+  it("integrates the mobile MobileNav with the Salud item current", async () => {
+    mockMatchMedia(false); // mobile
+    renderPage();
+
+    await screen.findByRole("heading", { name: "Salud financiera" });
+    const nav = screen.getByRole("navigation", { name: "Navegación principal" });
+    const health = within(nav).getByRole("button", { name: "Salud" });
+    expect(health.getAttribute("aria-current")).toBe("page");
+  });
+});
+
+describe("DiagnosisPage composition (financial-diagnosis T3-T7 integration)", () => {
+  it("renders every major section exactly once with the six indicators", async () => {
+    mockMatchMedia(true);
+    renderPage();
+
+    // Hero editorial (S1).
+    expect(
+      await screen.findAllByText("Índice de salud financiera"),
+    ).not.toHaveLength(0);
+
+    // The hero narrative is diagnosis-aware (remediation, S1/S15):
+    // with a computable score the hero h1 is exactly one of the honest
+    // band narratives — never the insufficient one, never the
+    // static artboard example. (The page chrome brand is another h1,
+    // so the hero narrative is matched by exact content.)
+    await waitFor(() => {
+      const headlines = screen
+        .getAllByRole("heading", { level: 1 })
+        .map((heading) => heading.textContent);
+      expect(
+        [
+          "Tu salud financiera está en riesgo y pide acción inmediata",
+          "Tu salud financiera es frágil: hay una base, pero también brechas",
+          "Tu salud financiera es buena, con margen para seguir mejorando",
+          "Tu salud financiera es sólida",
+        ].some((narrative) => headlines.includes(narrative)),
+      ).toBe(true);
+    });
+
+    // Exactly the six pinned indicator titles (S3).
+    for (const title of [
+      "Flujo neto",
+      "Liquidez",
+      "Gastos variables",
+      "Endeudamiento",
+      "Tasa de ahorro",
+      "Presupuesto cumplido",
+    ]) {
+      expect(
+        screen.getByRole("heading", { name: title }),
+        `missing indicator ${title}`,
+      ).toBeTruthy();
+    }
+
+    // Main projection area (S4/S5), distribution + alerts rail (S8/S9)
+    // and the full-width action plan (S10).
+    expect(
+      screen.getByRole("heading", {
+        name: "Ingresos, gastos y saldo proyectado",
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { name: "Distribución del gasto" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { name: "Alertas que explican el score" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { name: "Plan de acción secuenciado" }),
+    ).toBeTruthy();
+  });
+
+  it("keeps the exact pinned Spanish artboard strings", async () => {
+    mockMatchMedia(true);
+    renderPage();
+    await screen.findAllByText("Índice de salud financiera");
+
+    // S2 currency note.
+    expect(screen.getByText("Diagnóstico por moneda:")).toBeTruthy();
+    expect(
+      screen.getByText(/esta vista no consolida soles ni dólares/),
+    ).toBeTruthy();
+    // S4 projection hint and legend.
+    expect(
+      screen.getByText(
+        "Barras: ingresos vs. gastos semanales · líneas y tarjetas: saldo, ingresos y gastos proyectados",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        "El flujo neto permanece en las cards; las proyecciones son ilustrativas.",
+      ),
+    ).toBeTruthy();
+    // S9 alerts hint.
+    expect(
+      screen.getByText(
+        "Cada alerta indica severidad con texto y color; despliega para ver el detalle",
+      ),
+    ).toBeTruthy();
+    // S10 action-plan hint.
+    expect(
+      screen.getByText("Ordenado para proteger liquidez antes de optimizar"),
+    ).toBeTruthy();
+  });
+
+  it("exposes a skip link targeting the accessible main anchor (S11)", async () => {
+    mockMatchMedia(true);
+    renderPage();
+    await screen.findAllByText("Índice de salud financiera");
+
+    const skip = screen.getByRole("link", { name: "Saltar al diagnóstico" });
+    expect(skip.getAttribute("href")).toBe("#diagnosis-content");
+    const main = screen.getByRole("main", { name: "Salud financiera" });
+    expect(main.id).toBe("diagnosis-content");
+  });
+
+  it("maps plan actions to existing real routes only", async () => {
+    mockMatchMedia(true);
+    renderPage();
+    await screen.findAllByText("Índice de salud financiera");
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("link", { name: "Proteger liquidez" }),
+      ).toBeTruthy();
+    });
+    const hrefs = [
+      screen.getByRole("link", { name: "Proteger liquidez" }),
+      screen.getByRole("link", { name: "Revisar deuda" }),
+      screen.getByRole("link", { name: "Revisar gastos" }),
+    ].map((link) => link.getAttribute("href"));
+    // Every action lands on an existing hash route — never a mutation.
+    for (const href of hrefs) {
+      expect(["#/ahorro", "#/", "#/reports"]).toContain(href);
+    }
+    expect(
+      screen
+        .getByRole("link", { name: "Proteger liquidez" })
+        .getAttribute("href"),
+    ).toBe("#/ahorro");
+    expect(
+      screen.getByRole("link", { name: "Revisar gastos" }).getAttribute("href"),
+    ).toBe("#/reports");
+  });
+
+  it("shows the honest loading state while core data is pending", async () => {
+    mockPendingEndpoints();
+    mockMatchMedia(true);
+    renderPage();
+
+    expect(
+      await screen.findByRole("status", { name: "Cargando diagnóstico…" }),
+    ).toBeTruthy();
+    // While loading, no indicator value or score is fabricated.
+    expect(screen.queryByText("Índice de salud financiera")).toBeNull();
+  });
+
+  it("renders honest empty/insufficient states without fabricated numbers", async () => {
+    mockEmptyEndpoints();
+    mockMatchMedia(true);
+    renderPage();
+
+    // Score honestly insufficient (S15) — the svg description and
+    // the visible caption both carry the same honest sentence.
+    expect(
+      await screen.findAllByText("Datos insuficientes para calcular el índice."),
+    ).not.toHaveLength(0);
+    // The hero narrative is honestly neutral too: never the static
+    // positive artboard example contradicting the insufficient state.
+    expect(
+      screen.getByRole("heading", {
+        level: 1,
+        name: "Todavía no hay datos suficientes para diagnosticar tu salud financiera",
+      }),
+    ).toBeTruthy();
+    expect(screen.queryByText(/freelance/i)).toBeNull();
+    // Distribution empty state.
+    expect(
+      screen.getByText("Sin gastos registrados en el período."),
+    ).toBeTruthy();
+    // Scenarios honestly unavailable.
+    expect(
+      screen.getByText(/Proyección de saldo no disponible/),
+    ).toBeTruthy();
+    // The plan does not invent recommendations.
+    expect(
+      screen.getByText("Sin plan de acción disponible."),
+    ).toBeTruthy();
+    // Alerts honestly empty.
+    expect(screen.getByText("Sin alertas en este período.")).toBeTruthy();
+    // Never the artboard demo badge.
+    expect(screen.queryByText(/Datos de demostración/)).toBeNull();
+  });
+});
+
+describe("DiagnosisPage English localization (integration copy)", () => {
+  it("renders the composed dashboard fully in English without raw i18n keys", async () => {
+    await i18n.changeLanguage("en");
+    try {
+      mockMatchMedia(true);
+      renderPage();
+
+      expect(
+        await screen.findAllByText("Financial health score"),
+      ).not.toHaveLength(0);
+      expect(
+        screen.getByRole("heading", { name: "Sequenced action plan" }),
+      ).toBeTruthy();
+      expect(
+        screen.getByRole("heading", {
+          name: "Income, expenses and projected balance",
+        }),
+      ).toBeTruthy();
+      // No untranslated key ever leaks into the rendered copy.
+      expect(document.body.textContent).not.toMatch(/diagnosis\.[a-z]+\./i);
+    } finally {
+      await i18n.changeLanguage("es");
+    }
+  });
+});
+
+describe("DiagnosisPage currency switching (S2, INV-DIN-06)", () => {
+  it("offers the segmented control for 1-2 currencies and re-fetches only the selected currency", async () => {
+    await mockWorkspaceCurrencies(["PEN", "USD"]);
+    mockMatchMedia(true);
+
+    renderPage();
+
+    const control = await screen.findByRole("group", {
+      name: "Seleccionar moneda del diagnóstico",
+    });
+    within(control).getByRole("button", { name: "PEN" });
+    const usd = within(control).getByRole("button", { name: "USD" });
+
+    await waitFor(() => {
+      expect(mocked.monthlySavings).toHaveBeenCalledWith(
+        expect.objectContaining({ currency: "PEN" }),
+      );
+    });
+    mocked.monthlySavings.mockClear();
+
+    fireEvent.click(usd);
+
+    await waitFor(() => {
+      expect(mocked.monthlySavings).toHaveBeenCalledWith(
+        expect.objectContaining({ currency: "USD" }),
+      );
+    });
+    // Every call carries exactly one currency — never a combined scope.
+    for (const call of mocked.monthlySavings.mock.calls) {
+      const query = call[0] as { readonly currency: string };
+      expect(query.currency).toBe("USD");
+    }
+  });
+
+  it("uses a combobox when three or more currencies exist", async () => {
+    await mockWorkspaceCurrencies(["PEN", "USD", "EUR"]);
+    mockMatchMedia(true);
+    renderPage();
+
+    await screen.findAllByText("Índice de salud financiera");
+    await waitFor(() => {
+      expect(
+        screen.getByRole("combobox", {
+          name: "Seleccionar moneda del diagnóstico",
+        }),
+      ).toBeTruthy();
+    });
+    expect(
+      screen.queryByRole("group", {
+        name: "Seleccionar moneda del diagnóstico",
+      }),
+    ).toBeNull();
+  });
+});
+
+describe("DiagnosisPage indicator alert localization (T10, S9)", () => {
+  it("renders the deficit indicator alert label localized in Spanish", async () => {
+    mockDeficitEndpoints();
+    mockMatchMedia(true);
+    renderPage();
+
+    await screen.findAllByText("Índice de salud financiera");
+    expect(
+      await screen.findByRole("button", { name: /crítica\s*flujo neto/i }),
+    ).toBeTruthy();
+  });
+
+  it("renders the deficit indicator alert label localized in English, never the hardcoded Spanish model label", async () => {
+    await i18n.changeLanguage("en");
+    try {
+      mockDeficitEndpoints();
+      mockMatchMedia(true);
+      renderPage();
+
+      await screen.findAllByText("Financial health score");
+      expect(
+        await screen.findByRole("button", { name: /critical\s*net flow/i }),
+      ).toBeTruthy();
+      // The hardcoded Spanish model label must never leak into the
+      // English UI for indicator alerts.
+      expect(
+        screen.queryByRole("button", { name: /flujo neto/i }),
+      ).toBeNull();
+      // Backend anomaly labels are user data: they stay raw in English.
+      expect(
+        screen.getByRole("button", { name: /café/i }),
+      ).toBeTruthy();
+    } finally {
+      await i18n.changeLanguage("es");
+    }
+  });
+});
+
+describe("diagnosis i18n structural parity (T10)", () => {
+  function flattenKeys(
+    node: unknown,
+    prefix: string,
+    out: Map<string, string>,
+  ): Map<string, string> {
+    if (typeof node === "string") {
+      out.set(prefix, node);
+      return out;
+    }
+    if (node !== null && typeof node === "object") {
+      for (const [key, value] of Object.entries(
+        node as Record<string, unknown>,
+      )) {
+        flattenKeys(value, prefix === "" ? key : `${prefix}.${key}`, out);
+      }
+    }
+    return out;
+  }
+
+  function placeholders(text: string): readonly string[] {
+    return [...text.matchAll(/\{\{(\w+)\}\}/g)].map((match) => match[1]!).sort();
+  }
+
+  it("keeps every diagnosis key in parity between es and en, with identical interpolation placeholders", async () => {
+    const { es } = await import("../../i18n/es");
+    const { en } = await import("../../i18n/en");
+    const esKeys = flattenKeys(es.diagnosis, "", new Map());
+    const enKeys = flattenKeys(en.diagnosis, "", new Map());
+
+    const missingInEn = [...esKeys.keys()].filter((key) => !enKeys.has(key));
+    const missingInEs = [...enKeys.keys()].filter((key) => !esKeys.has(key));
+    expect(missingInEn).toEqual([]);
+    expect(missingInEs).toEqual([]);
+
+    for (const [key, value] of esKeys) {
+      expect(placeholders(enKeys.get(key) ?? "")).toEqual(placeholders(value));
+    }
+  });
+
+  it("carries localized indicator alert labels in both locales and no dead scaffold keys", async () => {
+    const { es } = await import("../../i18n/es");
+    const { en } = await import("../../i18n/en");
+    const esKeys = flattenKeys(es.diagnosis, "", new Map());
+    const enKeys = flattenKeys(en.diagnosis, "", new Map());
+
+    expect(esKeys.get("alerts.indicatorLabels.net_flow_deficit")).toBe(
+      "Flujo neto",
+    );
+    expect(enKeys.get("alerts.indicatorLabels.net_flow_deficit")).toBe(
+      "Net flow",
+    );
+    expect(
+      esKeys.get("alerts.indicatorLabels.liquidity_below_safe_floor"),
+    ).toBe("Liquidez");
+    expect(
+      enKeys.get("alerts.indicatorLabels.liquidity_below_safe_floor"),
+    ).toBe("Liquidity");
+
+    // The scaffolding placeholder keys were removed with the real
+    // dashboard — no dead keys may remain in either locale.
+    expect(esKeys.has("scaffoldTitle")).toBe(false);
+    expect(esKeys.has("scaffoldBody")).toBe(false);
+    expect(enKeys.has("scaffoldTitle")).toBe(false);
+    expect(enKeys.has("scaffoldBody")).toBe(false);
+  });
+});

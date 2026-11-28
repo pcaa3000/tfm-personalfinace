@@ -1,0 +1,325 @@
+import type { TFunction } from "i18next";
+
+import type { ActionPlanCopy } from "./ActionPlanSection";
+import type {
+  DiagnosisAlertsCopy,
+  ExpenseDistributionCopy,
+} from "./DistributionAlertsSection";
+import type { HeroSectionCopy } from "./HeroSection";
+import type { IndicatorGridCopy } from "./IndicatorGrid";
+import type {
+  ProjectionChartDescriptionArgs,
+  ProjectionSectionCopy,
+} from "./ProjectionSection";
+
+/**
+ * financial-diagnosis T3–T7 integration — centralized localized copy.
+ * The presentational sections are copy-driven; this module builds the
+ * complete copy objects from the i18n resources once, so the page
+ * passes localized strings down instead of each component defaulting
+ * to its module-local Spanish placeholders. Function-valued copy
+ * (aria descriptions, probe labels, plan step titles) is implemented
+ * here with i18next interpolation so both locales stay complete.
+ */
+
+export interface DiagnosisCopy {
+  readonly hero: HeroSectionCopy;
+  readonly indicators: IndicatorGridCopy;
+  readonly projection: ProjectionSectionCopy;
+  readonly distribution: ExpenseDistributionCopy;
+  readonly alerts: DiagnosisAlertsCopy;
+  readonly plan: ActionPlanCopy;
+}
+
+function projectionChartDescription(
+  t: TFunction,
+  { currentBalance, finalBalances, driversAvailable }: ProjectionChartDescriptionArgs,
+): string {
+  const scenarios = t("diagnosis.projection.chartDescScenarios", {
+    currentBalance,
+    optimal: finalBalances.optimal,
+    medium: finalBalances.medium,
+    bad: finalBalances.bad,
+  });
+  const drivers = t(
+    driversAvailable
+      ? "diagnosis.projection.chartDescDrivers"
+      : "diagnosis.projection.chartDescNoDrivers",
+  );
+  return `${drivers} ${scenarios}`;
+}
+
+export function buildDiagnosisCopy(t: TFunction): DiagnosisCopy {
+  const hero: HeroSectionCopy = {
+    eyebrow: t("diagnosis.hero.eyebrow"),
+    narrative: {
+      insufficient: {
+        headline: t("diagnosis.hero.narrative.insufficient.headline"),
+        lede: t("diagnosis.hero.narrative.insufficient.lede"),
+      },
+      risk: {
+        headline: t("diagnosis.hero.narrative.risk.headline"),
+        lede: t("diagnosis.hero.narrative.risk.lede"),
+      },
+      fragile: {
+        headline: t("diagnosis.hero.narrative.fragile.headline"),
+        lede: t("diagnosis.hero.narrative.fragile.lede"),
+      },
+      good: {
+        headline: t("diagnosis.hero.narrative.good.headline"),
+        lede: t("diagnosis.hero.narrative.good.lede"),
+      },
+      solid: {
+        headline: t("diagnosis.hero.narrative.solid.headline"),
+        lede: t("diagnosis.hero.narrative.solid.lede"),
+      },
+    },
+    scoreCaption: t("diagnosis.hero.scoreCaption"),
+    scoreNote: t("diagnosis.hero.scoreNote"),
+    scoreTotal: t("diagnosis.hero.scoreTotal"),
+    scaleAriaLabel: t("diagnosis.hero.scaleAriaLabel"),
+    bands: {
+      risk: t("diagnosis.hero.bands.risk"),
+      fragile: t("diagnosis.hero.bands.fragile"),
+      good: t("diagnosis.hero.bands.good"),
+      solid: t("diagnosis.hero.bands.solid"),
+    },
+    insufficientScore: t("diagnosis.hero.insufficientScore"),
+    partialScoreNote: t("diagnosis.hero.partialScoreNote"),
+    currencyNoteLead: t("diagnosis.hero.currencyNoteLead"),
+    currencyNoteBody: t("diagnosis.hero.currencyNoteBody"),
+    currencyControlAriaLabel: t("diagnosis.hero.currencyControlAriaLabel"),
+    factsAriaLabel: t("diagnosis.hero.factsAriaLabel"),
+    factLabels: {
+      income: t("diagnosis.hero.facts.income"),
+      essential: t("diagnosis.hero.facts.essential"),
+      variable: t("diagnosis.hero.facts.variable"),
+    },
+  };
+
+  const indicators: IndicatorGridCopy = {
+    sectionAriaLabel: t("diagnosis.indicators.sectionAriaLabel"),
+    titles: {
+      netFlow: t("diagnosis.indicators.titles.netFlow"),
+      liquidity: t("diagnosis.indicators.titles.liquidity"),
+      variableExpenses: t("diagnosis.indicators.titles.variableExpenses"),
+      debt: t("diagnosis.indicators.titles.debt"),
+      savingsRate: t("diagnosis.indicators.titles.savingsRate"),
+      budgetDiscipline: t("diagnosis.indicators.titles.budgetDiscipline"),
+    },
+    statusLabels: {
+      ok: t("diagnosis.indicators.status.ok"),
+      warn: t("diagnosis.indicators.status.warn"),
+      bad: t("diagnosis.indicators.status.bad"),
+      unknown: t("diagnosis.indicators.status.unknown"),
+    },
+    notes: {
+      netFlow: t("diagnosis.indicators.notes.netFlow"),
+      liquidity: t("diagnosis.indicators.notes.liquidity"),
+      variableExpenses: t("diagnosis.indicators.notes.variableExpenses"),
+      debt: t("diagnosis.indicators.notes.debt"),
+      savingsRate: t("diagnosis.indicators.notes.savingsRate"),
+      budgetDiscipline: t("diagnosis.indicators.notes.budgetDiscipline"),
+    },
+    insufficientValue: t("diagnosis.indicators.insufficientValue"),
+    insufficientNote: t("diagnosis.indicators.insufficientNote"),
+  };
+
+  const scenarioNames = {
+    optimal: t("diagnosis.projection.scenarioNames.optimal"),
+    medium: t("diagnosis.projection.scenarioNames.medium"),
+    bad: t("diagnosis.projection.scenarioNames.bad"),
+  };
+  const projection: ProjectionSectionCopy = {
+    title: t("diagnosis.projection.title"),
+    hint: t("diagnosis.projection.hint"),
+    tag: t("diagnosis.projection.tag"),
+    statisticalNote: t("diagnosis.projection.statisticalNote"),
+    loadingLabel: t("diagnosis.projection.loadingLabel"),
+    errorTitle: t("diagnosis.projection.errorTitle"),
+    emptyTitle: t("diagnosis.projection.emptyTitle"),
+    emptyBody: t("diagnosis.projection.emptyBody"),
+    insufficientScenariosTitle: t(
+      "diagnosis.projection.insufficientScenariosTitle",
+    ),
+    insufficientScenariosBody: t(
+      "diagnosis.projection.insufficientScenariosBody",
+    ),
+    insufficientDrivers: t("diagnosis.projection.insufficientDrivers"),
+    chartAriaLabel: t("diagnosis.projection.chartAriaLabel"),
+    currentBalanceLabel: t("diagnosis.projection.currentBalanceLabel"),
+    projectionLabel: t("diagnosis.projection.projectionLabel"),
+    driverChartLabel: t("diagnosis.projection.driverChartLabel"),
+    linesLegendLabel: t("diagnosis.projection.linesLegendLabel"),
+    barsLegendLabel: t("diagnosis.projection.barsLegendLabel"),
+    realBalanceLabel: t("diagnosis.projection.realBalanceLabel"),
+    incomeLabel: t("diagnosis.projection.incomeLabel"),
+    expenseLabel: t("diagnosis.projection.expenseLabel"),
+    netFlowNote: t("diagnosis.projection.netFlowNote"),
+    scenarioCardsAriaLabel: t("diagnosis.projection.scenarioCardsAriaLabel"),
+    projectedIncomeLabel: t("diagnosis.projection.projectedIncomeLabel"),
+    projectedExpenseLabel: t("diagnosis.projection.projectedExpenseLabel"),
+    unavailableLabel: t("diagnosis.projection.unavailableLabel"),
+    netFlowLabel: t("diagnosis.projection.netFlowLabel"),
+    finalBalanceLabel: t("diagnosis.projection.finalBalanceLabel"),
+    statisticalBandNoun: t("diagnosis.projection.statisticalBandNoun"),
+    scenarioNames,
+    horizonLabel: (days) =>
+      t("diagnosis.projection.horizonLabel", { days }),
+    chartDescription: (args) => projectionChartDescription(t, args),
+    mobileChartDescription: (args) =>
+      `${t("diagnosis.projection.mobileChartDescPrefix")} ${projectionChartDescription(t, args)}`,
+    currentProbeLabel: (balance) =>
+      t("diagnosis.projection.currentProbeLabel", { balance }),
+    scenarioProbeLabel: ({ scenarioLabel, sourceBand, date, balance }) =>
+      t("diagnosis.projection.scenarioProbeLabel", {
+        scenarioLabel: scenarioLabel.toLowerCase(),
+        sourceBand,
+        date,
+        balance,
+      }),
+    driverBarLabel: ({ weekLabel, kindLabel, amount }) =>
+      t("diagnosis.projection.driverBarLabel", {
+        weekLabel,
+        kindLabel: kindLabel.toLowerCase(),
+        amount,
+      }),
+  };
+
+  const distribution: ExpenseDistributionCopy = {
+    title: t("diagnosis.distribution.title"),
+    hint: t("diagnosis.distribution.hint"),
+    emptyTitle: t("diagnosis.distribution.emptyTitle"),
+    emptyBody: t("diagnosis.distribution.emptyBody"),
+    insufficientTitle: t("diagnosis.distribution.insufficientTitle"),
+    insufficientBody: t("diagnosis.distribution.insufficientBody"),
+    totalCaption: t("diagnosis.distribution.totalCaption"),
+    donutChartLabel: t("diagnosis.distribution.donutChartLabel"),
+    legendAriaLabel: t("diagnosis.distribution.legendAriaLabel"),
+    barsAriaLabel: t("diagnosis.distribution.barsAriaLabel"),
+    donutDescription: ({ total, slices }) => {
+      const parts = slices
+        .map((slice) =>
+          t("diagnosis.distribution.donutSlice", {
+            label: slice.label,
+            percent: slice.percent,
+            amount: slice.amount,
+          }),
+        )
+        .join(", ");
+      return t("diagnosis.distribution.donutDescription", {
+        total,
+        slices: parts,
+      });
+    },
+  };
+
+  const alerts: DiagnosisAlertsCopy = {
+    title: t("diagnosis.alerts.title"),
+    hint: t("diagnosis.alerts.hint"),
+    emptyTitle: t("diagnosis.alerts.emptyTitle"),
+    emptyBody: t("diagnosis.alerts.emptyBody"),
+    severityLabels: {
+      critical: t("diagnosis.alerts.severity.critical"),
+      attention: t("diagnosis.alerts.severity.attention"),
+      opportunity: t("diagnosis.alerts.severity.opportunity"),
+    },
+    indicatorLabels: {
+      net_flow_deficit: t("diagnosis.alerts.indicatorLabels.net_flow_deficit"),
+      liquidity_below_safe_floor: t(
+        "diagnosis.alerts.indicatorLabels.liquidity_below_safe_floor",
+      ),
+    },
+    detailText: ({ alert, amount, date }) => {
+      const baseKey = `diagnosis.alerts.detail.${alert.type}`;
+      const base = t(baseKey, {
+        defaultValue: t("diagnosis.alerts.detail.default"),
+      });
+      const parts = [base];
+      if (amount !== null) {
+        parts.push(t("diagnosis.alerts.detailAmount", { amount }));
+      }
+      if (date !== null) {
+        parts.push(t("diagnosis.alerts.detailDate", { date }));
+      }
+      return parts.join(" ");
+    },
+  };
+
+  const plan: ActionPlanCopy = {
+    title: t("diagnosis.plan.title"),
+    hint: t("diagnosis.plan.hint"),
+    emptyTitle: t("diagnosis.plan.emptyTitle"),
+    emptyBody: t("diagnosis.plan.emptyBody"),
+    listAriaLabel: t("diagnosis.plan.listAriaLabel"),
+    stepCountLabel: (count) =>
+      count === 1
+        ? t("diagnosis.plan.stepCountOne")
+        : t("diagnosis.plan.stepCountOther", { count }),
+    impactLabels: {
+      high: t("diagnosis.plan.impact.high"),
+      medium: t("diagnosis.plan.impact.medium"),
+      low: t("diagnosis.plan.impact.low"),
+    },
+    horizonLabels: {
+      today: t("diagnosis.plan.horizon.today"),
+      this_week: t("diagnosis.plan.horizon.this_week"),
+      this_month: t("diagnosis.plan.horizon.this_month"),
+    },
+    impactText: ({ impactLabel, formattedAmount }) =>
+      formattedAmount === null
+        ? impactLabel
+        : t("diagnosis.plan.impactWithAmount", {
+            impactLabel,
+            amount: formattedAmount,
+          }),
+    steps: {
+      "protect-liquidity": {
+        title: ({ formattedAmount }) =>
+          formattedAmount === null
+            ? t("diagnosis.plan.steps.protectLiquidity.titleWithoutAmount")
+            : t("diagnosis.plan.steps.protectLiquidity.titleWithAmount", {
+                amount: formattedAmount,
+              }),
+        explanation: () =>
+          t("diagnosis.plan.steps.protectLiquidity.explanation"),
+        actionLabel: () =>
+          t("diagnosis.plan.steps.protectLiquidity.actionLabel"),
+      },
+      "reduce-debt": {
+        title: ({ formattedAmount }) =>
+          formattedAmount === null
+            ? t("diagnosis.plan.steps.reduceDebt.titleWithoutAmount")
+            : t("diagnosis.plan.steps.reduceDebt.titleWithAmount", {
+                amount: formattedAmount,
+              }),
+        explanation: () => t("diagnosis.plan.steps.reduceDebt.explanation"),
+        actionLabel: () => t("diagnosis.plan.steps.reduceDebt.actionLabel"),
+      },
+      "increase-savings": {
+        title: () => t("diagnosis.plan.steps.increaseSavings.title"),
+        explanation: () =>
+          t("diagnosis.plan.steps.increaseSavings.explanation"),
+        actionLabel: () =>
+          t("diagnosis.plan.steps.increaseSavings.actionLabel"),
+      },
+      "review-avoidable-expenses": {
+        title: ({ formattedAmount }) =>
+          formattedAmount === null
+            ? t(
+                "diagnosis.plan.steps.reviewAvoidableExpenses.titleWithoutAmount",
+              )
+            : t(
+                "diagnosis.plan.steps.reviewAvoidableExpenses.titleWithAmount",
+                { amount: formattedAmount },
+              ),
+        explanation: () =>
+          t("diagnosis.plan.steps.reviewAvoidableExpenses.explanation"),
+        actionLabel: () =>
+          t("diagnosis.plan.steps.reviewAvoidableExpenses.actionLabel"),
+      },
+    },
+  };
+
+  return { hero, indicators, projection, distribution, alerts, plan };
+}
