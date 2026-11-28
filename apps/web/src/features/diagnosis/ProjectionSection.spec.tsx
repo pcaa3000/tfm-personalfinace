@@ -643,6 +643,22 @@ describe("ProjectionSection lifecycle and insufficient branches (S15-S16)", () =
   });
 });
 
+describe("ProjectionSection localization contract", () => {
+  it("honours copy overrides supplied by the integration", () => {
+    renderSection({
+      copy: {
+        title: "Custom projection title",
+        insufficientDrivers: "Custom unavailable weekly series",
+      },
+    });
+
+    expect(
+      screen.getByRole("heading", { name: "Custom projection title" }),
+    ).toBeTruthy();
+    expect(screen.getByText("Custom unavailable weekly series")).toBeTruthy();
+  });
+});
+
 describe("ProjectionSection chart label spacing (T13, S4-S11)", () => {
   /**
    * L41: the axis-row label "Saldo actual" and the driver chart title
