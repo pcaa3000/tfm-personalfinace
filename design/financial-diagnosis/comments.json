@@ -1,0 +1,243 @@
+{
+  "version": 1,
+  "comments": [
+    {
+      "id": "4jsy1zdn",
+      "file": "02-salud-score.html",
+      "selector": "#contenido > section:nth-of-type(2)",
+      "excerpt": "Fondo de emergencia Atención 1.8 meses Faltan S/ 3,660 para cubrir 3 meses esenciales. Endeudamiento Sano 22% Cuotas por debajo del límite prudente de 30%. Tasa de ahorro Cerca 18% Ahorrar S/ 180 adicionales alcanza el 20% objetivo. Presupuesto cumplido Vigilar 84% Ocio explica la mayor desviación d",
+      "comment": "considerar los siguientes indicadores",
+      "createdAt": "2026-11-27T02:52:31.551Z",
+      "status": "resolved",
+      "sentAt": "2026-11-27T02:54:07.458Z",
+      "resolvedAt": "2026-11-27T02:55:22.859Z",
+      "screenshot": ".screenshots/4jsy1zdn.png",
+      "resolution": "Se amplió la sección a seis indicadores: flujo neto, liquidez y gastos variables junto a endeudamiento, ahorro y presupuesto."
+    },
+    {
+      "id": "pketmasd",
+      "file": "02-salud-score.html",
+      "selector": "#contenido > section:nth-of-type(2)",
+      "excerpt": "Fondo de emergencia Atención 1.8 meses Faltan S/ 3,660 para cubrir 3 meses esenciales. Endeudamiento Sano 22% Cuotas por debajo del límite prudente de 30%. Tasa de ahorro Cerca 18% Ahorrar S/ 180 adicionales alcanza el 20% objetivo. Presupuesto cumplido Vigilar 84% Ocio explica la mayor desviación d",
+      "comment": "Considerar tambien los siguientes indicadores",
+      "createdAt": "2026-11-27T02:53:24.701Z",
+      "status": "resolved",
+      "sentAt": "2026-11-27T02:54:07.458Z",
+      "resolvedAt": "2026-11-27T02:55:22.859Z",
+      "screenshot": ".screenshots/pketmasd.png",
+      "resolution": "Se amplió la sección a seis indicadores: flujo neto, liquidez y gastos variables junto a endeudamiento, ahorro y presupuesto."
+    },
+    {
+      "id": "s5v0bme5",
+      "file": "02-salud-score.html",
+      "selector": "#contenido > div:nth-of-type(1) > section:nth-of-type(1) > svg",
+      "excerpt": "Gasto semanal esencial y variable El gasto variable aumenta cada semana y llega a S/ 460 en la cuarta semana, mientras el gasto esencial se mantiene cerca de S/ 800. S/ 0S/ 750S/ 1,125 Semana 1 Semana 2 Semana 3 Semana 4S/ 460 Proyección",
+      "comment": "Como analista financiero, evaluar la adicion del flujo neto o saldo en grafico lineal. asi como la proyeccion 30 dias adicionales al presente. En las proyecciones considerar lo optimo, medio y malo.",
+      "createdAt": "2026-11-27T03:01:15.743Z",
+      "status": "resolved",
+      "sentAt": "2026-11-27T03:01:15.904Z",
+      "resolvedAt": "2026-11-27T03:03:38.020Z",
+      "resolution": "Se reemplazó el gráfico semanal por barras de flujo neto y una línea de saldo con proyección ilustrativa a 30 días en escenarios óptimo, medio y malo."
+    },
+    {
+      "id": "o452s90p",
+      "file": "02-salud-score.html",
+      "selector": "#contenido > section:nth-of-type(2)",
+      "excerpt": "Flujo neto Positivo +S/ 2,450 ▲ 12% vs. octubre; superávit disponible para metas. Liquidez Atención 1.8 meses Meta mínima: 3 meses; faltan S/ 3,660 para el fondo esencial. Gastos variables Alto +24% Sobre el promedio trimestral; ocio concentra la mayor desviación. Endeudamiento Sano 22% Cuotas por d",
+      "comment": "Como UX y analista financiero, el tanaño de las cards es el adecuado o se puede compactar",
+      "createdAt": "2026-11-27T03:06:50.853Z",
+      "status": "resolved",
+      "sentAt": "2026-11-27T03:06:50.859Z",
+      "resolvedAt": "2026-11-27T03:07:12.143Z",
+      "resolution": "Se compactaron las seis cards de indicadores reduciendo padding, altura de medidores, separaciones y tipografía de valores sin sacrificar legibilidad."
+    },
+    {
+      "id": "uuv8zas0",
+      "file": "02-salud-score.html",
+      "selector": "#contenido > section:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(2)",
+      "excerpt": "INGRESOS S/ 8,900 GASTOS S/ 6,450 FLUJO NETO +S/ 2,450",
+      "comment": "Como analista financiero y teniendo en cuenta las cards de abajo Flujo Neto, Liquidez, Gastos variables,etc. sigue siendo recomendable contar con estos datos?",
+      "createdAt": "2026-11-27T03:09:28.225Z",
+      "status": "resolved",
+      "sentAt": "2026-11-27T03:09:28.232Z",
+      "resolvedAt": "2026-11-27T03:09:54.717Z",
+      "resolution": "Se eliminó la duplicación de flujo neto y gastos totales en el hero, reemplazándolos por contexto complementario: ingresos, gasto esencial y gasto variable."
+    },
+    {
+      "id": "ba89cdwj",
+      "file": "02-salud-score.html",
+      "selector": "#contenido > div:nth-of-type(1) > section:nth-of-type(1) > svg",
+      "excerpt": "Flujo neto semanal y proyección de saldo a 30 días Las barras muestran flujo neto semanal real entre S/ 540 y S/ 720. La línea violeta muestra el saldo real hasta S/ 14,200. Desde hoy se proyectan tres escenarios a 30 días: óptimo S/ 15,600, medio S/ 14,950 y malo S/ 13,950. Proyección 30 días Saldo",
+      "comment": "Como analista financiero, es mejor contar con el grafico de flujo neto o uno de ingresos/gastos?",
+      "createdAt": "2026-11-27T03:17:34.113Z",
+      "status": "resolved",
+      "sentAt": "2026-11-27T03:17:34.120Z",
+      "resolvedAt": "2026-11-27T03:18:46.341Z",
+      "resolution": "Se reemplazaron las barras de flujo neto por barras comparativas de ingresos y gastos semanales; el saldo y los escenarios proyectados se mantienen como líneas."
+    },
+    {
+      "id": "8zae0jtz",
+      "file": "02-salud-score.html",
+      "selector": "#contenido > div:nth-of-type(1) > section:nth-of-type(1) > svg",
+      "excerpt": "Ingresos y gastos semanales con proyección de saldo a 30 días Las barras comparan ingresos y gastos por semana; en conjunto suman S/ 8,900 de ingresos y S/ 6,450 de gastos. La línea violeta muestra el saldo real hasta S/ 14,200. Desde hoy se proyectan tres escenarios a 30 días: óptimo S/ 15,600, med",
+      "comment": "Es posible contar la proyeccion de ingresos/gastos?",
+      "createdAt": "2026-11-27T03:21:33.821Z",
+      "status": "resolved",
+      "sentAt": "2026-11-27T03:21:33.831Z",
+      "resolvedAt": "2026-11-27T03:23:35.703Z",
+      "resolution": "Se añadió una banda de escenarios con ingresos, gastos, flujo neto y saldo proyectados a 30 días; además se recalibraron las líneas para mantener coherencia aritmética."
+    },
+    {
+      "id": "m49zrjns",
+      "file": "02-salud-score.html",
+      "selector": "body > div",
+      "excerpt": "TF TFM Finanzas Salud financiera Movimientos Presupuestos Metas Reportes Datos de demostración NOVIEMBRE 2026 · HOGAR · DATOS DE DEMOSTRACIÓN Tu salud financiera mejora cuando la liquidez deja de depender del freelance El índice general es bueno: hay superávit mensual y la deuda está controlada. La",
+      "comment": "Teniendo en cuenta que no se mezclan las monedas, como analista financiero se deberia de tener distintos dashboard por moneda?",
+      "createdAt": "2026-11-27T03:27:20.965Z",
+      "status": "resolved",
+      "sentAt": "2026-11-27T03:27:20.972Z",
+      "resolvedAt": "2026-11-27T03:28:06.467Z",
+      "resolution": "Se añadió selector PEN/USD y una nota de diagnóstico por moneda: la vista en soles no consolida monedas y USD se evalúa por separado."
+    },
+    {
+      "id": "5nfh4iq2",
+      "file": "02-salud-score.html",
+      "selector": "body > div > header > div:nth-of-type(2) > div",
+      "excerpt": "PEN USD",
+      "comment": "ok, si son dos tipos de moneda esta bien, si es mas de dos que cambie a un combo",
+      "createdAt": "2026-11-27T03:30:34.824Z",
+      "status": "resolved",
+      "sentAt": "2026-11-27T03:30:34.833Z",
+      "resolvedAt": "2026-11-27T03:31:19.528Z",
+      "resolution": "Se mantuvo el control segmentado porque la vista modela dos monedas y se documentó la regla UX: usar combo/select cuando existan tres o más."
+    },
+    {
+      "id": "xzmax0m2",
+      "file": "02-salud-score.html",
+      "selector": "#contenido > div:nth-of-type(1) > section:nth-of-type(1) > div:nth-of-type(4) > article:nth-of-type(1)",
+      "excerpt": "Óptimo Ingresos proyectados: S/ 9,300 Gastos proyectados: S/ 6,100 Flujo +S/ 3,200 · saldo S/ 17.4k",
+      "comment": "En estos card no indica el tiempo al que estan proyectados, ya en  10 dias es diferente de 20 o 30",
+      "createdAt": "2026-11-27T03:34:44.124Z",
+      "status": "resolved",
+      "sentAt": "2026-11-27T03:34:44.137Z",
+      "resolvedAt": "2026-11-27T03:35:33.520Z",
+      "resolution": "Se añadió una etiqueta visible “30 días” dentro de cada card de escenario para dejar claro el horizonte de proyección."
+    },
+    {
+      "id": "1po5bsai",
+      "file": "02-salud-score.html",
+      "selector": "#contenido > div:nth-of-type(1) > section:nth-of-type(1) > svg",
+      "excerpt": "Ingresos y gastos semanales con proyección de saldo a 30 días Las barras comparan ingresos y gastos por semana; en conjunto suman S/ 8,900 de ingresos y S/ 6,450 de gastos. La línea violeta muestra el saldo real hasta S/ 14,200. Desde hoy se proyectan tres escenarios a 30 días: óptimo S/ 17,400, med",
+      "comment": "El grafico lineal como su proyeccion debe mostrar la cantidad cuando se aproxima con el puntero del mouse",
+      "createdAt": "2026-11-27T03:37:34.107Z",
+      "status": "resolved",
+      "sentAt": "2026-11-27T03:37:34.117Z",
+      "resolvedAt": "2026-11-27T03:39:52.421Z",
+      "resolution": "Se añadió tooltip interactivo por puntero y foco en los puntos del saldo real y de los tres escenarios proyectados, con montos por horizonte."
+    },
+    {
+      "id": "dh6zlyaz",
+      "file": "02-salud-score.html",
+      "selector": "body > div",
+      "excerpt": "TF TFM Finanzas Salud financiera Movimientos Presupuestos Metas Reportes PEN USD Datos de demostración NOVIEMBRE 2026 · HOGAR · VISTA EN SOLES (PEN) · DATOS DE DEMOSTRACIÓN Tu salud financiera mejora cuando la liquidez deja de depender del freelance El índice general es bueno: hay superávit mensual",
+      "comment": "debido al crecimiento del panel de ingresos, gastos y saldo. Se debe reorganizar los demas paneles. Como UX ve la distribucion mas optima, ej. ingresos rigth, Distribucion de gastos ajustar y left, alertas left, accion botton",
+      "createdAt": "2026-11-27T03:47:31.720Z",
+      "status": "resolved",
+      "sentAt": "2026-11-27T03:47:31.727Z",
+      "resolvedAt": "2026-11-27T03:49:31.188Z",
+      "resolution": "Se reorganizó el dashboard en dos columnas: ingresos/gastos/saldo y plan de acción a la derecha; distribución del gasto y alertas apiladas a la izquierda."
+    },
+    {
+      "id": "cuf31uoe",
+      "file": "02-salud-score.html",
+      "selector": "#contenido > div > div:nth-of-type(1) > section:nth-of-type(2)",
+      "excerpt": "Plan de acción secuenciado Ordenado para proteger liquidez antes de optimizar 4 pasos Automatizar S/ 500 al fondo de emergencia Impacto alto Programar la transferencia el día de pago evita competir con gastos variables. Crear automatización Hoy Poner pausa de 7 días al ocio S/ 180 estimado Una pausa",
+      "comment": "Ya que este es el ultimo panel no seria mejor que sea fit?",
+      "createdAt": "2026-11-27T03:51:24.839Z",
+      "status": "resolved",
+      "sentAt": "2026-11-27T03:51:24.846Z",
+      "resolvedAt": "2026-11-27T03:53:00.897Z",
+      "resolution": "Se movió el plan de acción a un panel final de ancho completo y sus pasos pasaron a una grilla 2×2 para aprovechar mejor el espacio."
+    },
+    {
+      "id": "70dujag3",
+      "file": "02-salud-score.html",
+      "selector": "body > div",
+      "excerpt": "TF TFM Finanzas Salud financiera Movimientos Presupuestos Metas Reportes PEN USD Datos de demostración NOVIEMBRE 2026 · HOGAR · VISTA EN SOLES (PEN) · DATOS DE DEMOSTRACIÓN Tu salud financiera mejora cuando la liquidez deja de depender del freelance El índice general es bueno: hay superávit mensual",
+      "comment": "Como UX, en movil, algunos paneles se ven muy grandes, compacta y optimiza",
+      "createdAt": "2026-11-27T04:08:31.253Z",
+      "status": "resolved",
+      "sentAt": "2026-11-27T04:08:31.263Z",
+      "resolvedAt": "2026-11-27T04:13:50.931Z",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "resolution": "Se compactó la experiencia móvil a 390px: hero y score más pequeños, indicadores en dos columnas, paneles con menos padding, gráfico con scroll horizontal legible y corrección de overflow/wrapping."
+    },
+    {
+      "id": "pc4v9hbz",
+      "file": "02-salud-score.html",
+      "selector": "#contenido > div > div:nth-of-type(2) > section:nth-of-type(1)",
+      "excerpt": "Distribución del gasto Pastel por categoría del hogar S/ 6,450 gasto total Vivienda 35% S/ 2,258 Alimentación 24% S/ 1,548 Transporte 13% S/ 839 Salud 10% S/ 645 Ocio 9% S/ 580 Otros 9% S/ 580",
+      "comment": "En movil, Como UX, evalua este grafico con el grafico de barras horizontal.",
+      "createdAt": "2026-11-27T04:30:16.988Z",
+      "status": "resolved",
+      "sentAt": "2026-11-27T04:30:17.000Z",
+      "resolvedAt": "2026-11-27T04:31:39.592Z",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "resolution": "En móvil se reemplazó el pastel por barras horizontales con categoría, porcentaje y monto visibles; desktop conserva el pastel."
+    },
+    {
+      "id": "7xxy3p6h",
+      "file": "02-salud-score.html",
+      "selector": "#contenido > div > div:nth-of-type(1) > section",
+      "excerpt": "Ingresos, gastos y saldo proyectado Barras: ingresos vs. gastos semanales · líneas y tarjetas: saldo, ingresos y gastos proyectados Proyección ilustrativa Proyección 30 días Saldo acumulado S/ 12k S/ 13k S/ 14k S/ 15k S/ 16k S/ 17k S/ 18k Óptimo S/ 17.4k Medio S/ 16.55k Malo S/ 15.3k Ingresos vs. ga",
+      "comment": "En movil, este grafico se visualiza recortado. Como UX, el scroll horizontal es optimo",
+      "createdAt": "2026-11-27T04:39:08.849Z",
+      "status": "resolved",
+      "sentAt": "2026-11-27T04:39:08.858Z",
+      "resolvedAt": "2026-11-27T04:41:48.042Z",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "resolution": "Se eliminó el scroll horizontal en móvil y se añadió una versión compacta del gráfico diseñada para 390px, manteniendo el gráfico completo en desktop."
+    },
+    {
+      "id": "hkg3f8dm",
+      "file": "02-salud-score.html",
+      "selector": "#contenido > section:nth-of-type(1) > div:nth-of-type(2)",
+      "excerpt": "78 de 100 Índice de salud financiera Evaluación ponderada de liquidez, deuda, ahorro y disciplina presupuestal. 0–49 riesgo 50–69 frágil 70–84 bueno 85+ sólido",
+      "comment": "En tablet, Como UX optimiza los paneles",
+      "createdAt": "2026-11-27T04:49:03.431Z",
+      "status": "resolved",
+      "sentAt": "2026-11-27T04:49:03.440Z",
+      "resolvedAt": "2026-11-27T04:51:00.081Z",
+      "viewport": {
+        "width": 820,
+        "height": 1180
+      },
+      "resolution": "Se añadió una optimización específica para tablet: hero en dos columnas, indicadores en tres columnas, distribución/alertas lado a lado y cards sin estiramiento vertical innecesario."
+    },
+    {
+      "id": "pbjh5jag",
+      "file": "02-salud-score.html",
+      "selector": "#contenido > div > div:nth-of-type(2) > section:nth-of-type(2)",
+      "excerpt": "Alertas que explican el score Cada alerta indica severidad con texto y color ! CRÍTICAFondo de emergencia bajo Con gasto esencial de S/ 3,050 por mes, el colchón actual cubre solo 1.8 meses. ▲ ATENCIÓNOcio supera el ritmo previsto Va 31% sobre el promedio trimestral; equivale a S/ 286 de desviación.",
+      "comment": "Como UX, es mejor  que las alertas grandes sean colapsables?",
+      "createdAt": "2026-11-27T23:54:22.482Z",
+      "status": "resolved",
+      "sentAt": "2026-11-27T23:54:22.490Z",
+      "resolvedAt": "2026-11-27T23:58:46.028Z",
+      "viewport": {
+        "width": 820,
+        "height": 1180
+      },
+      "resolution": "Se convirtieron las alertas en elementos colapsables nativos: la crítica queda abierta por defecto y las demás compactas con chevron."
+    }
+  ]
+}

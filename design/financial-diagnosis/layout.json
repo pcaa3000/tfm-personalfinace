@@ -1,0 +1,17 @@
+{
+  "arrangement": "free",
+  "positions": {
+    "01-centro-diagnostico.html": {
+      "x": 0,
+      "y": 19
+    },
+    "02-salud-score.html": {
+      "x": 1539,
+      "y": 6
+    },
+    "03-semaforo-accionable.html": {
+      "x": 3056,
+      "y": 0
+    }
+  }
+}

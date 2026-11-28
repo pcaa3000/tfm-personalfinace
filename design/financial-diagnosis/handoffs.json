@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "chosen": "02-salud-score.html",
+  "handoffs": {
+    "02-salud-score.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-11-28T00:03:22.082Z",
+      "startedAt": null,
+      "implementedAt": "2026-11-28T02:07:39.780Z",
+      "note": "Implementación integrada en apps/web con datos reales, fallback honesto, responsive y accesibilidad verificados; preview dev activo.",
+      "previewUrl": "http://localhost:5173/#/salud"
+    }
+  }
+}
