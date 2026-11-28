@@ -13,6 +13,7 @@ export const en: TranslationShape = {
     movements: "Transactions",
     reports: "Reports",
     savings: "Savings",
+    health: "Health",
     ledger: "Ledger",
     management: "Manage",
     mainNav: "Main navigation",
@@ -694,6 +695,251 @@ export const en: TranslationShape = {
         cancel: "Cancel",
         save: "Save",
         saving: "Saving…",
+      },
+    },
+  },
+  diagnosis: {
+    title: "Financial health",
+    subtitle: "Diagnosis, indicators and action plan",
+    skipLink: "Skip to the diagnosis",
+    loading: "Loading diagnosis…",
+    errorBanner:
+      "Some diagnosis data could not be loaded. The view shows only the available information, without inventing figures.",
+    hero: {
+      eyebrow: "Financial diagnosis",
+      narrative: {
+        insufficient: {
+          headline:
+            "There is not enough data yet to diagnose your financial health",
+          lede:
+            "Record and confirm movements in this currency so the score can be computed; in the meantime, this view shows only what is available, without inventing figures.",
+        },
+        risk: {
+          headline:
+            "Your financial health is at risk and calls for immediate action",
+          lede:
+            "The overall score sits in the risk band. The indicators and the action plan show where to act first to protect your liquidity.",
+        },
+        fragile: {
+          headline:
+            "Your financial health is fragile: there is a base, but also gaps",
+          lede:
+            "The overall score sits in the fragile band. Attend to the indicators under watch and follow the action plan to consolidate what already works.",
+        },
+        good: {
+          headline:
+            "Your financial health is good, with room to keep improving",
+          lede:
+            "The overall score sits in the good band. The indicators show what is healthy and what would close the gap toward a solid score.",
+        },
+        solid: {
+          headline: "Your financial health is solid",
+          lede:
+            "The overall score sits in the solid band. Keep the discipline that brought you here and review the opportunities in the action plan.",
+        },
+      },
+      scoreCaption: "Financial health score",
+      scoreNote:
+        "Weighted assessment of liquidity, debt, savings and budget discipline.",
+      scoreTotal: "out of 100",
+      scaleAriaLabel: "Qualitative scale",
+      bands: {
+        risk: "risk",
+        fragile: "fragile",
+        good: "good",
+        solid: "solid",
+      },
+      insufficientScore: "Not enough data to compute the score.",
+      partialScoreNote:
+        "Partial assessment: data is missing for some indicators.",
+      currencyNoteLead: "Per-currency diagnosis:",
+      currencyNoteBody:
+        "this view does not consolidate soles or dollars; each currency is evaluated separately to avoid mixing exchange-rate risk.",
+      currencyControlAriaLabel: "Select the diagnosis currency",
+      factsAriaLabel: "Monetary context of the month",
+      facts: {
+        income: "Income",
+        essential: "Essential spending",
+        variable: "Variable spending",
+      },
+    },
+    indicators: {
+      sectionAriaLabel: "Six financial health indicators",
+      titles: {
+        netFlow: "Net flow",
+        liquidity: "Liquidity",
+        variableExpenses: "Variable expenses",
+        debt: "Indebtedness",
+        savingsRate: "Savings rate",
+        budgetDiscipline: "Budget adherence",
+      },
+      status: {
+        ok: "Healthy",
+        warn: "Watch",
+        bad: "High",
+        unknown: "No data",
+      },
+      notes: {
+        netFlow: "Surplus or deficit of the current month.",
+        liquidity: "Minimum target: 3 months of essential spending covered.",
+        variableExpenses: "Discretionary share of confirmed monthly spending.",
+        debt: "Monthly installments against the prudent limit of 30% of income.",
+        savingsRate: "Observed rate against the 20% target.",
+        budgetDiscipline: "Monthly budget adherence.",
+      },
+      insufficientValue: "—",
+      insufficientNote:
+        "There is not enough data yet to evaluate this indicator.",
+    },
+    projection: {
+      title: "Income, expenses and projected balance",
+      hint: "Bars: weekly income vs. expenses · lines and cards: projected balance, income and expenses",
+      tag: "Illustrative projection",
+      statisticalNote:
+        "Optimal=p90, Medium=p50 and Bad=p20: statistical bands, not certainties.",
+      loadingLabel: "Loading projection…",
+      errorTitle: "The projection could not be loaded.",
+      emptyTitle: "Not enough movements to project the balance.",
+      emptyBody:
+        "When enough confirmed data exists, this view will show the balance and its scenarios.",
+      insufficientScenariosTitle: "Balance projection unavailable",
+      insufficientScenariosBody:
+        "The three complete statistical bands or the current balance are missing; no partial scenarios or invented figures are shown.",
+      insufficientDrivers:
+        "Weekly income and expense series unavailable; no bars are shown to avoid inventing data.",
+      chartAriaLabel:
+        "Weekly income and expenses with a 30-day balance projection",
+      currentBalanceLabel: "Current balance",
+      projectionLabel: "30-day projection",
+      driverChartLabel: "Weekly income vs. expenses",
+      linesLegendLabel: "Lines legend",
+      barsLegendLabel: "Bars legend",
+      realBalanceLabel: "Real balance",
+      incomeLabel: "Income",
+      expenseLabel: "Expenses",
+      netFlowNote:
+        "Net flow stays in the cards; projections are illustrative.",
+      scenarioCardsAriaLabel: "30-day income and expense projection",
+      projectedIncomeLabel: "Projected income",
+      projectedExpenseLabel: "Projected expenses",
+      unavailableLabel: "Unavailable",
+      netFlowLabel: "Flow",
+      finalBalanceLabel: "final balance",
+      statisticalBandNoun: "statistical band",
+      scenarioNames: {
+        optimal: "Optimal",
+        medium: "Medium",
+        bad: "Bad",
+      },
+      horizonLabel: "{{days}} days",
+      chartDescDrivers: "The bars compare weekly income and expenses.",
+      chartDescNoDrivers:
+        "There is no sufficient weekly income and expense series.",
+      chartDescScenarios:
+        "The line starts at the current real balance {{currentBalance}}. From today, three scenarios are projected over 30 days: optimal {{optimal}}, medium {{medium}} and bad {{bad}}.",
+      mobileChartDescPrefix: "Compact version without horizontal scrolling.",
+      currentProbeLabel: "Current balance: {{balance}}",
+      scenarioProbeLabel:
+        "{{date}}, {{scenarioLabel}} scenario ({{sourceBand}}): balance {{balance}}",
+      driverBarLabel: "{{weekLabel}}: {{kindLabel}} {{amount}}",
+    },
+    distribution: {
+      title: "Expense distribution",
+      hint: "Household share by category",
+      emptyTitle: "No expenses recorded in the period.",
+      emptyBody:
+        "When confirmed expenses exist, this view will show how they are split by category.",
+      insufficientTitle: "The expense distribution could not be computed.",
+      insufficientBody:
+        "Real expense-by-category data is missing; no invented percentages or amounts are shown.",
+      totalCaption: "total expenses",
+      donutChartLabel: "Expense distribution pie by category",
+      legendAriaLabel: "Category legend with amounts and percentages",
+      barsAriaLabel: "Expense distribution in horizontal bars",
+      donutSlice: "{{label}} {{percent}} ({{amount}})",
+      donutDescription:
+        "Total expenses {{total}}. Distribution by category: {{slices}}.",
+    },
+    alerts: {
+      title: "Alerts that explain the score",
+      hint: "Each alert shows severity with text and color; expand it to see the detail",
+      emptyTitle: "No alerts in this period.",
+      emptyBody:
+        "No anomalies or at-risk indicators were detected with the available confirmed data.",
+      severity: {
+        critical: "Critical",
+        attention: "Warning",
+        opportunity: "Opportunity",
+      },
+      indicatorLabels: {
+        net_flow_deficit: "Net flow",
+        liquidity_below_safe_floor: "Liquidity",
+      },
+      detail: {
+        default:
+          "Review this movement to understand its impact on your financial health.",
+        net_flow_deficit:
+          "The month's net flow is negative: confirmed expenses exceed income.",
+        liquidity_below_safe_floor:
+          "The liquidity cushion covers less than the target months of essential spending.",
+        spending_spike:
+          "An unusually high expense was detected compared to your usual pace.",
+        duplicate_charge:
+          "Two very similar charges were detected that could be a duplicate.",
+        subscription_price_increase:
+          "The amount of this subscription increased compared to previous charges.",
+      },
+      detailAmount: "Amount: {{amount}}.",
+      detailDate: "Date: {{date}}.",
+    },
+    plan: {
+      title: "Sequenced action plan",
+      hint: "Ordered to protect liquidity before optimizing",
+      emptyTitle: "No action plan available.",
+      emptyBody:
+        "The indicators do not yet produce actionable steps from real data; this panel stays empty without inventing recommendations.",
+      listAriaLabel: "Action plan steps",
+      stepCountOne: "1 step",
+      stepCountOther: "{{count}} steps",
+      impact: {
+        high: "High impact",
+        medium: "Medium impact",
+        low: "Low impact",
+      },
+      horizon: {
+        today: "Today",
+        this_week: "This week",
+        this_month: "This month",
+      },
+      impactWithAmount: "{{impactLabel}} · {{amount}}",
+      steps: {
+        protectLiquidity: {
+          titleWithoutAmount: "Protect the emergency fund",
+          titleWithAmount: "Automate {{amount}} to the emergency fund",
+          explanation:
+            "Liquidity is the budget's first line of defense; close this gap before optimizing other goals.",
+          actionLabel: "Protect liquidity",
+        },
+        reduceDebt: {
+          titleWithoutAmount: "Pay down the prioritized debt",
+          titleWithAmount: "Allocate {{amount}} to the prioritized debt",
+          explanation:
+            "Reducing committed installments frees monthly flow and lowers the pressure on liquidity.",
+          actionLabel: "Review debt",
+        },
+        increaseSavings: {
+          title: "Increase the savings rate",
+          explanation:
+            "Observed savings are below target; increasing contributions improves financial resilience.",
+          actionLabel: "Adjust savings",
+        },
+        reviewAvoidableExpenses: {
+          titleWithoutAmount: "Review avoidable expenses",
+          titleWithAmount: "Review avoidable expenses worth {{amount}}",
+          explanation:
+            "The detected avoidable charges can become savings without affecting essential needs.",
+          actionLabel: "Review expenses",
+        },
       },
     },
   },

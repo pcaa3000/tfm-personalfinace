@@ -1,7 +1,8 @@
 import { ButtonBase, Fab, Paper, Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
 
-import { navigateToSavings } from "../reports/route";
+import { HealthIcon } from "../diagnosis/icons";
+import { navigateToDiagnosis, navigateToSavings } from "../reports/route";
 import {
   ChartIcon,
   CoinIcon,
@@ -22,8 +23,11 @@ interface Props {
   /** savings-plan T5: navigates to '#/ahorro' (defaults to the shared
    * hash helper when omitted). */
   onNavigateSavings?: () => void;
+  /** financial-diagnosis T1 (S12): navigates to '#/salud' (same
+   * shared-hash-helper fallback as savings). */
+  onNavigateDiagnosis?: () => void;
   /** Nav item rendered as current; defaults to the ledger panel. */
-  active?: "panel" | "reports" | "savings";
+  active?: "panel" | "reports" | "savings" | "diagnosis";
 }
 
 /**
@@ -35,6 +39,7 @@ export function MobileNav({
   onNewMovement,
   onNavigateReports,
   onNavigateSavings,
+  onNavigateDiagnosis,
   active = "panel",
 }: Props) {
   const { t } = useTranslation();
@@ -114,6 +119,16 @@ export function MobileNav({
           t("nav.savings"),
           active === "savings",
           onNavigateSavings ?? navigateToSavings,
+        )}
+        {/* financial-diagnosis T1 (S12): fifth tab — the least
+            disruptive option, since removing the redundant
+            'Movimientos' twin would change existing navigation
+            behaviour. 'Salud' is short enough for the compact pill. */}
+        {item(
+          <HealthIcon sx={{ fontSize: 20 }} />,
+          t("nav.health"),
+          active === "diagnosis",
+          onNavigateDiagnosis ?? navigateToDiagnosis,
         )}
       </Paper>
       {onNewMovement ? <Fab

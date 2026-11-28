@@ -9,6 +9,7 @@ export const es = {
     movements: "Movimientos",
     reports: "Reportes",
     savings: "Ahorro",
+    health: "Salud",
     ledger: "Libro",
     management: "Gestión",
     mainNav: "Navegación principal",
@@ -692,6 +693,251 @@ export const es = {
         cancel: "Cancelar",
         save: "Guardar",
         saving: "Guardando…",
+      },
+    },
+  },
+  diagnosis: {
+    title: "Salud financiera",
+    subtitle: "Diagnóstico, indicadores y plan de acción",
+    skipLink: "Saltar al diagnóstico",
+    loading: "Cargando diagnóstico…",
+    errorBanner:
+      "No se pudieron cargar algunos datos del diagnóstico. La vista muestra solo la información disponible, sin inventar cifras.",
+    hero: {
+      eyebrow: "Diagnóstico financiero",
+      narrative: {
+        insufficient: {
+          headline:
+            "Todavía no hay datos suficientes para diagnosticar tu salud financiera",
+          lede:
+            "Registra y confirma movimientos en esta moneda para que el índice pueda calcularse; mientras tanto, esta vista muestra solo lo disponible, sin inventar cifras.",
+        },
+        risk: {
+          headline:
+            "Tu salud financiera está en riesgo y pide acción inmediata",
+          lede:
+            "El índice general se ubica en la banda de riesgo. Los indicadores y el plan de acción muestran dónde actuar primero para proteger tu liquidez.",
+        },
+        fragile: {
+          headline:
+            "Tu salud financiera es frágil: hay una base, pero también brechas",
+          lede:
+            "El índice general se ubica en la banda frágil. Atiende los indicadores en vigilancia y sigue el plan de acción para consolidar lo que ya funciona.",
+        },
+        good: {
+          headline:
+            "Tu salud financiera es buena, con margen para seguir mejorando",
+          lede:
+            "El índice general se ubica en la banda buena. Los indicadores muestran qué está sano y qué cerraría la brecha hacia un índice sólido.",
+        },
+        solid: {
+          headline: "Tu salud financiera es sólida",
+          lede:
+            "El índice general se ubica en la banda sólida. Mantén la disciplina que te trajo hasta aquí y revisa las oportunidades del plan de acción.",
+        },
+      },
+      scoreCaption: "Índice de salud financiera",
+      scoreNote:
+        "Evaluación ponderada de liquidez, deuda, ahorro y disciplina presupuestal.",
+      scoreTotal: "de 100",
+      scaleAriaLabel: "Escala cualitativa",
+      bands: {
+        risk: "riesgo",
+        fragile: "frágil",
+        good: "bueno",
+        solid: "sólido",
+      },
+      insufficientScore: "Datos insuficientes para calcular el índice.",
+      partialScoreNote:
+        "Evaluación parcial: faltan datos de algunos indicadores.",
+      currencyNoteLead: "Diagnóstico por moneda:",
+      currencyNoteBody:
+        "esta vista no consolida soles ni dólares; cada moneda se evalúa por separado para evitar mezclar riesgo cambiario.",
+      currencyControlAriaLabel: "Seleccionar moneda del diagnóstico",
+      factsAriaLabel: "Contexto monetario del mes",
+      facts: {
+        income: "Ingresos",
+        essential: "Gasto esencial",
+        variable: "Gasto variable",
+      },
+    },
+    indicators: {
+      sectionAriaLabel: "Seis indicadores de salud financiera",
+      titles: {
+        netFlow: "Flujo neto",
+        liquidity: "Liquidez",
+        variableExpenses: "Gastos variables",
+        debt: "Endeudamiento",
+        savingsRate: "Tasa de ahorro",
+        budgetDiscipline: "Presupuesto cumplido",
+      },
+      status: {
+        ok: "Sano",
+        warn: "Atención",
+        bad: "Alto",
+        unknown: "Sin datos",
+      },
+      notes: {
+        netFlow: "Superávit o déficit del mes en curso.",
+        liquidity: "Meta mínima: 3 meses de gasto esencial cubierto.",
+        variableExpenses: "Parte discrecional del gasto mensual confirmado.",
+        debt: "Cuotas mensuales frente al límite prudente de 30% del ingreso.",
+        savingsRate: "Tasa observada frente al 20% objetivo.",
+        budgetDiscipline: "Cumplimiento del presupuesto mensual.",
+      },
+      insufficientValue: "—",
+      insufficientNote:
+        "Aún no hay datos suficientes para evaluar este indicador.",
+    },
+    projection: {
+      title: "Ingresos, gastos y saldo proyectado",
+      hint: "Barras: ingresos vs. gastos semanales · líneas y tarjetas: saldo, ingresos y gastos proyectados",
+      tag: "Proyección ilustrativa",
+      statisticalNote:
+        "Óptimo=p90, Medio=p50 y Malo=p20: bandas estadísticas, no certezas.",
+      loadingLabel: "Cargando proyección…",
+      errorTitle: "No se pudo cargar la proyección.",
+      emptyTitle: "No hay movimientos suficientes para proyectar el saldo.",
+      emptyBody:
+        "Cuando existan datos confirmados suficientes, esta vista mostrará el saldo y sus escenarios.",
+      insufficientScenariosTitle: "Proyección de saldo no disponible",
+      insufficientScenariosBody:
+        "No existen las tres bandas estadísticas completas o falta el saldo actual; no se muestran escenarios parciales ni cifras inventadas.",
+      insufficientDrivers:
+        "Serie semanal de ingresos y gastos no disponible; no se muestran barras para evitar inventar datos.",
+      chartAriaLabel:
+        "Ingresos y gastos semanales con proyección de saldo a 30 días",
+      currentBalanceLabel: "Saldo actual",
+      projectionLabel: "Proyección 30 días",
+      driverChartLabel: "Ingresos vs. gastos semanales",
+      linesLegendLabel: "Leyenda de líneas",
+      barsLegendLabel: "Leyenda de barras",
+      realBalanceLabel: "Saldo real",
+      incomeLabel: "Ingresos",
+      expenseLabel: "Gastos",
+      netFlowNote:
+        "El flujo neto permanece en las cards; las proyecciones son ilustrativas.",
+      scenarioCardsAriaLabel: "Proyección de ingresos y gastos a 30 días",
+      projectedIncomeLabel: "Ingresos proyectados",
+      projectedExpenseLabel: "Gastos proyectados",
+      unavailableLabel: "No disponible",
+      netFlowLabel: "Flujo",
+      finalBalanceLabel: "saldo final",
+      statisticalBandNoun: "banda estadística",
+      scenarioNames: {
+        optimal: "Óptimo",
+        medium: "Medio",
+        bad: "Malo",
+      },
+      horizonLabel: "{{days}} días",
+      chartDescDrivers: "Las barras comparan ingresos y gastos por semana.",
+      chartDescNoDrivers:
+        "No hay serie semanal suficiente de ingresos y gastos.",
+      chartDescScenarios:
+        "La línea parte del saldo real actual {{currentBalance}}. Desde hoy se proyectan tres escenarios a 30 días: óptimo {{optimal}}, medio {{medium}} y malo {{bad}}.",
+      mobileChartDescPrefix: "Versión compacta sin scroll horizontal.",
+      currentProbeLabel: "Saldo actual: {{balance}}",
+      scenarioProbeLabel:
+        "{{date}}, escenario {{scenarioLabel}} ({{sourceBand}}): saldo {{balance}}",
+      driverBarLabel: "{{weekLabel}}: {{kindLabel}} {{amount}}",
+    },
+    distribution: {
+      title: "Distribución del gasto",
+      hint: "Participación por categoría del hogar",
+      emptyTitle: "Sin gastos registrados en el período.",
+      emptyBody:
+        "Cuando existan gastos confirmados, esta vista mostrará cómo se reparten por categoría.",
+      insufficientTitle: "No se pudo calcular la distribución del gasto.",
+      insufficientBody:
+        "Faltan datos reales de gastos por categoría; no se muestran porcentajes ni montos inventados.",
+      totalCaption: "gasto total",
+      donutChartLabel: "Pastel de distribución del gasto por categoría",
+      legendAriaLabel: "Leyenda de categorías con montos y porcentajes",
+      barsAriaLabel: "Distribución del gasto en barras horizontales",
+      donutSlice: "{{label}} {{percent}} ({{amount}})",
+      donutDescription:
+        "Gasto total {{total}}. Distribución por categoría: {{slices}}.",
+    },
+    alerts: {
+      title: "Alertas que explican el score",
+      hint: "Cada alerta indica severidad con texto y color; despliega para ver el detalle",
+      emptyTitle: "Sin alertas en este período.",
+      emptyBody:
+        "No se detectaron anomalías ni indicadores en zona de riesgo con los datos confirmados disponibles.",
+      severity: {
+        critical: "Crítica",
+        attention: "Atención",
+        opportunity: "Oportunidad",
+      },
+      indicatorLabels: {
+        net_flow_deficit: "Flujo neto",
+        liquidity_below_safe_floor: "Liquidez",
+      },
+      detail: {
+        default:
+          "Revisa este movimiento para entender su impacto en tu salud financiera.",
+        net_flow_deficit:
+          "El flujo neto del mes es negativo: los gastos confirmados superan los ingresos.",
+        liquidity_below_safe_floor:
+          "El colchón de liquidez cubre menos de la meta de meses de gasto esencial.",
+        spending_spike:
+          "Se detectó un gasto inusualmente alto frente a tu ritmo habitual.",
+        duplicate_charge:
+          "Se detectaron dos cargos muy similares que podrían ser un duplicado.",
+        subscription_price_increase:
+          "El monto de esta suscripción aumentó frente a cobros anteriores.",
+      },
+      detailAmount: "Monto: {{amount}}.",
+      detailDate: "Fecha: {{date}}.",
+    },
+    plan: {
+      title: "Plan de acción secuenciado",
+      hint: "Ordenado para proteger liquidez antes de optimizar",
+      emptyTitle: "Sin plan de acción disponible.",
+      emptyBody:
+        "Los indicadores aún no producen pasos accionables con datos reales; este panel se muestra vacío sin inventar recomendaciones.",
+      listAriaLabel: "Pasos del plan de acción",
+      stepCountOne: "1 paso",
+      stepCountOther: "{{count}} pasos",
+      impact: {
+        high: "Impacto alto",
+        medium: "Impacto medio",
+        low: "Impacto bajo",
+      },
+      horizon: {
+        today: "Hoy",
+        this_week: "Esta semana",
+        this_month: "Este mes",
+      },
+      impactWithAmount: "{{impactLabel}} · {{amount}}",
+      steps: {
+        protectLiquidity: {
+          titleWithoutAmount: "Proteger el fondo de emergencia",
+          titleWithAmount: "Automatizar {{amount}} al fondo de emergencia",
+          explanation:
+            "La liquidez es la primera defensa del presupuesto; completa esta brecha antes de optimizar otros objetivos.",
+          actionLabel: "Proteger liquidez",
+        },
+        reduceDebt: {
+          titleWithoutAmount: "Reducir la deuda priorizada",
+          titleWithAmount: "Destinar {{amount}} a la deuda priorizada",
+          explanation:
+            "Reducir las cuotas comprometidas libera flujo mensual y disminuye la presión sobre la liquidez.",
+          actionLabel: "Revisar deuda",
+        },
+        increaseSavings: {
+          title: "Aumentar la tasa de ahorro",
+          explanation:
+            "El ahorro observado está por debajo del objetivo; aumentar aportaciones mejora la resiliencia financiera.",
+          actionLabel: "Ajustar ahorro",
+        },
+        reviewAvoidableExpenses: {
+          titleWithoutAmount: "Revisar gastos evitables",
+          titleWithAmount: "Revisar gastos evitables por {{amount}}",
+          explanation:
+            "Los cargos evitables detectados pueden convertirse en ahorro sin afectar necesidades esenciales.",
+          actionLabel: "Revisar gastos",
+        },
       },
     },
   },

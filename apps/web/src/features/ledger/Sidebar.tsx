@@ -7,7 +7,8 @@ import {
 } from "@mui/material";
 import { useTranslation } from "react-i18next";
 
-import { navigateToSavings } from "../reports/route";
+import { HealthIcon } from "../diagnosis/icons";
+import { navigateToDiagnosis, navigateToSavings } from "../reports/route";
 import { BrandMark } from "./BrandMark";
 import { RailToggle, type ManagementSection } from "./TopBar";
 import {
@@ -70,8 +71,14 @@ interface Props {
    * predate the savings nav keep a working link.
    */
   onNavigateSavings?: () => void;
+  /**
+   * financial-diagnosis T1 (S12): navigates to '#/salud'. Optional —
+   * when omitted the item routes through the shared hash helper, same
+   * fallback pattern as the savings item.
+   */
+  onNavigateDiagnosis?: () => void;
   /** Nav item rendered as current; defaults to the ledger panel. */
-  active?: "panel" | "reports" | "savings";
+  active?: "panel" | "reports" | "savings" | "diagnosis";
 }
 
 interface NavItem {
@@ -96,6 +103,7 @@ export function Sidebar({
   onNavigateList,
   onNavigateReports,
   onNavigateSavings,
+  onNavigateDiagnosis,
   active = "panel",
 }: Props) {
   const { t } = useTranslation();
@@ -127,6 +135,13 @@ export function Sidebar({
       label: t("nav.savings"),
       current: active === "savings",
       onClick: onNavigateSavings ?? navigateToSavings,
+    },
+    {
+      key: "diagnosis",
+      icon: <HealthIcon fontSize="small" />,
+      label: t("nav.health"),
+      current: active === "diagnosis",
+      onClick: onNavigateDiagnosis ?? navigateToDiagnosis,
     },
   ];
 

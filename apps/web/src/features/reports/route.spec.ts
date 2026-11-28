@@ -5,8 +5,10 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import {
   currentAppRoute,
+  navigateToDiagnosis,
   navigateToPanel,
   navigateToReports,
+  navigateToSavings,
   useAppRoute,
 } from "./route";
 
@@ -30,6 +32,24 @@ describe("hash route (reports-monthly T7, S7)", () => {
 
     navigateToPanel();
     expect(currentAppRoute()).toBe("panel");
+  });
+
+  // financial-diagnosis T1 (S12): the health dashboard lives at the
+  // real '#/salud' hash route, consistent with the Spanish '#/ahorro'.
+  it("resolves 'diagnosis' for '#/salud' and navigates both ways", () => {
+    navigateToDiagnosis();
+    expect(window.location.hash).toBe("#/salud");
+    expect(currentAppRoute()).toBe("diagnosis");
+
+    navigateToPanel();
+    expect(currentAppRoute()).toBe("panel");
+  });
+
+  it("keeps the existing hashes resolving to their routes", () => {
+    navigateToSavings();
+    expect(currentAppRoute()).toBe("savings");
+    navigateToReports();
+    expect(currentAppRoute()).toBe("reports");
   });
 
   it("useAppRoute re-renders on hashchange", async () => {
