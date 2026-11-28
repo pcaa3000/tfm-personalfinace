@@ -354,9 +354,15 @@ interface ChartGeometry {
   readonly barWidth: number;
 }
 
+// T13 (L41): the driver band (title, bars, week labels) is shifted down
+// uniformly and the canvas grows by the same delta so the axis-row label
+// "Saldo actual" (plotBottom + 20) and the driver chart title are clearly
+// separated — desktop baseline gap 25px (was 7px, glyph boxes overlapping),
+// mobile 30px (was 18px, cramped). Every internal spacing of the band is
+// unchanged; no data or plotting behavior changes.
 const DESKTOP_GEOMETRY: ChartGeometry = {
   width: 680,
-  height: 340,
+  height: 358,
   plotTop: 34,
   plotBottom: 180,
   plotLeft: 52,
@@ -364,12 +370,12 @@ const DESKTOP_GEOMETRY: ChartGeometry = {
   currentX: 82,
   projectionStartX: 168,
   projectionLabelY: 22,
-  barTop: 218,
-  barBottom: 278,
+  barTop: 236,
+  barBottom: 296,
   barLeft: 66,
   barRight: 646,
-  barTitleY: 207,
-  barLabelY: 304,
+  barTitleY: 225,
+  barLabelY: 322,
   axisFontSize: 11,
   valueFontSize: 10,
   barWidth: 12,
@@ -377,7 +383,7 @@ const DESKTOP_GEOMETRY: ChartGeometry = {
 
 const MOBILE_GEOMETRY: ChartGeometry = {
   width: 340,
-  height: 310,
+  height: 322,
   plotTop: 32,
   plotBottom: 132,
   plotLeft: 32,
@@ -385,12 +391,12 @@ const MOBILE_GEOMETRY: ChartGeometry = {
   currentX: 44,
   projectionStartX: 148,
   projectionLabelY: 16,
-  barTop: 200,
-  barBottom: 260,
+  barTop: 212,
+  barBottom: 272,
   barLeft: 34,
   barRight: 326,
-  barTitleY: 170,
-  barLabelY: 278,
+  barTitleY: 182,
+  barLabelY: 290,
   axisFontSize: 10,
   valueFontSize: 9,
   barWidth: 7,
@@ -1224,7 +1230,9 @@ function DriverOnlyChart({
 }) {
   const theme = useTheme();
   const geometry = compact ? MOBILE_GEOMETRY : DESKTOP_GEOMETRY;
-  const viewBox = compact ? "0 160 340 150" : "0 190 680 150";
+  // T13: the crop window shifts down by the same delta as the driver
+  // band so the driver-only variant keeps its original framing.
+  const viewBox = compact ? "0 172 340 150" : "0 208 680 150";
   return (
     <Box
       component="svg"

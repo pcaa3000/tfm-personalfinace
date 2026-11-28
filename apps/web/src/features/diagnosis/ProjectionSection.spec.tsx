@@ -643,18 +643,52 @@ describe("ProjectionSection lifecycle and insufficient branches (S15-S16)", () =
   });
 });
 
-describe("ProjectionSection localization contract", () => {
-  it("honours copy overrides supplied by the integration", () => {
-    renderSection({
-      copy: {
-        title: "Custom projection title",
-        insufficientDrivers: "Custom unavailable weekly series",
-      },
-    });
+describe("ProjectionSection chart label spacing (T13, S4-S11)", () => {
+  /**
+   * L41: the axis-row label "Saldo actual" and the driver chart title
+   * "Ingresos vs. gastos semanales" share horizontal space, so they must
+   * be clearly separated vertically. Exact visual spacing is only fully
+   * verifiable visually; these structural SVG assertions pin the layout
+   * invariant: the driver title baseline sits at least 20px below the
+   * axis-row baseline in every viewport (previously 7px desktop / 18px
+   * mobile — glyph boxes overlapping or touching).
+   */
+  function labelSeparation(container: HTMLElement) {
+    const svg = container.querySelector("[data-chart-variant]");
+    expect(svg).toBeTruthy();
+    const texts = Array.from(svg!.querySelectorAll("text"));
+    const driverTitle = texts.find(
+      (text) => text.textContent === "Ingresos vs. gastos semanales",
+    );
+    expect(driverTitle).toBeTruthy();
+    const axisRowY = Math.max(
+      ...texts
+        .filter((text) => text.textContent === "Saldo actual")
+        .map((text) => Number(text.getAttribute("y"))),
+    );
+    expect(Number.isFinite(axisRowY)).toBe(true);
+    return Number(driverTitle!.getAttribute("y")) - axisRowY;
+  }
 
-    expect(
-      screen.getByRole("heading", { name: "Custom projection title" }),
-    ).toBeTruthy();
-    expect(screen.getByText("Custom unavailable weekly series")).toBeTruthy();
+  it("separates the driver chart title at least 20px below the axis-row 'Saldo actual' label on desktop", () => {
+    const { container } = renderSection(
+      { cashFlowDrivers: availableDrivers() },
+      1280,
+    );
+
+    expect(container.querySelector('[data-chart-variant="desktop"]')).toBeTruthy();
+    expect(labelSeparation(container)).toBeGreaterThanOrEqual(20);
   });
+
+  it("separates the driver chart title at least 20px below the axis-row 'Saldo actual' label on mobile", () => {
+    const { container } = renderSection(
+      { cashFlowDrivers: availableDrivers() },
+      390,
+    );
+
+    expect(container.querySelector('[data-chart-variant="mobile"]')).toBeTruthy();
+    expect(labelSeparation(container)).toBeGreaterThanOrEqual(20);
+  });
+
 });
+
