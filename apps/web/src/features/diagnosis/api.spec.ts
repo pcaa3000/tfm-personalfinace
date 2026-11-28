@@ -8,6 +8,7 @@ import {
   fetchDiagnosisExpensesByCategory,
   fetchDiagnosisForecast,
   fetchDiagnosisGoals,
+  fetchDiagnosisMonthlyBalanceChange,
   fetchDiagnosisMonthlySavings,
   fetchDiagnosisOptimization,
   fetchDiagnosisRecurringFlows,
@@ -161,6 +162,36 @@ describe("diagnosis insights clients (financial-diagnosis T2, S13)", () => {
     ]);
   });
 
+  it("carries the additive zero-crossing evidence of the forecast contract (financial-diagnosis T17, S24)", async () => {
+    fetchMock.mockImplementationOnce(
+      async () =>
+        new Response(
+          JSON.stringify({
+            cached: false,
+            forecast: {
+              currency: "PEN",
+              zeroCrossing: {
+                band: "p50",
+                currency: "PEN",
+                date: "2026-12-01",
+                daysAhead: 16,
+              },
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+    );
+
+    const view = await fetchDiagnosisForecast({ currency: "PEN", horizonDays: 90 });
+
+    expect(view.forecast.zeroCrossing).toEqual({
+      band: "p50",
+      currency: "PEN",
+      date: "2026-12-01",
+      daysAhead: 16,
+    });
+  });
+
   it("uses the shared request auth path", async () => {
     const { setAccessTokenProvider } = await import("../ledger/api");
     setAccessTokenProvider(async () => "token-abc");
@@ -172,5 +203,47 @@ describe("diagnosis insights clients (financial-diagnosis T2, S13)", () => {
     } finally {
       setAccessTokenProvider(null);
     }
+  });
+});
+
+describe("diagnosis monthly-balance-change client (financial-diagnosis T17, S24)", () => {
+  it("fetches the previous complete month balance change scoped to exactly one currency, without a year/month query — the backend resolves the period", async () => {
+    await fetchDiagnosisMonthlyBalanceChange({ currency: "USD" });
+
+    expect(calledUrl()).toBe(
+      "/api/v1/reports/monthly-balance-change?currency=USD",
+    );
+  });
+
+  it("returns the typed payload with decimal strings, the signed difference and the resolved closed period", async () => {
+    fetchMock.mockImplementationOnce(
+      async () =>
+        new Response(
+          JSON.stringify({
+            period: {
+              from: "2026-10-01",
+              to: "2026-10-31",
+              currency: "PEN",
+              periodStatus: "closed",
+            },
+            openingBalance: "3000.00",
+            closingBalance: "2650.00",
+            difference: "-350.00",
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+    );
+
+    const view = await fetchDiagnosisMonthlyBalanceChange({ currency: "PEN" });
+
+    expect(view.period).toEqual({
+      from: "2026-10-01",
+      to: "2026-10-31",
+      currency: "PEN",
+      periodStatus: "closed",
+    });
+    expect(view.openingBalance).toBe("3000.00");
+    expect(view.closingBalance).toBe("2650.00");
+    expect(view.difference).toBe("-350.00");
   });
 });

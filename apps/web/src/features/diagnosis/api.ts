@@ -3,7 +3,7 @@ import type { BalanceItemView } from "../ledger/types";
 import {
   fetchForecast,
   type ForecastQuery,
-  type ForecastResponse,
+  type ForecastView,
   type RecurringFlowGroupView,
 } from "../insights/api";
 import {
@@ -78,10 +78,78 @@ export function fetchDiagnosisGoals(): Promise<GoalView[]> {
 
 // --- Existing forecast read ------------------------------------------------
 
+/**
+ * Machine-readable first-zero evidence of the central projection
+ * (financial-diagnosis T17, S24, decision L61), mirroring the backend
+ * contract one-to-one: the first horizon day where p50 reaches zero or
+ * below. `daysAhead` is 0 when the start balance is already at or
+ * below zero (date is the snapshot date itself); null overall when the
+ * central projection never reaches zero inside the horizon — a
+ * crossing past the horizon end is never extrapolated. It is projection
+ * evidence, never a claim that the real balance hit zero.
+ */
+export interface DiagnosisForecastZeroCrossingView {
+  readonly band: "p50";
+  readonly currency: string;
+  readonly date: string;
+  readonly daysAhead: number;
+}
+
+/** Forecast view plus the additive zero-crossing evidence (T17). */
+export interface DiagnosisForecastView extends ForecastView {
+  readonly zeroCrossing: DiagnosisForecastZeroCrossingView | null;
+}
+
+/** Response envelope with the additive zero-crossing contract. */
+export interface DiagnosisForecastResponse {
+  readonly cached: boolean;
+  readonly forecast: DiagnosisForecastView;
+}
+
+/**
+ * `GET /api/v1/insights/forecast?currency&horizonDays`. The backend
+ * horizon supports 30/60/90 days; the zero-crossing evidence rides the
+ * same additive payload. The wire type is a verified superset of the
+ * base insights client, so the cast only narrows the additive field.
+ */
 export function fetchDiagnosisForecast(
   query: ForecastQuery,
-): Promise<ForecastResponse> {
-  return fetchForecast(query);
+): Promise<DiagnosisForecastResponse> {
+  return fetchForecast(query) as Promise<DiagnosisForecastResponse>;
+}
+
+// --- GET /reports/monthly-balance-change (financial-diagnosis T17, S24) -------
+
+/**
+ * Balance-change evidence of the previous complete calendar month,
+ * mirroring the backend view one-to-one: the opening balance at the
+ * start of the month, the closing balance at its inclusive end and the
+ * signed difference `closing − opening` — a strictly negative
+ * difference means the month closed worse than it started. One
+ * currency per request, never consolidated (INV-DIN-02/06); amounts
+ * are decimal strings (INV-DIN-03). A currency without accounts or
+ * movements reports exact zeros — the arithmetic truth of an empty
+ * ledger, never a fabricated figure.
+ */
+export interface DiagnosisMonthlyBalanceChangeView {
+  readonly period: ReportPeriod;
+  readonly openingBalance: string;
+  readonly closingBalance: string;
+  readonly difference: string; // closing − opening, signed
+}
+
+/**
+ * `GET /api/v1/reports/monthly-balance-change?currency` — the backend
+ * resolves the previous complete calendar month itself, so the query
+ * carries exactly one currency and no year/month.
+ */
+export function fetchDiagnosisMonthlyBalanceChange(query: {
+  readonly currency: string;
+}): Promise<DiagnosisMonthlyBalanceChangeView> {
+  const params = new URLSearchParams({ currency: query.currency });
+  return request<DiagnosisMonthlyBalanceChangeView>(
+    `/reports/monthly-balance-change?${params.toString()}`,
+  );
 }
 
 // --- GET /reports/weekly-cash-flow (financial-diagnosis T12, S18) ------------

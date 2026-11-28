@@ -1,4 +1,3 @@
-import type { ForecastResponse } from "../insights/api";
 import type { BalanceItemView } from "../ledger/types";
 import type {
   AvoidableExpensesView,
@@ -11,6 +10,8 @@ import type { GoalView, SavingsSummaryView } from "../savings/api";
 import type {
   DiagnosisAnomaliesView,
   DiagnosisAnomalyView,
+  DiagnosisForecastResponse,
+  DiagnosisMonthlyBalanceChangeView,
   DiagnosisOptimizationView,
   DiagnosisPriceIncreaseClassification,
   DiagnosisRecurringFlowsView,
@@ -80,6 +81,14 @@ export const VARIABLE_EXPENSE_HIGH_SHARE_PERCENT = 60;
  */
 export const SCORE_MINIMUM_COVERED_WEIGHT = 50;
 
+/**
+ * The artboard projection depth: exactly 30 days (S5). The forecast
+ * query horizon is longer (90 days, T17/S24) so the zero-crossing
+ * attention band is fully detectable; the chart series is sliced to
+ * this depth, never lengthened.
+ */
+export const DIAGNOSIS_PROJECTION_HORIZON_DAYS = 30;
+
 export type DiagnosisScoreBandKey =
   (typeof DIAGNOSIS_SCORE_BANDS)[number]["key"];
 
@@ -109,6 +118,7 @@ export const DIAGNOSIS_ENDPOINT_KEYS = [
   "recurringFlows",
   "anomalies",
   "weeklyCashFlow",
+  "monthlyBalanceChange",
 ] as const;
 
 export type DiagnosisEndpointKey = (typeof DIAGNOSIS_ENDPOINT_KEYS)[number];
@@ -127,7 +137,7 @@ export interface DiagnosisDerivationInput {
   readonly cashFlow?: DiagnosisSource<CashFlowReportView>;
   readonly balance?: DiagnosisSource<readonly BalanceItemView[]>;
   readonly expensesByCategory?: DiagnosisSource<ExpensesByCategoryView>;
-  readonly forecast?: DiagnosisSource<ForecastResponse>;
+  readonly forecast?: DiagnosisSource<DiagnosisForecastResponse>;
   readonly optimization?: DiagnosisSource<DiagnosisOptimizationView>;
   readonly avoidableExpenses?: DiagnosisSource<AvoidableExpensesView>;
   readonly savingsSummary?: DiagnosisSource<SavingsSummaryView>;
@@ -135,6 +145,7 @@ export interface DiagnosisDerivationInput {
   readonly recurringFlows?: DiagnosisSource<DiagnosisRecurringFlowsView>;
   readonly anomalies?: DiagnosisSource<DiagnosisAnomaliesView>;
   readonly weeklyCashFlow?: DiagnosisSource<DiagnosisWeeklyCashFlowView>;
+  readonly monthlyBalanceChange?: DiagnosisSource<DiagnosisMonthlyBalanceChangeView>;
 }
 
 // --- Output model consumed by T3–T7 -------------------------------------------
@@ -385,12 +396,46 @@ export interface DiagnosisVehicleInstallmentEvidence {
   readonly highThresholdPercent: string;
 }
 
+/**
+ * Month-closed-worse evidence preserved verbatim from the
+ * monthly-balance-change contract (financial-diagnosis T17, S24): the
+ * previous complete calendar month period, the opening/closing
+ * balances and the signed difference — present only when the
+ * difference is strictly negative, never fabricated when the endpoint
+ * is missing or inconclusive.
+ */
+export interface DiagnosisMonthClosedWorseEvidence {
+  readonly type: "month_closed_worse";
+  readonly period: { readonly from: string; readonly to: string };
+  readonly openingBalance: string;
+  readonly closingBalance: string;
+  readonly difference: string;
+}
+
+/**
+ * Projected zero-balance evidence preserved verbatim from the
+ * forecast zero-crossing contract (T17, S24, decision L61): the exact
+ * projection band the evidence is measured on (always the central
+ * p50), the first projected date at zero or below and the days ahead
+ * — 0 when the projection already starts at or below zero. It is
+ * statistical projection evidence, never a claim that the real
+ * balance hit zero.
+ */
+export interface DiagnosisProjectedZeroBalanceEvidence {
+  readonly type: "projected_zero_balance";
+  readonly band: "p50";
+  readonly date: string;
+  readonly daysAhead: number;
+}
+
 export type DiagnosisAlertEvidence =
   | DiagnosisDuplicateChargeEvidence
   | DiagnosisPriceIncreaseEvidence
   | DiagnosisSpendingSpikeEvidence
   | DiagnosisRestaurantDeliveryEvidence
-  | DiagnosisVehicleInstallmentEvidence;
+  | DiagnosisVehicleInstallmentEvidence
+  | DiagnosisMonthClosedWorseEvidence
+  | DiagnosisProjectedZeroBalanceEvidence;
 
 export interface DiagnosisAlert {
   readonly id: string;
@@ -967,7 +1012,7 @@ function deriveScore(
 }
 
 function deriveScenarios(
-  forecast: Resolved<ForecastResponse>,
+  forecast: Resolved<DiagnosisForecastResponse>,
 ): DiagnosisScenarios {
   if (forecast.status !== "ready" || !forecast.value) {
     return {
@@ -1008,7 +1053,12 @@ function deriveScenarios(
       }
       points.push({ date: day.date, balance });
     }
-    const finalPoint = points[points.length - 1];
+    // financial-diagnosis T17 (S5/S24): the forecast query horizon
+    // grew to 90 days so the zero-crossing evidence covers the whole
+    // attention band, but the artboard projection stays exactly 30
+    // days — the scenario series is sliced, never lengthened.
+    const projectedPoints = points.slice(0, DIAGNOSIS_PROJECTION_HORIZON_DAYS);
+    const finalPoint = projectedPoints[projectedPoints.length - 1];
     if (!finalPoint) {
       return {
         availability: "insufficient",
@@ -1019,7 +1069,7 @@ function deriveScenarios(
     items.push({
       key: mapping.key,
       sourceBand: mapping.sourceBand,
-      points,
+      points: projectedPoints,
       finalBalance: finalPoint.balance,
       projectedIncome: null,
       projectedExpense: null,
@@ -1231,9 +1281,65 @@ function compareAlertsByPriority(
   return 0;
 }
 
+/**
+ * The previous-complete-month severity of `month_closed_worse` (T17,
+ * S24): a backward-looking closed-month fact — attention, never
+ * critical. The L61 severity rule governs only the forward-looking
+ * low-balance projection.
+ *
+ * Projected zero-balance severity (decision L61): critical when the
+ * central p50 projection reaches zero in strictly less than 30 days
+ * (including 0 — already at or below zero), attention when it reaches
+ * zero within 90 days inclusive. Exactly 30 is not critical; exactly
+ * 90 is still attention. Beyond the 90-day horizon there is no alert.
+ */
+export const ZERO_CROSSING_CRITICAL_DAYS = 30;
+export const ZERO_CROSSING_ATTENTION_HORIZON_DAYS = 90;
+
+/**
+ * Structural validation of the untrusted zero-crossing wire evidence:
+ * exactly the central band, the scoped currency, a valid ISO calendar
+ * date and a non-negative integer daysAhead inside the attention
+ * horizon. Anything else degrades to an honest absence — never an
+ * extrapolated or fabricated crossing.
+ */
+function validZeroCrossing(
+  zeroCrossing: unknown,
+  currency: string,
+): { readonly band: "p50"; readonly date: string; readonly daysAhead: number } | null {
+  if (zeroCrossing === null || typeof zeroCrossing !== "object") {
+    return null;
+  }
+  const candidate = zeroCrossing as {
+    readonly band?: unknown;
+    readonly currency?: unknown;
+    readonly date?: unknown;
+    readonly daysAhead?: unknown;
+  };
+  if (
+    candidate.band !== "p50" ||
+    candidate.currency !== currency ||
+    !isValidIsoDay(candidate.date) ||
+    typeof candidate.daysAhead !== "number" ||
+    !Number.isInteger(candidate.daysAhead) ||
+    candidate.daysAhead < 0 ||
+    candidate.daysAhead > ZERO_CROSSING_ATTENTION_HORIZON_DAYS
+  ) {
+    return null;
+  }
+  return {
+    band: "p50",
+    date: candidate.date,
+    daysAhead: candidate.daysAhead,
+  };
+}
+
 function deriveAlerts(
   anomalies: Resolved<DiagnosisAnomaliesView>,
   indicators: Readonly<Record<DiagnosisIndicatorKey, DiagnosisIndicator>>,
+  forecast: Resolved<DiagnosisForecastResponse>,
+  monthlyBalanceChange: Resolved<DiagnosisMonthlyBalanceChangeView>,
+  currency: string,
 ): DiagnosisAlert[] {
   const alerts: DiagnosisAlert[] = [];
   const netFlow = indicators.netFlow;
@@ -1267,6 +1373,78 @@ function deriveAlerts(
       transactionIds: [],
       evidence: null,
     });
+  }
+  // financial-diagnosis T17 (S24): "mes cerró peor de lo que
+  // empezó" — the previous complete calendar month closed with a
+  // strictly negative signed difference. Backward-looking fact over a
+  // closed month, conceptually distinct from the in-progress net-flow
+  // deficit: both may coexist, the copy — not suppression — makes the
+  // distinction explicit.
+  if (monthlyBalanceChange.status === "ready" && monthlyBalanceChange.value) {
+    const view = monthlyBalanceChange.value;
+    const opening = decimal(view.openingBalance);
+    const closing = decimal(view.closingBalance);
+    const difference = decimal(view.difference);
+    if (
+      opening &&
+      closing &&
+      difference &&
+      compareDecimal(difference, decimalOfInteger(0)) < 0
+    ) {
+      alerts.push({
+        id: "indicator-month-closed-worse",
+        source: "indicator",
+        type: "month_closed_worse",
+        severity: "attention",
+        label: "El mes cerró peor de lo que empezó",
+        amount: view.difference,
+        date: view.period.to,
+        transactionIds: [],
+        evidence: {
+          type: "month_closed_worse",
+          period: { from: view.period.from, to: view.period.to },
+          openingBalance: view.openingBalance,
+          closingBalance: view.closingBalance,
+          difference: view.difference,
+        },
+      });
+    }
+  }
+  // financial-diagnosis T17 (S24, decision L61): low-balance
+  // projection alert from the forecast zero-crossing evidence — the
+  // first day the central p50 projection reaches zero or below.
+  // Critical strictly below 30 days ahead (0 included), attention up
+  // to 90 inclusive; absent when null, malformed, mismatched or
+  // beyond the horizon. It is a statistical projection — the copy
+  // never claims the real balance hit zero, and the forward-looking
+  // projection is never suppressed against the backward-looking
+  // net-flow deficit: the copy differentiates them.
+  if (forecast.status === "ready" && forecast.value) {
+    const crossing = validZeroCrossing(
+      forecast.value.forecast.zeroCrossing,
+      currency,
+    );
+    if (crossing !== null) {
+      alerts.push({
+        id: "indicator-projected-zero-balance",
+        source: "indicator",
+        type: "projected_zero_balance",
+        severity:
+          crossing.daysAhead < ZERO_CROSSING_CRITICAL_DAYS
+            ? "critical"
+            : "attention",
+        label: "Saldo proyectado hacia cero",
+        amount: null,
+        date: crossing.date,
+        transactionIds: [],
+        evidence: {
+          type: "projected_zero_balance",
+          band: crossing.band,
+          date: crossing.date,
+          daysAhead: crossing.daysAhead,
+        },
+      });
+    }
   }
   if (anomalies.status === "ready" && anomalies.value) {
     for (const [index, anomaly] of anomalies.value.anomalies.entries()) {
@@ -1526,6 +1704,11 @@ export function deriveDiagnosisViewModel(
     currency,
     (value) => value.period.currency,
   );
+  const monthlyBalanceChange = resolveObjectSource(
+    input.monthlyBalanceChange,
+    currency,
+    (value) => value.period.currency,
+  );
 
   const resolutions: Record<DiagnosisEndpointKey, Resolved<unknown>> = {
     monthlySavings,
@@ -1540,6 +1723,7 @@ export function deriveDiagnosisViewModel(
     recurringFlows,
     anomalies,
     weeklyCashFlow,
+    monthlyBalanceChange,
   };
   const sources = Object.fromEntries(
     DIAGNOSIS_ENDPOINT_KEYS.map((key) => [key, resolutions[key].status]),
@@ -1670,7 +1854,13 @@ export function deriveDiagnosisViewModel(
     distribution: deriveDistribution(expensesByCategory),
     savings: savingsFacts,
     recurringFlows: recurringFacts,
-    alerts: deriveAlerts(anomalies, indicators),
+    alerts: deriveAlerts(
+      anomalies,
+      indicators,
+      forecast,
+      monthlyBalanceChange,
+      currency,
+    ),
     actions,
   };
 }

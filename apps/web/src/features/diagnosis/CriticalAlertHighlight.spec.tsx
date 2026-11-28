@@ -330,3 +330,33 @@ describe("CriticalAlertHighlight vehicle burden detail (financial-diagnosis T16,
     expect(screen.getByRole("button", { name: "Revisar alertas" })).toBeTruthy();
   });
 });
+
+describe("CriticalAlertHighlight projected zero-balance detail (financial-diagnosis T17, S20/S24)", () => {
+  it("consumes the critical zero-crossing evidence in the principal detail without breaking the banner", () => {
+    const zeroCrossingCritical: DiagnosisAlert = {
+      id: "indicator-projected-zero-balance",
+      source: "indicator",
+      type: "projected_zero_balance",
+      severity: "critical",
+      label: "Saldo proyectado hacia cero",
+      amount: null,
+      date: "2026-12-01",
+      transactionIds: [],
+      evidence: {
+        type: "projected_zero_balance",
+        band: "p50",
+        date: "2026-12-01",
+        daysAhead: 12,
+      },
+    };
+    renderHighlight({ alerts: [zeroCrossingCritical] });
+
+    const banner = screen.getByRole("alert");
+    const detail = banner.querySelector('[data-part="critical-alert-detail"]');
+    expect(detail?.textContent).toContain("p50");
+    expect(detail?.textContent).toMatch(/01\/12\/2026/);
+    expect(detail?.textContent).toContain("12 días");
+    expect(banner.textContent).toContain("Crítica");
+    expect(screen.getByRole("button", { name: "Revisar alertas" })).toBeTruthy();
+  });
+});

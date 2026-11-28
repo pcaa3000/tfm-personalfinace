@@ -241,6 +241,18 @@ export function buildDiagnosisCopy(t: TFunction): DiagnosisCopy {
           `diagnosis.alerts.detailRich.vehicle_installment_${band}`,
           params,
         ),
+      monthClosedWorse: (params) =>
+        t("diagnosis.alerts.detailRich.month_closed_worse", params),
+      projectedZeroBalance: ({ date, daysAhead }) =>
+        daysAhead === 0
+          ? t("diagnosis.alerts.detailRich.projected_zero_balance_today", {
+              date,
+            })
+          : t("diagnosis.alerts.detailRich.projected_zero_balance", {
+              date,
+              daysAhead,
+              count: daysAhead,
+            }),
       categoryFragment: (category) =>
         t("diagnosis.alerts.detailCategory", { category }),
       fallbackBase: (type) =>
@@ -267,6 +279,10 @@ export function buildDiagnosisCopy(t: TFunction): DiagnosisCopy {
       liquidity_below_safe_floor: t(
         "diagnosis.alerts.indicatorLabels.liquidity_below_safe_floor",
       ),
+      month_closed_worse: t("diagnosis.alerts.indicatorLabels.month_closed_worse"),
+      projected_zero_balance: t(
+        "diagnosis.alerts.indicatorLabels.projected_zero_balance",
+      ),
     },
     detailText: alertDetailText,
   };
@@ -282,6 +298,10 @@ export function buildDiagnosisCopy(t: TFunction): DiagnosisCopy {
       net_flow_deficit: t("diagnosis.alerts.indicatorLabels.net_flow_deficit"),
       liquidity_below_safe_floor: t(
         "diagnosis.alerts.indicatorLabels.liquidity_below_safe_floor",
+      ),
+      month_closed_worse: t("diagnosis.alerts.indicatorLabels.month_closed_worse"),
+      projected_zero_balance: t(
+        "diagnosis.alerts.indicatorLabels.projected_zero_balance",
       ),
     },
   };

@@ -870,6 +870,8 @@ export const en: TranslationShape = {
       indicatorLabels: {
         net_flow_deficit: "Net flow",
         liquidity_below_safe_floor: "Liquidity",
+        month_closed_worse: "The month closed worse than it started",
+        projected_zero_balance: "Balance projected toward zero",
       },
       detail: {
         default:
@@ -888,6 +890,10 @@ export const en: TranslationShape = {
           "Restaurant or delivery spending represents a high share of the period's income.",
         vehicle_installment_income_ratio:
           "The vehicle installment represents a high share of income.",
+        month_closed_worse:
+          "The previous complete month closed with a lower balance than it started with.",
+        projected_zero_balance:
+          "The central projection (p50) reaches zero within the projected horizon.",
       },
       detailCategory: "Category: {{category}}.",
       detailRich: {
@@ -911,6 +917,14 @@ export const en: TranslationShape = {
           "The monthly installment of {{debtName}} ({{installment}}) represents {{ratioPercent}} of the average monthly income of the evaluated period ({{periodFrom}} to {{periodTo}}, total income {{income}}): it exceeds {{attentionThresholdPercent}} of income, the attention limit for a vehicle installment.",
         vehicle_installment_over_high:
           "The monthly installment of {{debtName}} ({{installment}}) represents {{ratioPercent}} of the average monthly income of the evaluated period ({{periodFrom}} to {{periodTo}}, total income {{income}}): it exceeds {{highThresholdPercent}} of income, a high-risk level for a vehicle installment.",
+        month_closed_worse:
+          "In the previous complete month, from {{periodFrom}} to {{periodTo}}, the balance moved from {{openingBalance}} to {{closingBalance}}: a difference of {{difference}}. Unlike the current month's net flow, this alert evaluates a month that already closed.",
+        projected_zero_balance_today:
+          "The central projection (p50) already starts from a balance at or below zero on {{date}}. This is the statistical projection basis, not a certainty that your real balance has reached zero.",
+        projected_zero_balance_one:
+          "According to the central projection (p50), the balance would reach zero or below on {{date}}, in {{daysAhead}} day. This is a statistical projection: it does not mean your real balance has reached zero.",
+        projected_zero_balance_other:
+          "According to the central projection (p50), the balance would reach zero or below on {{date}}, in {{daysAhead}} days. This is a statistical projection: it does not mean your real balance has reached zero.",
       },
       detailAmount: "Amount: {{amount}}.",
       detailDate: "Date: {{date}}.",

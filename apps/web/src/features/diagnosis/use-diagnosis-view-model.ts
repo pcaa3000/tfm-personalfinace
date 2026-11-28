@@ -9,6 +9,7 @@ import {
   fetchDiagnosisExpensesByCategory,
   fetchDiagnosisForecast,
   fetchDiagnosisGoals,
+  fetchDiagnosisMonthlyBalanceChange,
   fetchDiagnosisMonthlySavings,
   fetchDiagnosisOptimization,
   fetchDiagnosisRecurringFlows,
@@ -34,8 +35,17 @@ import {
  * instead of duplicated.
  */
 
-/** The artboard projection horizon: exactly 30 days (S5). */
+/**
+ * The artboard projection horizon rendered by the chart: exactly 30
+ * days (S5). The forecast request horizon is longer — 90 days — so
+ * the zero-crossing evidence covers the full low-balance attention
+ * band (financial-diagnosis T17, S24, decision L61: attention when
+ * the central projection reaches zero within <=90 days); the pure
+ * model slices the scenario series back to exactly 30 days, so the
+ * rendered projection never changes length.
+ */
 export const DIAGNOSIS_FORECAST_HORIZON_DAYS = 30;
+export const DIAGNOSIS_FORECAST_QUERY_HORIZON_DAYS = 90;
 
 /**
  * Maps a TanStack Query result onto the model's explicit source states.
@@ -132,12 +142,12 @@ export function useDiagnosisViewModel(args: {
       "insights",
       "forecast",
       currency,
-      DIAGNOSIS_FORECAST_HORIZON_DAYS,
+      DIAGNOSIS_FORECAST_QUERY_HORIZON_DAYS,
     ],
     queryFn: () =>
       fetchDiagnosisForecast({
         currency,
-        horizonDays: DIAGNOSIS_FORECAST_HORIZON_DAYS,
+        horizonDays: DIAGNOSIS_FORECAST_QUERY_HORIZON_DAYS,
       }),
     enabled,
   });
@@ -180,6 +190,16 @@ export function useDiagnosisViewModel(args: {
     queryFn: () => fetchDiagnosisWeeklyCashFlow(periodQuery),
     enabled,
   });
+  // financial-diagnosis T17 (S24): the previous complete calendar
+  // month balance change behind the month-closed-worse alert. The
+  // backend resolves the period itself, so the query carries exactly
+  // the selected currency — a currency switch re-fetches only the new
+  // currency, never a consolidated scope (INV-DIN-02/06).
+  const monthlyBalanceChangeQuery = useQuery({
+    queryKey: ["reports", "monthly-balance-change", currency],
+    queryFn: () => fetchDiagnosisMonthlyBalanceChange({ currency }),
+    enabled,
+  });
 
   // The derivation is pure arithmetic over small immutable inputs, so
   // it runs inline: correctness never depends on memo identity, and
@@ -198,6 +218,7 @@ export function useDiagnosisViewModel(args: {
     recurringFlows: toSource(recurringFlowsQuery),
     anomalies: toSource(anomaliesQuery),
     weeklyCashFlow: toSource(weeklyCashFlowQuery),
+    monthlyBalanceChange: toSource(monthlyBalanceChangeQuery),
   });
 
   const expenses = expensesByCategoryQuery.data;

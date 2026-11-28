@@ -131,6 +131,7 @@ function forecastPositive() {
       ],
       negativeTrajectories: 100,
       probabilityBelowZero: "0.1000",
+      zeroCrossing: null,
     },
   };
 }
@@ -1622,5 +1623,353 @@ describe("deriveDiagnosisViewModel income-ratio burden alerts (financial-diagnos
     expect(alert!.evidence).toBeNull();
     expect(alert!.transactionIds).toEqual([]);
     expect(alert!.severity).toBe("critical");
+  });
+});
+
+describe("deriveDiagnosisViewModel balance alerts (financial-diagnosis T17, S24, decision L61)", () => {
+  function monthlyBalanceChangeView(overrides: Record<string, unknown> = {}) {
+    return {
+      period: {
+        from: "2026-10-01",
+        to: "2026-10-31",
+        currency: "PEN",
+        periodStatus: "closed" as const,
+      },
+      openingBalance: "3000.00",
+      closingBalance: "2650.00",
+      difference: "-350.00",
+      ...overrides,
+    };
+  }
+
+  function inputWithMonthlyBalanceChange(
+    view: unknown,
+  ): DiagnosisDerivationInput {
+    return {
+      ...positiveInput(),
+      monthlyBalanceChange: ready(view as never),
+    };
+  }
+
+  function forecastWithZeroCrossing(zeroCrossing: unknown) {
+    const base = forecastPositive();
+    return {
+      ...base,
+      forecast: { ...base.forecast, zeroCrossing },
+    };
+  }
+
+  function inputWithZeroCrossing(zeroCrossing: unknown): DiagnosisDerivationInput {
+    return {
+      ...positiveInput(),
+      forecast: ready(forecastWithZeroCrossing(zeroCrossing) as never),
+    };
+  }
+
+  it("derives the month_closed_worse attention alert with the period, opening, closing and signed difference evidence when the difference is strictly negative", () => {
+    const model = deriveDiagnosisViewModel(
+      inputWithMonthlyBalanceChange(monthlyBalanceChangeView()),
+    );
+
+    const alert = model.alerts.find(
+      (candidate) => candidate.type === "month_closed_worse",
+    );
+    expect(alert).toBeDefined();
+    expect(alert!.source).toBe("indicator");
+    expect(alert!.severity).toBe("attention");
+    expect(alert!.amount).toBe("-350.00");
+    expect(alert!.date).toBe("2026-10-31");
+    expect(alert!.transactionIds).toEqual([]);
+    expect(alert!.evidence).toEqual({
+      type: "month_closed_worse",
+      period: { from: "2026-10-01", to: "2026-10-31" },
+      openingBalance: "3000.00",
+      closingBalance: "2650.00",
+      difference: "-350.00",
+    });
+  });
+
+  it.each(["0.00", "120.00"])(
+    "derives no month_closed_worse alert when the difference is not strictly negative (%s)",
+    (difference) => {
+      const model = deriveDiagnosisViewModel(
+        inputWithMonthlyBalanceChange(
+          monthlyBalanceChangeView({ difference }),
+        ),
+      );
+
+      expect(
+        model.alerts.find((candidate) => candidate.type === "month_closed_worse"),
+      ).toBeUndefined();
+    },
+  );
+
+  it("rejects a mismatched-currency monthly balance change payload instead of mixing it", () => {
+    const mismatched = monthlyBalanceChangeView({
+      period: {
+        from: "2026-10-01",
+        to: "2026-10-31",
+        currency: "USD",
+        periodStatus: "closed",
+      },
+    });
+    const model = deriveDiagnosisViewModel(
+      inputWithMonthlyBalanceChange(mismatched),
+    );
+
+    expect(
+      model.alerts.find((candidate) => candidate.type === "month_closed_worse"),
+    ).toBeUndefined();
+    expect(model.currencyMismatches).toContain("monthlyBalanceChange");
+    expect(model.sources.monthlyBalanceChange).toBe("currency_mismatch");
+  });
+
+  it("derives no month_closed_worse alert when the source is missing or carries malformed decimals", () => {
+    const missing = deriveDiagnosisViewModel(positiveInput());
+    expect(
+      missing.alerts.find((candidate) => candidate.type === "month_closed_worse"),
+    ).toBeUndefined();
+    expect(missing.sources.monthlyBalanceChange).toBe("missing");
+
+    const malformed = deriveDiagnosisViewModel(
+      inputWithMonthlyBalanceChange(
+        monthlyBalanceChangeView({ difference: "not-a-decimal" }),
+      ),
+    );
+    expect(
+      malformed.alerts.find((candidate) => candidate.type === "month_closed_worse"),
+    ).toBeUndefined();
+  });
+
+  it("keeps the net-flow deficit alert alongside month_closed_worse — distinct concepts, neither suppressed", () => {
+    const input: DiagnosisDerivationInput = {
+      ...inputWithMonthlyBalanceChange(monthlyBalanceChangeView()),
+      monthlySavings: ready({
+        period,
+        income: "3000.00",
+        expense: "3600.00",
+        saved: "-600.00",
+        observedRate: null,
+        note: "deficit" as const,
+        deficit: "600.00",
+      }),
+    };
+    const model = deriveDiagnosisViewModel(input);
+
+    const types = model.alerts.map((alert) => alert.type);
+    expect(types).toContain("net_flow_deficit");
+    expect(types).toContain("month_closed_worse");
+  });
+
+  it.each([0, 29])(
+    "marks the projected zero-balance alert critical when the p50 projection reaches zero in less than 30 days (daysAhead %i)",
+    (daysAhead) => {
+      const model = deriveDiagnosisViewModel(
+        inputWithZeroCrossing({
+          band: "p50",
+          currency: "PEN",
+          date: "2026-12-01",
+          daysAhead,
+        }),
+      );
+
+      const alert = model.alerts.find(
+        (candidate) => candidate.type === "projected_zero_balance",
+      );
+      expect(alert).toBeDefined();
+      expect(alert!.severity).toBe("critical");
+    },
+  );
+
+  it.each([30, 90])(
+    "marks the projected zero-balance alert attention when the p50 projection reaches zero within 30 to 90 days (daysAhead %i) — exactly 30 is not critical, exactly 90 is attention",
+    (daysAhead) => {
+      const model = deriveDiagnosisViewModel(
+        inputWithZeroCrossing({
+          band: "p50",
+          currency: "PEN",
+          date: "2026-12-01",
+          daysAhead,
+        }),
+      );
+
+      const alert = model.alerts.find(
+        (candidate) => candidate.type === "projected_zero_balance",
+      );
+      expect(alert).toBeDefined();
+      expect(alert!.severity).toBe("attention");
+    },
+  );
+
+  it("derives no projected zero-balance alert when zeroCrossing is null or beyond the 90-day horizon", () => {
+    const nullCrossing = deriveDiagnosisViewModel(inputWithZeroCrossing(null));
+    expect(
+      nullCrossing.alerts.find(
+        (candidate) => candidate.type === "projected_zero_balance",
+      ),
+    ).toBeUndefined();
+
+    const beyond = deriveDiagnosisViewModel(
+      inputWithZeroCrossing({
+        band: "p50",
+        currency: "PEN",
+        date: "2027-03-01",
+        daysAhead: 91,
+      }),
+    );
+    expect(
+      beyond.alerts.find(
+        (candidate) => candidate.type === "projected_zero_balance",
+      ),
+    ).toBeUndefined();
+  });
+
+  it("preserves the zero-crossing evidence verbatim with the p50 basis, the projected date and the days ahead — never an actual-zero claim", () => {
+    const model = deriveDiagnosisViewModel(
+      inputWithZeroCrossing({
+        band: "p50",
+        currency: "PEN",
+        date: "2026-12-01",
+        daysAhead: 16,
+      }),
+    );
+
+    const alert = model.alerts.find(
+      (candidate) => candidate.type === "projected_zero_balance",
+    );
+    expect(alert).toBeDefined();
+    expect(alert!.source).toBe("indicator");
+    expect(alert!.amount).toBeNull();
+    expect(alert!.date).toBe("2026-12-01");
+    expect(alert!.transactionIds).toEqual([]);
+    expect(alert!.evidence).toEqual({
+      type: "projected_zero_balance",
+      band: "p50",
+      date: "2026-12-01",
+      daysAhead: 16,
+    });
+  });
+
+  it("derives no projected zero-balance alert when the crossing currency mismatches the scope", () => {
+    const model = deriveDiagnosisViewModel(
+      inputWithZeroCrossing({
+        band: "p50",
+        currency: "USD",
+        date: "2026-12-01",
+        daysAhead: 10,
+      }),
+    );
+
+    expect(
+      model.alerts.find(
+        (candidate) => candidate.type === "projected_zero_balance",
+      ),
+    ).toBeUndefined();
+  });
+
+  it.each([
+    [{ band: "p20", currency: "PEN", date: "2026-12-01", daysAhead: 10 }],
+    [{ band: "p50", currency: "PEN", date: "2026-12-01", daysAhead: 10.5 }],
+    [{ band: "p50", currency: "PEN", date: "not-a-date", daysAhead: 10 }],
+    [{ band: "p50", currency: "PEN", date: "2026-12-01", daysAhead: -1 }],
+  ])(
+    "derives no projected zero-balance alert from malformed zero-crossing evidence %#",
+    (zeroCrossing) => {
+      const model = deriveDiagnosisViewModel(inputWithZeroCrossing(zeroCrossing));
+
+      expect(
+        model.alerts.find(
+          (candidate) => candidate.type === "projected_zero_balance",
+        ),
+      ).toBeUndefined();
+    },
+  );
+
+  it("integrates both balance alerts into the T14 severity/impact ordering without duplication", () => {
+    const restaurant = {
+      type: "restaurant_delivery_income_ratio" as const,
+      key: "restaurants+delivery",
+      label: "Restaurantes + Delivery",
+      severity: "medium" as const,
+      currency: "PEN",
+      period: { from: "2025-12-01", to: "2026-11-30" },
+      thresholdPercent: "10.00",
+      income: "60000.00",
+      restaurantTotal: "100.00",
+      deliveryTotal: "0.00",
+      combinedTotal: "100.00",
+      ratioPercent: "11.67",
+      categories: [],
+      transactionIds: ["tx-r-1"],
+    };
+    const input: DiagnosisDerivationInput = {
+      ...positiveInput(),
+      anomalies: ready({
+        currency: "PEN",
+        window: { from: "2025-12-01", to: "2026-11-30" },
+        lookbackMonths: 12,
+        anomalies: [restaurant as never],
+      }),
+      monthlyBalanceChange: ready(
+        monthlyBalanceChangeView({
+          openingBalance: "3000.00",
+          closingBalance: "2050.00",
+          difference: "-950.00",
+        }) as never,
+      ),
+      forecast: ready(
+        forecastWithZeroCrossing({
+          band: "p50",
+          currency: "PEN",
+          date: "2026-11-20",
+          daysAhead: 5,
+        }) as never,
+      ),
+    };
+    const model = deriveDiagnosisViewModel(input);
+
+    const types = model.alerts.map((alert) => alert.type);
+    // The critical zero-crossing leads; within attention, the larger
+    // absolute impact (950 vs 100) orders month_closed_worse first.
+    expect(types.indexOf("projected_zero_balance")).toBe(0);
+    expect(types.indexOf("month_closed_worse")).toBeLessThan(
+      types.indexOf("restaurant_delivery_income_ratio"),
+    );
+    expect(
+      types.filter((type) => type === "projected_zero_balance"),
+    ).toHaveLength(1);
+    expect(
+      types.filter((type) => type === "month_closed_worse"),
+    ).toHaveLength(1);
+  });
+
+  it("slices the scenario projection to exactly 30 days when the forecast horizon is longer, keeping the day-30 final balance", () => {
+    const base = forecastPositive();
+    const days = Array.from({ length: 90 }, (_, index) => {
+      const date = new Date(Date.UTC(2026, 10, 16 + index));
+      return {
+        date: date.toISOString().slice(0, 10),
+        p20: `${(3900 - index).toFixed(2)}`,
+        p50: `${(4100 - index).toFixed(2)}`,
+        p90: `${(4300 - index).toFixed(2)}`,
+      };
+    });
+    const model = deriveDiagnosisViewModel({
+      ...positiveInput(),
+      forecast: ready({
+        ...base,
+        forecast: { ...base.forecast, horizonDays: 90, days },
+      }),
+    });
+
+    if (model.scenarios.availability !== "available") {
+      throw new Error("scenarios should be available");
+    }
+    for (const scenario of model.scenarios.items) {
+      expect(scenario.points).toHaveLength(30);
+      expect(scenario.points[29]?.date).toBe(days[29]?.date);
+      const band = scenario.sourceBand;
+      expect(scenario.finalBalance).toBe(days[29]?.[band]);
+    }
   });
 });

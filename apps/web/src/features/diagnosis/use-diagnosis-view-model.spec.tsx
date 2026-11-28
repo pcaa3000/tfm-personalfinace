@@ -12,6 +12,7 @@ import {
   fetchDiagnosisExpensesByCategory,
   fetchDiagnosisForecast,
   fetchDiagnosisGoals,
+  fetchDiagnosisMonthlyBalanceChange,
   fetchDiagnosisMonthlySavings,
   fetchDiagnosisOptimization,
   fetchDiagnosisRecurringFlows,
@@ -40,6 +41,7 @@ vi.mock("./api", () => ({
   fetchDiagnosisAnomalies: vi.fn(),
   fetchDiagnosisOptimization: vi.fn(),
   fetchDiagnosisWeeklyCashFlow: vi.fn(),
+  fetchDiagnosisMonthlyBalanceChange: vi.fn(),
 }));
 
 const mocked = {
@@ -55,6 +57,7 @@ const mocked = {
   anomalies: vi.mocked(fetchDiagnosisAnomalies),
   optimization: vi.mocked(fetchDiagnosisOptimization),
   weeklyCashFlow: vi.mocked(fetchDiagnosisWeeklyCashFlow),
+  monthlyBalanceChange: vi.mocked(fetchDiagnosisMonthlyBalanceChange),
 };
 
 function period(currency: string) {
@@ -167,7 +170,22 @@ function forecastPositive(currency: string) {
       ],
       negativeTrajectories: 100,
       probabilityBelowZero: "0.1000",
+      zeroCrossing: null,
     },
+  };
+}
+
+function monthlyBalanceChangePositive(currency: string) {
+  return {
+    period: {
+      from: "2026-10-01",
+      to: "2026-10-31",
+      currency,
+      periodStatus: "closed" as const,
+    },
+    openingBalance: "3000.00",
+    closingBalance: "3200.00",
+    difference: "200.00",
   };
 }
 
@@ -271,6 +289,9 @@ function mockPositive(currency: string) {
   mocked.weeklyCashFlow.mockImplementation(async (query) =>
     weeklyCashFlowPositive(query.currency),
   );
+  mocked.monthlyBalanceChange.mockImplementation(async (query) =>
+    monthlyBalanceChangePositive(query.currency),
+  );
 }
 
 function createWrapper() {
@@ -324,9 +345,15 @@ describe("useDiagnosisViewModel query/derivation wiring (financial-diagnosis T3-
         expect.objectContaining({ currency: "PEN", year: 2026, month: 11 }),
       );
     }
+    // financial-diagnosis T17 (S24, L61): the horizon is 90 days so a
+    // p50 zero crossing inside the <=90 attention band is detectable;
+    // the chart projection stays sliced to exactly 30 days in the model.
     expect(mocked.forecast).toHaveBeenCalledWith(
-      expect.objectContaining({ currency: "PEN", horizonDays: 30 }),
+      expect.objectContaining({ currency: "PEN", horizonDays: 90 }),
     );
+    expect(mocked.monthlyBalanceChange).toHaveBeenCalledWith({
+      currency: "PEN",
+    });
     expect(mocked.optimization).toHaveBeenCalledWith({ currency: "PEN" });
     expect(mocked.recurringFlows).toHaveBeenCalledWith(
       expect.objectContaining({ currency: "PEN" }),
@@ -545,5 +572,106 @@ describe("useDiagnosisViewModel query/derivation wiring (financial-diagnosis T3-
     await waitFor(() => {
       expect(result.current.viewModel.lifecycle).toBe("error");
     });
+  });
+});
+
+describe("useDiagnosisViewModel balance-alert wiring (financial-diagnosis T17, S24, L61)", () => {
+  it("exposes the month-closed-worse alert when the previous complete month closed worse", async () => {
+    mockPositive("PEN");
+    mocked.monthlyBalanceChange.mockImplementation(async (query) => ({
+      period: {
+        from: "2026-10-01",
+        to: "2026-10-31",
+        currency: query.currency,
+        periodStatus: "closed" as const,
+      },
+      openingBalance: "3000.00",
+      closingBalance: "2650.00",
+      difference: "-350.00",
+    }));
+    const { result } = renderHook(
+      () => useDiagnosisViewModel({ currency: "PEN", ...PERIOD_ARGS }),
+      { wrapper: createWrapper() },
+    );
+
+    await waitFor(() => {
+      expect(result.current.viewModel.lifecycle).toBe("ready");
+    });
+
+    expect(mocked.monthlyBalanceChange).toHaveBeenCalledWith({
+      currency: "PEN",
+    });
+    const alert = result.current.viewModel.alerts.find(
+      (candidate) => candidate.type === "month_closed_worse",
+    );
+    expect(alert).toBeDefined();
+    expect(alert!.severity).toBe("attention");
+    expect(alert!.evidence).toMatchObject({
+      type: "month_closed_worse",
+      openingBalance: "3000.00",
+      closingBalance: "2650.00",
+      difference: "-350.00",
+    });
+  });
+
+  it("exposes the critical projected zero-balance alert when the forecast p50 crossing is near", async () => {
+    mockPositive("PEN");
+    const baseForecast = forecastPositive("PEN");
+    mocked.forecast.mockImplementation(async (query) => ({
+      ...baseForecast,
+      forecast: {
+        ...baseForecast.forecast,
+        currency: query.currency,
+        zeroCrossing: {
+          band: "p50" as const,
+          currency: query.currency,
+          date: "2026-11-25",
+          daysAhead: 10,
+        },
+      },
+    }));
+    const { result } = renderHook(
+      () => useDiagnosisViewModel({ currency: "PEN", ...PERIOD_ARGS }),
+      { wrapper: createWrapper() },
+    );
+
+    await waitFor(() => {
+      expect(result.current.viewModel.lifecycle).toBe("ready");
+    });
+
+    const alert = result.current.viewModel.alerts.find(
+      (candidate) => candidate.type === "projected_zero_balance",
+    );
+    expect(alert).toBeDefined();
+    expect(alert!.severity).toBe("critical");
+  });
+
+  it("re-fetches the monthly balance change for the newly selected currency on switch, never consolidating", async () => {
+    mockPositive("PEN");
+    const wrapper = createWrapper();
+    const { result, rerender } = renderHook(
+      ({ currency }: { readonly currency: string }) =>
+        useDiagnosisViewModel({ currency, ...PERIOD_ARGS }),
+      { wrapper, initialProps: { currency: "PEN" } },
+    );
+
+    await waitFor(() => {
+      expect(result.current.viewModel.lifecycle).toBe("ready");
+    });
+    mocked.monthlyBalanceChange.mockClear();
+
+    rerender({ currency: "USD" });
+
+    await waitFor(() => {
+      expect(mocked.monthlyBalanceChange).toHaveBeenCalledWith({
+        currency: "USD",
+      });
+    });
+    // Every call ever made carried exactly one currency — no combined
+    // or currency-less query exists.
+    for (const call of mocked.monthlyBalanceChange.mock.calls) {
+      const query = call[0] as { readonly currency: string };
+      expect(query.currency).toBe("USD");
+    }
   });
 });

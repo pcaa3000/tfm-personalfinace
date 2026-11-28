@@ -435,6 +435,16 @@ export interface DiagnosisAlertDetailEvidenceArgs {
   readonly attentionThresholdPercent: string | null;
   /** Locale-formatted vehicle high threshold (strictly over 20%). */
   readonly highThresholdPercent: string | null;
+  /** Locale-formatted opening balance of the previous complete month. */
+  readonly openingBalance: string | null;
+  /** Locale-formatted closing balance of the previous complete month. */
+  readonly closingBalance: string | null;
+  /** Locale-formatted signed month difference (closing − opening). */
+  readonly signedDifference: string | null;
+  /** Locale-formatted projected zero-crossing date. */
+  readonly zeroDate: string | null;
+  /** Days ahead of the projected zero crossing — 0 when already there. */
+  readonly daysAhead: number | null;
 }
 
 export interface DiagnosisAlertDetailArgs {
@@ -508,12 +518,14 @@ export function buildDiagnosisAlertDetailArgs(
           : null,
       periodFrom:
         evidence?.type === "restaurant_delivery_income_ratio" ||
-        evidence?.type === "vehicle_installment_income_ratio"
+        evidence?.type === "vehicle_installment_income_ratio" ||
+        evidence?.type === "month_closed_worse"
           ? formatBusinessDate(evidence.period.from, locale)
           : null,
       periodTo:
         evidence?.type === "restaurant_delivery_income_ratio" ||
-        evidence?.type === "vehicle_installment_income_ratio"
+        evidence?.type === "vehicle_installment_income_ratio" ||
+        evidence?.type === "month_closed_worse"
           ? formatBusinessDate(evidence.period.to, locale)
           : null,
       combinedTotal:
@@ -551,6 +563,26 @@ export function buildDiagnosisAlertDetailArgs(
       highThresholdPercent:
         evidence?.type === "vehicle_installment_income_ratio"
           ? formatReportPercent(evidence.highThresholdPercent, locale)
+          : null,
+      openingBalance:
+        evidence?.type === "month_closed_worse"
+          ? formatReportAmount(evidence.openingBalance, currency, locale)
+          : null,
+      closingBalance:
+        evidence?.type === "month_closed_worse"
+          ? formatReportAmount(evidence.closingBalance, currency, locale)
+          : null,
+      signedDifference:
+        evidence?.type === "month_closed_worse"
+          ? formatReportAmount(evidence.difference, currency, locale)
+          : null,
+      zeroDate:
+        evidence?.type === "projected_zero_balance"
+          ? formatBusinessDate(evidence.date, locale)
+          : null,
+      daysAhead:
+        evidence?.type === "projected_zero_balance"
+          ? evidence.daysAhead
           : null,
     },
   };
@@ -603,6 +635,8 @@ const ALERT_TYPE_BASE_SENTENCES: Readonly<Record<string, string>> = {
   subscription_price_increase: "El monto de este cargo recurrente aumentó frente a cobros anteriores.",
   restaurant_delivery_income_ratio: "El gasto en restaurantes o delivery representa un porcentaje alto del ingreso del período.",
   vehicle_installment_income_ratio: "La cuota del vehículo representa un porcentaje alto del ingreso.",
+  month_closed_worse: "El mes completo anterior cerró con un saldo menor al que tenía al empezar.",
+  projected_zero_balance: "La proyección central (p50) llega a cero dentro del horizonte proyectado.",
 };
 
 /**
@@ -674,6 +708,29 @@ export interface DiagnosisAlertDetailRenderer {
       readonly periodTo: string;
     },
   ) => string;
+  /**
+   * Month-closed-worse sentence (T17, S24): the previous complete
+   * month period, the opening/closing balances and the signed
+   * difference — explicitly distinct from the in-progress net-flow
+   * deficit so the two alerts never read as duplicates.
+   */
+  readonly monthClosedWorse: (params: {
+    readonly openingBalance: string;
+    readonly closingBalance: string;
+    readonly difference: string;
+    readonly periodFrom: string;
+    readonly periodTo: string;
+  }) => string;
+  /**
+   * Projected zero-balance sentence keyed by the exact days ahead
+   * (T17, S24, decision L61): the central p50 basis, the projected
+   * date and the honest statistical framing — never a claim that the
+   * real balance hit zero, including when daysAhead is 0.
+   */
+  readonly projectedZeroBalance: (params: {
+    readonly date: string;
+    readonly daysAhead: number;
+  }) => string;
   readonly categoryFragment: (category: string) => string;
   readonly fallbackBase: (type: string) => string;
   readonly amountFragment: (amount: string) => string;
@@ -812,6 +869,32 @@ export function composeDiagnosisAlertDetail(
       periodTo: evidence.periodTo,
     });
   }
+  if (
+    alert.type === "month_closed_worse" &&
+    evidence.openingBalance !== null &&
+    evidence.closingBalance !== null &&
+    evidence.signedDifference !== null &&
+    evidence.periodFrom !== null &&
+    evidence.periodTo !== null
+  ) {
+    return renderer.monthClosedWorse({
+      openingBalance: evidence.openingBalance,
+      closingBalance: evidence.closingBalance,
+      difference: evidence.signedDifference,
+      periodFrom: evidence.periodFrom,
+      periodTo: evidence.periodTo,
+    });
+  }
+  if (
+    alert.type === "projected_zero_balance" &&
+    evidence.zeroDate !== null &&
+    evidence.daysAhead !== null
+  ) {
+    return renderer.projectedZeroBalance({
+      date: evidence.zeroDate,
+      daysAhead: evidence.daysAhead,
+    });
+  }
   const parts = [renderer.fallbackBase(alert.type)];
   if (amount !== null) parts.push(renderer.amountFragment(amount));
   if (date !== null) parts.push(renderer.dateFragment(date));
@@ -865,6 +948,18 @@ const DEFAULT_SPANISH_DETAIL_RENDERER: DiagnosisAlertDetailRenderer = {
       ? `${base}: supera el ${highThresholdPercent} del ingreso, un nivel de riesgo alto para una cuota vehicular.`
       : `${base}: supera el ${attentionThresholdPercent} del ingreso, el límite de atención para una cuota vehicular.`;
   },
+  monthClosedWorse: ({
+    openingBalance,
+    closingBalance,
+    difference,
+    periodFrom,
+    periodTo,
+  }) =>
+    `En el mes completo anterior, del ${periodFrom} al ${periodTo}, el saldo pasó de ${openingBalance} a ${closingBalance}: una diferencia de ${difference}. A diferencia del flujo neto del mes en curso, esta alerta evalúa un mes ya cerrado.`,
+  projectedZeroBalance: ({ date, daysAhead }) =>
+    daysAhead === 0
+      ? `La proyección central (p50) ya parte de un saldo en cero o por debajo al ${date}. Es la base de la proyección estadística, no la certeza de que tu saldo real haya llegado a cero.`
+      : `Según la proyección central (p50), el saldo llegaría a cero o menos el ${date}, en ${daysAhead} ${daysAhead === 1 ? "día" : "días"}. Es una proyección estadística: no significa que tu saldo real haya llegado a cero.`,
   categoryFragment: (category) => `Categoría: ${category}.`,
   fallbackBase: (type) =>
     ALERT_TYPE_BASE_SENTENCES[type] ??
@@ -899,6 +994,8 @@ export const defaultDiagnosisAlertsCopy: DiagnosisAlertsCopy = {
   indicatorLabels: {
     net_flow_deficit: "Flujo neto",
     liquidity_below_safe_floor: "Liquidez",
+    month_closed_worse: "El mes cerró peor de lo que empezó",
+    projected_zero_balance: "Saldo proyectado hacia cero",
   },
   detailText: defaultDiagnosisAlertDetailText,
 };

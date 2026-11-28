@@ -868,6 +868,8 @@ export const es = {
       indicatorLabels: {
         net_flow_deficit: "Flujo neto",
         liquidity_below_safe_floor: "Liquidez",
+        month_closed_worse: "El mes cerró peor de lo que empezó",
+        projected_zero_balance: "Saldo proyectado hacia cero",
       },
       detail: {
         default:
@@ -886,6 +888,10 @@ export const es = {
           "El gasto en restaurantes o delivery representa un porcentaje alto del ingreso del período.",
         vehicle_installment_income_ratio:
           "La cuota del vehículo representa un porcentaje alto del ingreso.",
+        month_closed_worse:
+          "El mes completo anterior cerró con un saldo menor al que tenía al empezar.",
+        projected_zero_balance:
+          "La proyección central (p50) llega a cero dentro del horizonte proyectado.",
       },
       detailCategory: "Categoría: {{category}}.",
       detailRich: {
@@ -909,6 +915,14 @@ export const es = {
           "La cuota mensual de {{debtName}} ({{installment}}) representa el {{ratioPercent}} del ingreso promedio mensual del período evaluado ({{periodFrom}} a {{periodTo}}, ingreso total {{income}}): supera el {{attentionThresholdPercent}} del ingreso, el límite de atención para una cuota vehicular.",
         vehicle_installment_over_high:
           "La cuota mensual de {{debtName}} ({{installment}}) representa el {{ratioPercent}} del ingreso promedio mensual del período evaluado ({{periodFrom}} a {{periodTo}}, ingreso total {{income}}): supera el {{highThresholdPercent}} del ingreso, un nivel de riesgo alto para una cuota vehicular.",
+        month_closed_worse:
+          "En el mes completo anterior, del {{periodFrom}} al {{periodTo}}, el saldo pasó de {{openingBalance}} a {{closingBalance}}: una diferencia de {{difference}}. A diferencia del flujo neto del mes en curso, esta alerta evalúa un mes ya cerrado.",
+        projected_zero_balance_today:
+          "La proyección central (p50) ya parte de un saldo en cero o por debajo al {{date}}. Es la base de la proyección estadística, no la certeza de que tu saldo real haya llegado a cero.",
+        projected_zero_balance_one:
+          "Según la proyección central (p50), el saldo llegaría a cero o menos el {{date}}, en {{daysAhead}} día. Es una proyección estadística: no significa que tu saldo real haya llegado a cero.",
+        projected_zero_balance_other:
+          "Según la proyección central (p50), el saldo llegaría a cero o menos el {{date}}, en {{daysAhead}} días. Es una proyección estadística: no significa que tu saldo real haya llegado a cero.",
       },
       detailAmount: "Monto: {{amount}}.",
       detailDate: "Fecha: {{date}}.",

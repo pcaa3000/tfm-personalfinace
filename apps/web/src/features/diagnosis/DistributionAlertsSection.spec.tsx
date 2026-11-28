@@ -984,3 +984,144 @@ describe("income-ratio burden alert detail (financial-diagnosis T16, S23, L61)",
     expect(text).not.toMatch(/\d+%/);
   });
 });
+
+describe("balance alert detail (financial-diagnosis T17, S24, decision L61)", () => {
+  function monthClosedWorseAlert(
+    overrides: Partial<DiagnosisAlert> = {},
+  ): DiagnosisAlert {
+    return {
+      id: "indicator-month-closed-worse",
+      source: "indicator",
+      type: "month_closed_worse",
+      severity: "attention",
+      label: "El mes cerró peor de lo que empezó",
+      amount: "-350.00",
+      date: "2026-10-31",
+      transactionIds: [],
+      evidence: {
+        type: "month_closed_worse",
+        period: { from: "2026-10-01", to: "2026-10-31" },
+        openingBalance: "3000.00",
+        closingBalance: "2650.00",
+        difference: "-350.00",
+      },
+      ...overrides,
+    };
+  }
+
+  function projectedZeroBalanceAlert(
+    daysAhead: number,
+    overrides: Partial<DiagnosisAlert> = {},
+  ): DiagnosisAlert {
+    return {
+      id: "indicator-projected-zero-balance",
+      source: "indicator",
+      type: "projected_zero_balance",
+      severity: daysAhead < 30 ? "critical" : "attention",
+      label: "Saldo proyectado hacia cero",
+      amount: null,
+      date: "2026-12-01",
+      transactionIds: [],
+      evidence: {
+        type: "projected_zero_balance",
+        band: "p50",
+        date: "2026-12-01",
+        daysAhead,
+      },
+      ...overrides,
+    };
+  }
+
+  function detailTextOf(alert: DiagnosisAlert): string {
+    renderAlerts({ alerts: [alert] });
+    const detail = document.querySelector(
+      `[data-part="alert-detail"][data-alert-id="${alert.id}"]`,
+    );
+    return detail?.textContent ?? "";
+  }
+
+  it("shows the previous complete month period, opening balance, closing balance and signed difference", () => {
+    const text = detailTextOf(monthClosedWorseAlert());
+
+    expect(text).toContain(money("3000.00"));
+    expect(text).toContain(money("2650.00"));
+    expect(text).toContain(money("-350.00"));
+    expect(text).toMatch(/01\/10\/2026/);
+    expect(text).toMatch(/31\/10\/2026/);
+  });
+
+  it("explains the alert as the previous complete month, explicitly distinct from the current net-flow deficit", () => {
+    const text = detailTextOf(monthClosedWorseAlert());
+
+    // The copy must make the conceptual overlap explicit — never a
+    // bare deficit sentence confusable with the in-progress net flow.
+    expect(text).toMatch(/mes completo anterior/i);
+    expect(text).toMatch(/flujo neto del mes en curso/i);
+  });
+
+  it("falls back to an honest sentence without fabricated figures when the month evidence is missing", () => {
+    const text = detailTextOf(monthClosedWorseAlert({ evidence: null }));
+
+    expect(text).toMatch(/mes completo anterior/i);
+    expect(text).not.toContain(money("3000.00"));
+    expect(text).not.toMatch(/revisa este movimiento/i);
+  });
+
+  it("shows the p50 projection basis, the projected zero date and the days ahead without claiming the real balance hit zero", () => {
+    const text = detailTextOf(projectedZeroBalanceAlert(12));
+
+    expect(text).toContain("p50");
+    expect(text).toMatch(/01\/12\/2026/);
+    expect(text).toContain("12 días");
+    // Statistical framing — never an actual-zero claim.
+    expect(text).toMatch(/proyección/i);
+    expect(text).toMatch(/no significa que tu saldo real haya llegado a cero/i);
+  });
+
+  it("uses the singular day form when the crossing is exactly one day ahead", () => {
+    const text = detailTextOf(projectedZeroBalanceAlert(1));
+
+    expect(text).toContain("1 día");
+    expect(text).not.toContain("1 días");
+  });
+
+  it("frames the already-at-or-below-zero crossing (daysAhead 0) as the projection basis, never as a real zero balance", () => {
+    const text = detailTextOf(projectedZeroBalanceAlert(0));
+
+    expect(text).toContain("p50");
+    expect(text).toMatch(/proyección/i);
+    expect(text).not.toMatch(/en 0 días/i);
+    expect(text).toMatch(/no la certeza de que tu saldo real haya llegado a cero/i);
+  });
+
+  it("falls back to an honest sentence when the zero-crossing evidence is missing", () => {
+    const text = detailTextOf(projectedZeroBalanceAlert(45, { evidence: null }));
+
+    expect(text).toMatch(/proyección central \(p50\)/i);
+    expect(text).not.toContain("45 días");
+  });
+
+  it("resolves both balance alert labels through copy by stable type key", () => {
+    renderAlerts({
+      alerts: [monthClosedWorseAlert(), projectedZeroBalanceAlert(12)],
+      copy: {
+        indicatorLabels: {
+          month_closed_worse: "Mes en negativo",
+          projected_zero_balance: "Cero proyectado",
+        },
+      },
+    });
+
+    expect(screen.getByText("Mes en negativo")).toBeTruthy();
+    expect(screen.getByText("Cero proyectado")).toBeTruthy();
+  });
+
+  it("keeps the exact default Spanish labels for both balance alert types", () => {
+    renderAlerts({
+      alerts: [monthClosedWorseAlert(), projectedZeroBalanceAlert(12)],
+    });
+
+    expect(screen.getByText("El mes cerró peor de lo que empezó")).toBeTruthy();
+    expect(screen.getByText("Saldo proyectado hacia cero")).toBeTruthy();
+  });
+});

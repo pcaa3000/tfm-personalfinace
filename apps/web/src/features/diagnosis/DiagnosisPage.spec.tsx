@@ -20,6 +20,7 @@ import {
   fetchDiagnosisExpensesByCategory,
   fetchDiagnosisForecast,
   fetchDiagnosisGoals,
+  fetchDiagnosisMonthlyBalanceChange,
   fetchDiagnosisMonthlySavings,
   fetchDiagnosisOptimization,
   fetchDiagnosisRecurringFlows,
@@ -95,6 +96,7 @@ vi.mock("./api", () => ({
   fetchDiagnosisAnomalies: vi.fn(),
   fetchDiagnosisOptimization: vi.fn(),
   fetchDiagnosisWeeklyCashFlow: vi.fn(),
+  fetchDiagnosisMonthlyBalanceChange: vi.fn(),
 }));
 
 const mocked = {
@@ -110,6 +112,7 @@ const mocked = {
   anomalies: vi.mocked(fetchDiagnosisAnomalies),
   optimization: vi.mocked(fetchDiagnosisOptimization),
   weeklyCashFlow: vi.mocked(fetchDiagnosisWeeklyCashFlow),
+  monthlyBalanceChange: vi.mocked(fetchDiagnosisMonthlyBalanceChange),
 };
 
 function period(currency: string) {
@@ -270,6 +273,7 @@ function mockPositiveEndpoints() {
       ],
       negativeTrajectories: 100,
       probabilityBelowZero: "0.1000",
+      zeroCrossing: null,
     },
   }));
   mocked.recurringFlows.mockImplementation(async (query) => ({
@@ -347,6 +351,17 @@ function mockPositiveEndpoints() {
   mocked.weeklyCashFlow.mockImplementation(async (query) =>
     weeklyCashFlowFixture(query.currency),
   );
+  mocked.monthlyBalanceChange.mockImplementation(async (query) => ({
+    period: {
+      from: "2026-10-01",
+      to: "2026-10-31",
+      currency: query.currency,
+      periodStatus: "closed" as const,
+    },
+    openingBalance: "3000.00",
+    closingBalance: "3200.00",
+    difference: "200.00",
+  }));
 }
 
 /** Honest empty workspace: endpoints resolve but carry no usable data. */
@@ -399,6 +414,7 @@ function mockEmptyEndpoints() {
       days: [],
       negativeTrajectories: 0,
       probabilityBelowZero: "0.0000",
+      zeroCrossing: null,
     },
   }));
   mocked.recurringFlows.mockImplementation(async (query) => ({
@@ -436,6 +452,17 @@ function mockEmptyEndpoints() {
   mocked.weeklyCashFlow.mockImplementation(async (query) =>
     weeklyCashFlowFixture(query.currency, true),
   );
+  mocked.monthlyBalanceChange.mockImplementation(async (query) => ({
+    period: {
+      from: "2026-10-01",
+      to: "2026-10-31",
+      currency: query.currency,
+      periodStatus: "closed" as const,
+    },
+    openingBalance: "0.00",
+    closingBalance: "0.00",
+    difference: "0.00",
+  }));
 }
 
 /**
@@ -1638,6 +1665,150 @@ describe("DiagnosisPage income-ratio burden alerts (financial-diagnosis T16, S20
       expect(vehicle).toBeDefined();
       expect(vehicle!.textContent).toMatch(/installment|income/i);
       expect(vehicle!.textContent).not.toMatch(/cuota mensual/i);
+    } finally {
+      await i18n.changeLanguage("es");
+    }
+  });
+});
+
+describe("DiagnosisPage balance alerts (financial-diagnosis T17, S20/S24, L61)", () => {
+  function mockMonthClosedWorse() {
+    mockPositiveEndpoints();
+    mocked.monthlyBalanceChange.mockImplementation(async (query) => ({
+      period: {
+        from: "2026-10-01",
+        to: "2026-10-31",
+        currency: query.currency,
+        periodStatus: "closed" as const,
+      },
+      openingBalance: "3000.00",
+      closingBalance: "2650.00",
+      difference: "-350.00",
+    }));
+  }
+
+  function mockNearZeroCrossing(daysAhead = 10) {
+    mockPositiveEndpoints();
+    mocked.anomalies.mockImplementation(async (query) => ({
+      currency: query.currency,
+      window: { from: "2025-12-01", to: "2026-11-30" },
+      lookbackMonths: 12,
+      anomalies: [],
+    }));
+    mocked.forecast.mockImplementation(async (query) => ({
+      cached: false,
+      forecast: {
+        currency: query.currency,
+        snapshotDate: "2026-11-15",
+        horizonDays: 90,
+        seed: 7,
+        trajectories: 1000,
+        lastTxHash: "hash",
+        window: { from: "2026-11-16", to: "2027-02-13" },
+        lookbackMonths: 12,
+        startBalance: "4200.00",
+        groups: [],
+        fixedProjections: [],
+        variableGroups: [],
+        days: [
+          { date: "2026-11-16", p20: "4100.00", p50: "4200.00", p90: "4300.00" },
+          { date: "2026-11-30", p20: "3950.00", p50: "4100.00", p90: "4400.00" },
+          { date: "2026-12-15", p20: "3800.00", p50: "4100.00", p90: "4500.00" },
+        ],
+        negativeTrajectories: 100,
+        probabilityBelowZero: "0.1000",
+        zeroCrossing: {
+          band: "p50" as const,
+          currency: query.currency,
+          date: "2026-11-25",
+          daysAhead,
+        },
+      },
+    }));
+  }
+
+  it("renders the month-closed-worse alert with the previous-complete-month distinction in the composed page", async () => {
+    mockMonthClosedWorse();
+    mockMatchMedia(true);
+    renderPage();
+    await screen.findAllByText("Índice de salud financiera");
+
+    const detail = await waitFor(() => {
+      const node = [
+        ...document.querySelectorAll('[data-part="alert-detail"]'),
+      ].find((candidate) =>
+        /mes completo anterior/i.test(candidate.textContent ?? ""),
+      );
+      expect(node).toBeDefined();
+      return node!;
+    });
+    expect(detail.textContent).toMatch(/01\/10\/2026/);
+    expect(detail.textContent).toMatch(/31\/10\/2026/);
+    expect(detail.textContent).toContain("3000,00");
+    expect(detail.textContent).toContain("2650,00");
+    expect(detail.textContent).toMatch(/flujo neto del mes en curso/i);
+    // The localized indicator label is visible as the alert title.
+    expect(
+      screen.getByText("El mes cerró peor de lo que empezó"),
+    ).toBeTruthy();
+  });
+
+  it("escalates the near zero-crossing projection into the critical highlight with the p50 detail", async () => {
+    mockNearZeroCrossing(10);
+    mockMatchMedia(true);
+    renderPage();
+    await screen.findAllByText("Índice de salud financiera");
+
+    const banner = await screen.findByRole("alert", {
+      name: "Alerta crítica prioritaria",
+    });
+    expect(banner).toBeTruthy();
+    expect(banner.textContent).toContain("Saldo proyectado hacia cero");
+    const detail = banner.querySelector('[data-part="critical-alert-detail"]');
+    expect(detail?.textContent).toContain("p50");
+    expect(detail?.textContent).toMatch(/25\/11\/2026/);
+    expect(detail?.textContent).toContain("10 días");
+  });
+
+  it("derives no balance alerts when the month closed better and the projection stays positive", async () => {
+    mockPositiveEndpoints();
+    mockMatchMedia(true);
+    renderPage();
+    await screen.findAllByText("Índice de salud financiera");
+
+    await waitFor(() => {
+      expect(
+        document.querySelectorAll('[data-part="alert-detail"]').length,
+      ).toBeGreaterThan(0);
+    });
+    expect(
+      screen.queryByText("El mes cerró peor de lo que empezó"),
+    ).toBeNull();
+    expect(screen.queryByText("Saldo proyectado hacia cero")).toBeNull();
+  });
+
+  it("localizes the balance alert details in English without Spanish leakage", async () => {
+    await i18n.changeLanguage("en");
+    try {
+      mockMonthClosedWorse();
+      mockMatchMedia(true);
+      renderPage();
+      await screen.findAllByText("Financial health score");
+
+      const detail = await waitFor(() => {
+        const node = [
+          ...document.querySelectorAll('[data-part="alert-detail"]'),
+        ].find((candidate) =>
+          /previous complete month/i.test(candidate.textContent ?? ""),
+        );
+        expect(node).toBeDefined();
+        return node!;
+      });
+      expect(detail.textContent).not.toMatch(/mes completo anterior/i);
+      expect(detail.textContent).toMatch(/net flow/i);
+      expect(
+        screen.getByText("The month closed worse than it started"),
+      ).toBeTruthy();
     } finally {
       await i18n.changeLanguage("es");
     }
