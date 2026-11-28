@@ -1,0 +1,1302 @@
+import type { ForecastResponse } from "../insights/api";
+import type { BalanceItemView } from "../ledger/types";
+import type {
+  AvoidableExpensesView,
+  CashFlowReportView,
+  ExpenseCategoryView,
+  ExpensesByCategoryView,
+  MonthlySavingsView,
+} from "../reports/api";
+import type { GoalView, SavingsSummaryView } from "../savings/api";
+import type {
+  DiagnosisAnomaliesView,
+  DiagnosisAnomalyView,
+  DiagnosisOptimizationView,
+  DiagnosisRecurringFlowsView,
+} from "./api";
+
+/**
+ * Pure diagnosis view-model derivation (financial-diagnosis T2,
+ * S13–S15/S17). The model is scoped to exactly one currency. It consumes
+ * only backend aggregates whose own implementations apply confirmed /
+ * non-voided transaction semantics; it never reads or re-aggregates raw
+ * transactions. Monetary values remain decimal strings and every local
+ * monetary calculation below uses integer-scaled decimal arithmetic —
+ * never binary floating point (INV-DIN-02/03). Rows of other currencies
+ * are filtered out or rejected, never converted or combined
+ * (INV-DIN-06).
+ */
+
+// --- Transparent score policy (S14) ----------------------------------------
+
+/**
+ * Weight of each indicator in the 0–100 health score. Liquidity, debt,
+ * savings rate and budget discipline carry 75 of the 100 points; net flow
+ * and variable spending are important but secondary context.
+ */
+export const DIAGNOSIS_SCORE_WEIGHTS = {
+  netFlow: 15,
+  liquidity: 20,
+  variableExpenses: 10,
+  debt: 20,
+  savingsRate: 20,
+  budgetDiscipline: 15,
+} as const;
+
+/** Qualitative bands required by the artboard scale. */
+export const DIAGNOSIS_SCORE_BANDS = [
+  { key: "risk", min: 0, max: 49 },
+  { key: "fragile", min: 50, max: 69 },
+  { key: "good", min: 70, max: 84 },
+  { key: "solid", min: 85, max: 100 },
+] as const;
+
+/** Emergency-liquidity target visible in the artboard: three months. */
+export const LIQUIDITY_TARGET_MONTHS = 3;
+
+/** Debt-service policy: 30% of income is the prudent upper boundary. */
+export const DEBT_PRUDENT_LIMIT_PERCENT = 30;
+/** Debt service at or above 60% of income scores zero. */
+export const DEBT_CRITICAL_LIMIT_PERCENT = 60;
+/** At the prudent boundary the debt indicator scores 70, not perfect. */
+export const DEBT_PRUDENT_LIMIT_SCORE = 70;
+
+/** Benchmark savings rate visible in the artboard. */
+export const SAVINGS_RATE_TARGET_PERCENT = 20;
+
+/**
+ * Variable-expense policy. The truthful backend measure available today is
+ * the discretionary-nature share of confirmed monthly expenses; 30% or
+ * less scores 100, 60% or more scores 0, linearly interpolated between.
+ */
+export const VARIABLE_EXPENSE_HEALTHY_SHARE_PERCENT = 30;
+export const VARIABLE_EXPENSE_HIGH_SHARE_PERCENT = 60;
+
+/**
+ * A partial score is shown only when at least half of the total weight is
+ * evidence-backed. Missing inputs are never replaced by synthetic zeros.
+ */
+export const SCORE_MINIMUM_COVERED_WEIGHT = 50;
+
+export type DiagnosisScoreBandKey =
+  (typeof DIAGNOSIS_SCORE_BANDS)[number]["key"];
+
+// --- Explicit async/source states (S15) --------------------------------------
+
+export type DiagnosisSource<T> =
+  | { readonly status: "loading" }
+  | { readonly status: "error" }
+  | { readonly status: "empty" }
+  | { readonly status: "ready"; readonly value: T };
+
+/** Small constructor kept for query adapters and tests. */
+export function ready<T>(value: T): DiagnosisSource<T> {
+  return { status: "ready", value };
+}
+
+export const DIAGNOSIS_ENDPOINT_KEYS = [
+  "monthlySavings",
+  "cashFlow",
+  "balance",
+  "expensesByCategory",
+  "forecast",
+  "optimization",
+  "avoidableExpenses",
+  "savingsSummary",
+  "goals",
+  "recurringFlows",
+  "anomalies",
+] as const;
+
+export type DiagnosisEndpointKey = (typeof DIAGNOSIS_ENDPOINT_KEYS)[number];
+
+export type DiagnosisResolvedSourceStatus =
+  | "missing"
+  | "loading"
+  | "error"
+  | "empty"
+  | "currency_mismatch"
+  | "ready";
+
+export interface DiagnosisDerivationInput {
+  readonly currency: string;
+  readonly monthlySavings?: DiagnosisSource<MonthlySavingsView>;
+  readonly cashFlow?: DiagnosisSource<CashFlowReportView>;
+  readonly balance?: DiagnosisSource<readonly BalanceItemView[]>;
+  readonly expensesByCategory?: DiagnosisSource<ExpensesByCategoryView>;
+  readonly forecast?: DiagnosisSource<ForecastResponse>;
+  readonly optimization?: DiagnosisSource<DiagnosisOptimizationView>;
+  readonly avoidableExpenses?: DiagnosisSource<AvoidableExpensesView>;
+  readonly savingsSummary?: DiagnosisSource<SavingsSummaryView>;
+  readonly goals?: DiagnosisSource<readonly GoalView[]>;
+  readonly recurringFlows?: DiagnosisSource<DiagnosisRecurringFlowsView>;
+  readonly anomalies?: DiagnosisSource<DiagnosisAnomaliesView>;
+}
+
+// --- Output model consumed by T3–T7 -------------------------------------------
+
+export type DiagnosisLifecycle = "loading" | "error" | "empty" | "ready";
+export type DiagnosisSufficiency = "complete" | "partial" | "insufficient";
+export type DiagnosisIndicatorKey = keyof typeof DIAGNOSIS_SCORE_WEIGHTS;
+export type DiagnosisAvailability = "available" | "insufficient";
+export type DiagnosisIndicatorState = "ok" | "warn" | "bad" | "unknown";
+
+export interface DiagnosisIndicator {
+  readonly key: DiagnosisIndicatorKey;
+  readonly weight: number;
+  readonly availability: DiagnosisAvailability;
+  /** 0–100 integer score; null means unknown, never an assumed zero. */
+  readonly score: number | null;
+  /** Truthfully derived decimal value; null when insufficient. */
+  readonly value: string | null;
+  readonly unit: "currency" | "percent" | "months" | "none";
+  readonly state: DiagnosisIndicatorState;
+  /** Stable machine-readable reason for the insufficient state. */
+  readonly reason: string | null;
+  readonly evidence: Readonly<Record<string, string | number | null>>;
+}
+
+export interface DiagnosisScore {
+  readonly value: number | null;
+  readonly band: DiagnosisScoreBandKey | null;
+  readonly availability: DiagnosisSufficiency;
+  readonly coveredWeight: number;
+  readonly missingIndicators: readonly DiagnosisIndicatorKey[];
+}
+
+export interface DiagnosisBalanceFacts {
+  readonly availability: DiagnosisAvailability;
+  readonly amount: string | null;
+  readonly source: "balance" | "forecast" | null;
+  readonly reason?: string;
+}
+
+export interface DiagnosisMonthlyFacts {
+  readonly availability: DiagnosisAvailability;
+  readonly income: string | null;
+  readonly expense: string | null;
+  readonly netFlow: string | null;
+  readonly reason: string | null;
+}
+
+export interface DiagnosisCashFlowDrivers {
+  readonly availability: "insufficient";
+  readonly reason: "weekly_series_unavailable";
+  readonly income: readonly never[];
+  readonly expense: readonly never[];
+}
+
+export interface DiagnosisScenarioPoint {
+  readonly date: string;
+  readonly balance: string;
+}
+
+export interface DiagnosisScenario {
+  readonly key: "optimal" | "medium" | "bad";
+  readonly sourceBand: "p90" | "p50" | "p20";
+  readonly points: readonly DiagnosisScenarioPoint[];
+  readonly finalBalance: string;
+  /**
+   * The forecast endpoint exposes balance bands, not per-band income or
+   * expense projections. These remain null instead of being reconstructed.
+   */
+  readonly projectedIncome: null;
+  readonly projectedExpense: null;
+  readonly cashFlowProjectionAvailability: "insufficient";
+}
+
+export type DiagnosisScenarioReason =
+  | "missing_forecast"
+  | "currency_mismatch"
+  | "empty_forecast"
+  | "invalid_forecast_band"
+  | "source_unavailable";
+
+export type DiagnosisScenarios =
+  | {
+      readonly availability: "available";
+      readonly reason: null;
+      readonly items: readonly DiagnosisScenario[];
+    }
+  | {
+      readonly availability: "insufficient";
+      readonly reason: DiagnosisScenarioReason;
+      readonly items: readonly [];
+    };
+
+export type DiagnosisDistribution =
+  | {
+      readonly availability: "available" | "empty";
+      readonly totalExpenses: string;
+      readonly categories: readonly ExpenseCategoryView[];
+    }
+  | {
+      readonly availability: "insufficient";
+      readonly reason: string;
+      readonly totalExpenses: null;
+      readonly categories: readonly [];
+    };
+
+export interface DiagnosisSavingsFacts {
+  readonly availability: DiagnosisAvailability;
+  readonly reason: string | null;
+  readonly targetPercent: number | null;
+  readonly observedRate: string | null;
+  readonly recommendation: SavingsSummaryView["recommendation"] | null;
+  /** Only goals whose own currency equals the scoped currency. */
+  readonly goals: readonly GoalView[];
+}
+
+export interface DiagnosisRecurringFlowsFacts {
+  readonly availability: DiagnosisAvailability;
+  readonly reason: string | null;
+  readonly groups: DiagnosisRecurringFlowsView["groups"];
+}
+
+export type DiagnosisAlertSeverity = "critical" | "attention" | "opportunity";
+
+export interface DiagnosisAlert {
+  readonly id: string;
+  readonly source: "anomaly" | "indicator";
+  readonly type: string;
+  readonly severity: DiagnosisAlertSeverity;
+  readonly label: string;
+  readonly amount: string | null;
+  readonly date: string | null;
+  readonly transactionIds: readonly string[];
+}
+
+export interface DiagnosisAction {
+  readonly id:
+    | "protect-liquidity"
+    | "reduce-debt"
+    | "increase-savings"
+    | "review-avoidable-expenses";
+  readonly horizon: "today" | "this_week" | "this_month";
+  readonly impact: "high" | "medium" | "low";
+  /** Exact endpoint-derived or integer-exact computed amount; null if none. */
+  readonly amount: string | null;
+  readonly referenceId: string | null;
+}
+
+export interface DiagnosisViewModel {
+  readonly currency: string;
+  readonly lifecycle: DiagnosisLifecycle;
+  readonly sufficiency: DiagnosisSufficiency;
+  readonly sources: Readonly<
+    Record<DiagnosisEndpointKey, DiagnosisResolvedSourceStatus>
+  >;
+  /** Inputs rejected because their own currency differed from the scope. */
+  readonly currencyMismatches: readonly DiagnosisEndpointKey[];
+  readonly score: DiagnosisScore;
+  readonly indicators: Readonly<
+    Record<DiagnosisIndicatorKey, DiagnosisIndicator>
+  >;
+  readonly balance: DiagnosisBalanceFacts;
+  readonly monthly: DiagnosisMonthlyFacts;
+  readonly cashFlowDrivers: DiagnosisCashFlowDrivers;
+  readonly scenarios: DiagnosisScenarios;
+  readonly distribution: DiagnosisDistribution;
+  readonly savings: DiagnosisSavingsFacts;
+  readonly recurringFlows: DiagnosisRecurringFlowsFacts;
+  readonly alerts: readonly DiagnosisAlert[];
+  readonly actions: readonly DiagnosisAction[];
+}
+
+// --- Exact decimal helpers (INV-DIN-02/03) --------------------------------------
+
+interface ExactDecimal {
+  /** Signed integer coefficient; value = coefficient / 10^scale. */
+  readonly coefficient: bigint;
+  readonly scale: number;
+}
+
+function pow10(exponent: number): bigint {
+  return 10n ** BigInt(exponent);
+}
+
+function decimal(value: string): ExactDecimal | null {
+  const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(value);
+  if (!match) return null;
+  const negative = match[1] === "-";
+  const whole = match[2] ?? "0";
+  const fraction = match[3] ?? "";
+  const digits = `${whole}${fraction}`.replace(/^0+(?=\d)/, "");
+  const coefficient = BigInt(digits || "0");
+  return {
+    coefficient: negative ? -coefficient : coefficient,
+    scale: fraction.length,
+  };
+}
+
+function decimalOfInteger(value: number): ExactDecimal {
+  return { coefficient: BigInt(value), scale: 0 };
+}
+
+function align(a: ExactDecimal, b: ExactDecimal): [bigint, bigint, number] {
+  const scale = Math.max(a.scale, b.scale);
+  return [
+    a.coefficient * pow10(scale - a.scale),
+    b.coefficient * pow10(scale - b.scale),
+    scale,
+  ];
+}
+
+function addDecimal(a: ExactDecimal, b: ExactDecimal): ExactDecimal {
+  const [left, right, scale] = align(a, b);
+  return { coefficient: left + right, scale };
+}
+
+function subtractDecimal(a: ExactDecimal, b: ExactDecimal): ExactDecimal {
+  const [left, right, scale] = align(a, b);
+  return { coefficient: left - right, scale };
+}
+
+function multiplyDecimalByInteger(
+  value: ExactDecimal,
+  multiplier: number,
+): ExactDecimal {
+  return {
+    coefficient: value.coefficient * BigInt(multiplier),
+    scale: value.scale,
+  };
+}
+
+function compareDecimal(a: ExactDecimal, b: ExactDecimal): number {
+  const [left, right] = align(a, b);
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
+function divRoundHalfUp(numerator: bigint, denominator: bigint): bigint {
+  const quotient = numerator / denominator;
+  const remainder = numerator % denominator;
+  const absRemainder = remainder < 0n ? -remainder : remainder;
+  const absDenominator = denominator < 0n ? -denominator : denominator;
+  if (absRemainder * 2n < absDenominator) return quotient;
+  const sameSign = numerator >= 0n === denominator > 0n;
+  return quotient + (sameSign ? 1n : -1n);
+}
+
+/** numerator/denominator × 10^outputScale, rounded half-up. */
+function ratioScaled(
+  numerator: ExactDecimal,
+  denominator: ExactDecimal,
+  outputScale: number,
+): bigint | null {
+  if (denominator.coefficient === 0n) return null;
+  const scaledNumerator =
+    numerator.coefficient * pow10(denominator.scale + outputScale);
+  const scaledDenominator =
+    denominator.coefficient * pow10(numerator.scale);
+  return divRoundHalfUp(scaledNumerator, scaledDenominator);
+}
+
+/** numerator/denominator × 100 × 10^outputScale, rounded half-up. */
+function ratioPercentScaled(
+  numerator: ExactDecimal,
+  denominator: ExactDecimal,
+  outputScale: number,
+): bigint | null {
+  if (denominator.coefficient === 0n) return null;
+  const scaledNumerator =
+    numerator.coefficient * pow10(denominator.scale + outputScale + 2);
+  const scaledDenominator =
+    denominator.coefficient * pow10(numerator.scale);
+  return divRoundHalfUp(scaledNumerator, scaledDenominator);
+}
+
+function formatScaled(coefficient: bigint, scale: number): string {
+  if (coefficient === 0n) {
+    if (scale === 0) return "0";
+    return `0.${"0".repeat(scale)}`;
+  }
+  const negative = coefficient < 0n;
+  const digits = (negative ? -coefficient : coefficient)
+    .toString()
+    .padStart(scale + 1, "0");
+  if (scale === 0) return `${negative ? "-" : ""}${digits}`;
+  const whole = digits.slice(0, -scale);
+  const fraction = digits.slice(-scale);
+  return `${negative ? "-" : ""}${whole}.${fraction}`;
+}
+
+function clampScore(score: bigint): number {
+  const rounded = divRoundHalfUp(score, 100n);
+  if (rounded < 0n) return 0;
+  if (rounded > 100n) return 100;
+  return Number(rounded);
+}
+
+function stateFromScore(score: number | null): DiagnosisIndicatorState {
+  if (score === null) return "unknown";
+  if (score >= 85) return "ok";
+  if (score >= 50) return "warn";
+  return "bad";
+}
+
+function unavailableReason(
+  key: DiagnosisEndpointKey,
+  status: DiagnosisResolvedSourceStatus,
+): string {
+  if (status === "currency_mismatch") return "currency_mismatch";
+  if (status === "loading" || status === "error") return "source_unavailable";
+  return `missing_${key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)}`;
+}
+
+// --- Source resolution -----------------------------------------------------------
+
+interface Resolved<T> {
+  readonly status: DiagnosisResolvedSourceStatus;
+  readonly value: T | null;
+}
+
+function resolveObjectSource<T>(
+  source: DiagnosisSource<T> | undefined,
+  currency: string,
+  currencyOf: (value: T) => string,
+): Resolved<T> {
+  if (!source) return { status: "missing", value: null };
+  if (source.status !== "ready") {
+    return { status: source.status, value: null };
+  }
+  if (currencyOf(source.value) !== currency) {
+    return { status: "currency_mismatch", value: null };
+  }
+  return { status: "ready", value: source.value };
+}
+
+function resolveCurrencyRows<T extends { readonly currency: string }>(
+  source: DiagnosisSource<readonly T[]> | undefined,
+  currency: string,
+): Resolved<readonly T[]> {
+  if (!source) return { status: "missing", value: null };
+  if (source.status !== "ready") {
+    return { status: source.status, value: null };
+  }
+  if (source.value.length === 0) return { status: "empty", value: [] };
+  const scoped = source.value.filter((row) => row.currency === currency);
+  if (scoped.length === 0) {
+    return { status: "currency_mismatch", value: null };
+  }
+  return { status: "ready", value: scoped };
+}
+
+// --- Indicator builders -----------------------------------------------------------
+
+function insufficientIndicator(
+  key: DiagnosisIndicatorKey,
+  reason: string,
+): DiagnosisIndicator {
+  return {
+    key,
+    weight: DIAGNOSIS_SCORE_WEIGHTS[key],
+    availability: "insufficient",
+    score: null,
+    value: null,
+    unit: "none",
+    state: "unknown",
+    reason,
+    evidence: {},
+  };
+}
+
+function availableIndicator(args: {
+  readonly key: DiagnosisIndicatorKey;
+  readonly score: number;
+  readonly value: string;
+  readonly unit: "currency" | "percent" | "months";
+  readonly evidence: Readonly<Record<string, string | number | null>>;
+}): DiagnosisIndicator {
+  return {
+    key: args.key,
+    weight: DIAGNOSIS_SCORE_WEIGHTS[args.key],
+    availability: "available",
+    score: args.score,
+    value: args.value,
+    unit: args.unit,
+    state: stateFromScore(args.score),
+    reason: null,
+    evidence: args.evidence,
+  };
+}
+
+function buildNetFlowIndicator(
+  monthly: Resolved<MonthlySavingsView>,
+): DiagnosisIndicator {
+  if (monthly.status !== "ready" || !monthly.value) {
+    return insufficientIndicator(
+      "netFlow",
+      unavailableReason("monthlySavings", monthly.status),
+    );
+  }
+  const saved = decimal(monthly.value.saved);
+  if (!saved) return insufficientIndicator("netFlow", "invalid_amount");
+  const comparison = compareDecimal(saved, decimalOfInteger(0));
+  const score = comparison > 0 ? 100 : comparison === 0 ? 50 : 0;
+  return availableIndicator({
+    key: "netFlow",
+    score,
+    value: monthly.value.saved,
+    unit: "currency",
+    evidence: {
+      income: monthly.value.income,
+      expense: monthly.value.expense,
+      saved: monthly.value.saved,
+    },
+  });
+}
+
+function buildLiquidityIndicator(
+  optimization: Resolved<DiagnosisOptimizationView>,
+): {
+  readonly indicator: DiagnosisIndicator;
+  readonly threeMonthGap: string | null;
+} {
+  if (optimization.status !== "ready" || !optimization.value) {
+    return {
+      indicator: insufficientIndicator(
+        "liquidity",
+        unavailableReason("optimization", optimization.status),
+      ),
+      threeMonthGap: null,
+    };
+  }
+  const floor = optimization.value.inputs.emergencyFloor;
+  const target = decimal(floor.target);
+  const savingsBalance = decimal(floor.savingsBalance);
+  if (!target || !savingsBalance) {
+    return {
+      indicator: insufficientIndicator("liquidity", "invalid_amount"),
+      threeMonthGap: null,
+    };
+  }
+  if (compareDecimal(target, decimalOfInteger(0)) <= 0) {
+    return {
+      indicator: insufficientIndicator("liquidity", "zero_liquidity_target"),
+      threeMonthGap: null,
+    };
+  }
+  const monthsHundredths = ratioScaled(savingsBalance, target, 2);
+  if (monthsHundredths === null) {
+    return {
+      indicator: insufficientIndicator("liquidity", "invalid_amount"),
+      threeMonthGap: null,
+    };
+  }
+  const scoreHundredths = divRoundHalfUp(
+    monthsHundredths * 10_000n,
+    BigInt(LIQUIDITY_TARGET_MONTHS * 100),
+  );
+  const score = clampScore(scoreHundredths);
+  const targetThreeMonths = multiplyDecimalByInteger(
+    target,
+    LIQUIDITY_TARGET_MONTHS,
+  );
+  const gap = subtractDecimal(targetThreeMonths, savingsBalance);
+  const gapIsPositive = compareDecimal(gap, decimalOfInteger(0)) > 0;
+  return {
+    indicator: availableIndicator({
+      key: "liquidity",
+      score,
+      value: formatScaled(monthsHundredths, 2),
+      unit: "months",
+      evidence: {
+        oneMonthEssentialExpenses: floor.target,
+        savingsBalance: floor.savingsBalance,
+        targetMonths: LIQUIDITY_TARGET_MONTHS,
+      },
+    }),
+    threeMonthGap: gapIsPositive
+      ? formatScaled(gap.coefficient, gap.scale)
+      : "0.00",
+  };
+}
+
+function buildVariableExpensesIndicator(
+  expenses: Resolved<ExpensesByCategoryView>,
+): DiagnosisIndicator {
+  if (expenses.status !== "ready" || !expenses.value) {
+    return insufficientIndicator(
+      "variableExpenses",
+      unavailableReason("expensesByCategory", expenses.status),
+    );
+  }
+  const total = decimal(expenses.value.totalExpenses);
+  const discretionaryRaw = expenses.value.natureTotals.discretionary;
+  const discretionary =
+    discretionaryRaw === undefined ? null : decimal(discretionaryRaw);
+  if (!total || !discretionary) {
+    return insufficientIndicator("variableExpenses", "invalid_amount");
+  }
+  if (compareDecimal(total, decimalOfInteger(0)) <= 0) {
+    return insufficientIndicator("variableExpenses", "no_expenses");
+  }
+  const shareHundredths = ratioPercentScaled(discretionary, total, 2);
+  if (shareHundredths === null) {
+    return insufficientIndicator("variableExpenses", "invalid_amount");
+  }
+  const healthy = BigInt(VARIABLE_EXPENSE_HEALTHY_SHARE_PERCENT * 100);
+  const high = BigInt(VARIABLE_EXPENSE_HIGH_SHARE_PERCENT * 100);
+  let scoreHundredths: bigint;
+  if (shareHundredths <= healthy) {
+    scoreHundredths = 10_000n;
+  } else if (shareHundredths >= high) {
+    scoreHundredths = 0n;
+  } else {
+    scoreHundredths = divRoundHalfUp(
+      (high - shareHundredths) * 10_000n,
+      high - healthy,
+    );
+  }
+  const score = clampScore(scoreHundredths);
+  return availableIndicator({
+    key: "variableExpenses",
+    score,
+    value: formatScaled(shareHundredths, 2),
+    unit: "percent",
+    evidence: {
+      discretionaryExpenses: discretionaryRaw ?? null,
+      totalExpenses: expenses.value.totalExpenses,
+      healthySharePercent: VARIABLE_EXPENSE_HEALTHY_SHARE_PERCENT,
+      highSharePercent: VARIABLE_EXPENSE_HIGH_SHARE_PERCENT,
+    },
+  });
+}
+
+function sumDecimals(values: readonly ExactDecimal[]): ExactDecimal {
+  return values.reduce<ExactDecimal>(
+    (sum, value) => addDecimal(sum, value),
+    { coefficient: 0n, scale: 2 },
+  );
+}
+
+function debtScore(percentHundredths: bigint): number {
+  const prudent = BigInt(DEBT_PRUDENT_LIMIT_PERCENT * 100);
+  const critical = BigInt(DEBT_CRITICAL_LIMIT_PERCENT * 100);
+  if (percentHundredths <= prudent) {
+    // 0% → 100, 30% → 70. In hundredths this exact line is 10_000 − p.
+    return clampScore(10_000n - percentHundredths);
+  }
+  if (percentHundredths >= critical) return 0;
+  // 30% → 70, 60% → 0: (60−p)×70/30, with p in hundredths.
+  return clampScore(
+    divRoundHalfUp(
+      (critical - percentHundredths) *
+        BigInt(DEBT_PRUDENT_LIMIT_SCORE) *
+        100n,
+      critical - prudent,
+    ),
+  );
+}
+
+function buildDebtIndicator(
+  optimization: Resolved<DiagnosisOptimizationView>,
+  monthly: Resolved<MonthlySavingsView>,
+  currency: string,
+): DiagnosisIndicator {
+  if (optimization.status !== "ready" || !optimization.value) {
+    return insufficientIndicator(
+      "debt",
+      unavailableReason("optimization", optimization.status),
+    );
+  }
+  if (monthly.status !== "ready" || !monthly.value) {
+    return insufficientIndicator(
+      "debt",
+      unavailableReason("monthlySavings", monthly.status),
+    );
+  }
+  const income = decimal(monthly.value.income);
+  if (!income) return insufficientIndicator("debt", "invalid_amount");
+  if (compareDecimal(income, decimalOfInteger(0)) <= 0) {
+    return insufficientIndicator("debt", "no_income");
+  }
+  const debts = optimization.value.inputs.debts;
+  if (debts.some((debt) => debt.currency !== currency)) {
+    return insufficientIndicator("debt", "currency_mismatch");
+  }
+  const minimums = debts.map((debt) => decimal(debt.minInstallment));
+  if (minimums.some((value) => value === null)) {
+    return insufficientIndicator("debt", "invalid_amount");
+  }
+  const minimumSum = sumDecimals(minimums as ExactDecimal[]);
+  const percentHundredths = ratioPercentScaled(minimumSum, income, 2);
+  if (percentHundredths === null) {
+    return insufficientIndicator("debt", "invalid_amount");
+  }
+  const score = debtScore(percentHundredths);
+  return availableIndicator({
+    key: "debt",
+    score,
+    value: formatScaled(percentHundredths, 2),
+    unit: "percent",
+    evidence: {
+      monthlyDebtMinimums: formatScaled(
+        minimumSum.coefficient,
+        minimumSum.scale,
+      ),
+      income: monthly.value.income,
+      prudentLimitPercent: DEBT_PRUDENT_LIMIT_PERCENT,
+      criticalLimitPercent: DEBT_CRITICAL_LIMIT_PERCENT,
+    },
+  });
+}
+
+function buildSavingsRateIndicator(
+  monthly: Resolved<MonthlySavingsView>,
+): DiagnosisIndicator {
+  if (monthly.status !== "ready" || !monthly.value) {
+    return insufficientIndicator(
+      "savingsRate",
+      unavailableReason("monthlySavings", monthly.status),
+    );
+  }
+  if (monthly.value.observedRate === null) {
+    return insufficientIndicator("savingsRate", "no_income");
+  }
+  const observed = decimal(monthly.value.observedRate);
+  if (!observed) return insufficientIndicator("savingsRate", "invalid_amount");
+  const target = decimalOfInteger(SAVINGS_RATE_TARGET_PERCENT);
+  const scoreRatio = ratioScaled(observed, target, 2);
+  if (scoreRatio === null) {
+    return insufficientIndicator("savingsRate", "invalid_amount");
+  }
+  // ratioScaled(..., 2) is the ratio with two decimals; ×100 converts it
+  // to the non-monetary 0–100 score scale.
+  const score = clampScore(scoreRatio * 100n);
+  return availableIndicator({
+    key: "savingsRate",
+    score,
+    value: monthly.value.observedRate,
+    unit: "percent",
+    evidence: {
+      observedRate: monthly.value.observedRate,
+      targetRatePercent: SAVINGS_RATE_TARGET_PERCENT,
+    },
+  });
+}
+
+// --- Sections ------------------------------------------------------------------
+
+function bandOf(score: number): DiagnosisScoreBandKey {
+  const band = DIAGNOSIS_SCORE_BANDS.find(
+    (candidate) => score >= candidate.min && score <= candidate.max,
+  );
+  return band?.key ?? "risk";
+}
+
+function deriveScore(
+  indicators: Readonly<Record<DiagnosisIndicatorKey, DiagnosisIndicator>>,
+): DiagnosisScore {
+  const keys = Object.keys(DIAGNOSIS_SCORE_WEIGHTS) as DiagnosisIndicatorKey[];
+  const available = keys.filter(
+    (key) => indicators[key].availability === "available" &&
+      indicators[key].score !== null,
+  );
+  const coveredWeight = available.reduce(
+    (sum, key) => sum + DIAGNOSIS_SCORE_WEIGHTS[key],
+    0,
+  );
+  const missingIndicators = keys.filter(
+    (key) => indicators[key].availability !== "available",
+  );
+  if (coveredWeight < SCORE_MINIMUM_COVERED_WEIGHT) {
+    return {
+      value: null,
+      band: null,
+      availability: "insufficient",
+      coveredWeight,
+      missingIndicators,
+    };
+  }
+  const weighted = available.reduce((sum, key) => {
+    const score = indicators[key].score ?? 0;
+    return sum + BigInt(score * DIAGNOSIS_SCORE_WEIGHTS[key]);
+  }, 0n);
+  const value = Number(divRoundHalfUp(weighted, BigInt(coveredWeight)));
+  return {
+    value,
+    band: bandOf(value),
+    availability: coveredWeight === 100 ? "complete" : "partial",
+    coveredWeight,
+    missingIndicators,
+  };
+}
+
+function deriveScenarios(
+  forecast: Resolved<ForecastResponse>,
+): DiagnosisScenarios {
+  if (forecast.status !== "ready" || !forecast.value) {
+    return {
+      availability: "insufficient",
+      reason: unavailableReason("forecast", forecast.status) ===
+          "currency_mismatch"
+        ? "currency_mismatch"
+        : forecast.status === "missing" || forecast.status === "empty"
+          ? "missing_forecast"
+          : "source_unavailable",
+      items: [],
+    };
+  }
+  const days = forecast.value.forecast.days;
+  if (days.length === 0) {
+    return {
+      availability: "insufficient",
+      reason: "empty_forecast",
+      items: [],
+    };
+  }
+  const mappings = [
+    { key: "optimal", sourceBand: "p90" },
+    { key: "medium", sourceBand: "p50" },
+    { key: "bad", sourceBand: "p20" },
+  ] as const;
+  const items: DiagnosisScenario[] = [];
+  for (const mapping of mappings) {
+    const points: DiagnosisScenarioPoint[] = [];
+    for (const day of days) {
+      const balance = day[mapping.sourceBand];
+      if (!decimal(balance)) {
+        return {
+          availability: "insufficient",
+          reason: "invalid_forecast_band",
+          items: [],
+        };
+      }
+      points.push({ date: day.date, balance });
+    }
+    const finalPoint = points[points.length - 1];
+    if (!finalPoint) {
+      return {
+        availability: "insufficient",
+        reason: "empty_forecast",
+        items: [],
+      };
+    }
+    items.push({
+      key: mapping.key,
+      sourceBand: mapping.sourceBand,
+      points,
+      finalBalance: finalPoint.balance,
+      projectedIncome: null,
+      projectedExpense: null,
+      cashFlowProjectionAvailability: "insufficient",
+    });
+  }
+  return { availability: "available", reason: null, items };
+}
+
+function deriveDistribution(
+  expenses: Resolved<ExpensesByCategoryView>,
+): DiagnosisDistribution {
+  if (expenses.status !== "ready" || !expenses.value) {
+    return {
+      availability: "insufficient",
+      reason: unavailableReason("expensesByCategory", expenses.status),
+      totalExpenses: null,
+      categories: [],
+    };
+  }
+  if (
+    expenses.value.categories.length === 0 ||
+    expenses.value.totalExpenses === "0.00"
+  ) {
+    return {
+      availability: "empty",
+      totalExpenses: expenses.value.totalExpenses,
+      categories: [],
+    };
+  }
+  return {
+    availability: "available",
+    totalExpenses: expenses.value.totalExpenses,
+    categories: expenses.value.categories,
+  };
+}
+
+function anomalySeverity(
+  severity: DiagnosisAnomalyView["severity"],
+): DiagnosisAlertSeverity {
+  if (severity === "high") return "critical";
+  if (severity === "medium") return "attention";
+  return "opportunity";
+}
+
+function anomalyAmount(anomaly: DiagnosisAnomalyView): string {
+  switch (anomaly.type) {
+    case "subscription_price_increase":
+      return anomaly.latestAmount;
+    case "duplicate_charge":
+    case "spending_spike":
+      return anomaly.amount;
+  }
+}
+
+function anomalyDate(anomaly: DiagnosisAnomalyView): string {
+  switch (anomaly.type) {
+    case "subscription_price_increase":
+      return anomaly.latestDate;
+    case "duplicate_charge":
+      return anomaly.firstDate;
+    case "spending_spike":
+      return anomaly.date;
+  }
+}
+
+function deriveAlerts(
+  anomalies: Resolved<DiagnosisAnomaliesView>,
+  indicators: Readonly<Record<DiagnosisIndicatorKey, DiagnosisIndicator>>,
+): DiagnosisAlert[] {
+  const alerts: DiagnosisAlert[] = [];
+  const netFlow = indicators.netFlow;
+  if (netFlow.availability === "available" && netFlow.score === 0) {
+    alerts.push({
+      id: "indicator-net-flow-deficit",
+      source: "indicator",
+      type: "net_flow_deficit",
+      severity: "critical",
+      label: "Flujo neto",
+      amount: netFlow.value,
+      date: null,
+      transactionIds: [],
+    });
+  }
+  const liquidity = indicators.liquidity;
+  if (
+    liquidity.availability === "available" &&
+    liquidity.score !== null &&
+    liquidity.score < 50
+  ) {
+    alerts.push({
+      id: "indicator-liquidity-low",
+      source: "indicator",
+      type: "liquidity_below_safe_floor",
+      severity: "attention",
+      label: "Liquidez",
+      amount: null,
+      date: null,
+      transactionIds: [],
+    });
+  }
+  if (anomalies.status === "ready" && anomalies.value) {
+    for (const [index, anomaly] of anomalies.value.anomalies.entries()) {
+      alerts.push({
+        id: `anomaly-${anomaly.type}-${anomaly.key}-${index}`,
+        source: "anomaly",
+        type: anomaly.type,
+        severity: anomalySeverity(anomaly.severity),
+        label: anomaly.label,
+        amount: anomalyAmount(anomaly),
+        date: anomalyDate(anomaly),
+        transactionIds: anomaly.transactionIds,
+      });
+    }
+  }
+  return alerts;
+}
+
+function deriveActions(args: {
+  readonly liquidity: DiagnosisIndicator;
+  readonly liquidityGap: string | null;
+  readonly debt: DiagnosisIndicator;
+  readonly optimization: Resolved<DiagnosisOptimizationView>;
+  readonly savingsRate: DiagnosisIndicator;
+  readonly avoidableExpenses: Resolved<AvoidableExpensesView>;
+}): DiagnosisAction[] {
+  const actions: DiagnosisAction[] = [];
+  if (
+    args.liquidity.availability === "available" &&
+    args.liquidity.score !== null &&
+    args.liquidity.score < 100 &&
+    args.liquidityGap &&
+    args.liquidityGap !== "0.00"
+  ) {
+    actions.push({
+      id: "protect-liquidity",
+      horizon: "today",
+      impact: "high",
+      amount: args.liquidityGap,
+      referenceId: null,
+    });
+  }
+
+  const firstDebtAllocation =
+    args.optimization.status === "ready"
+      ? args.optimization.value?.debtAllocations[0]
+      : undefined;
+  if (
+    args.debt.availability === "available" &&
+    args.debt.value !== null &&
+    args.debt.value !== "0.00"
+  ) {
+    actions.push({
+      id: "reduce-debt",
+      horizon: "this_week",
+      impact:
+        args.debt.score !== null && args.debt.score < 70 ? "high" : "medium",
+      amount: firstDebtAllocation?.amount ?? null,
+      referenceId: firstDebtAllocation?.debtId ?? null,
+    });
+  }
+
+  if (
+    args.savingsRate.availability === "available" &&
+    args.savingsRate.value !== null
+  ) {
+    const observed = decimal(args.savingsRate.value);
+    const target = decimalOfInteger(SAVINGS_RATE_TARGET_PERCENT);
+    if (observed && compareDecimal(observed, target) < 0) {
+      actions.push({
+        id: "increase-savings",
+        horizon: "this_month",
+        impact: "medium",
+        amount: null,
+        referenceId: null,
+      });
+    }
+  }
+
+  if (
+    args.avoidableExpenses.status === "ready" &&
+    args.avoidableExpenses.value
+  ) {
+    const potential = decimal(
+      args.avoidableExpenses.value.potentialSavings,
+    );
+    if (
+      potential &&
+      compareDecimal(potential, decimalOfInteger(0)) > 0
+    ) {
+      actions.push({
+        id: "review-avoidable-expenses",
+        horizon: "this_month",
+        impact: "medium",
+        amount: args.avoidableExpenses.value.potentialSavings,
+        referenceId:
+          args.avoidableExpenses.value.groups[0]?.key ?? null,
+      });
+    }
+  }
+
+  const order: Record<DiagnosisAction["id"], number> = {
+    "protect-liquidity": 0,
+    "reduce-debt": 1,
+    "increase-savings": 2,
+    "review-avoidable-expenses": 3,
+  };
+  return actions.sort((a, b) => order[a.id] - order[b.id]);
+}
+
+// --- Main derivation --------------------------------------------------------------
+
+/**
+ * Derives the complete currency-scoped foundation used by the later visual
+ * tasks. Unknown inputs stay unknown; the only partial aggregate is the
+ * explicitly labelled partial score over evidence-backed indicator weights.
+ */
+export function deriveDiagnosisViewModel(
+  input: DiagnosisDerivationInput,
+): DiagnosisViewModel {
+  const currency = input.currency;
+
+  const monthlySavings = resolveObjectSource(
+    input.monthlySavings,
+    currency,
+    (value) => value.period.currency,
+  );
+  const cashFlow = resolveObjectSource(
+    input.cashFlow,
+    currency,
+    (value) => value.period.currency,
+  );
+  const balance = resolveCurrencyRows(input.balance, currency);
+  const expensesByCategory = resolveObjectSource(
+    input.expensesByCategory,
+    currency,
+    (value) => value.period.currency,
+  );
+  const forecast = resolveObjectSource(
+    input.forecast,
+    currency,
+    (value) => value.forecast.currency,
+  );
+  const optimization = resolveObjectSource(
+    input.optimization,
+    currency,
+    (value) => value.currency,
+  );
+  const avoidableExpenses = resolveObjectSource(
+    input.avoidableExpenses,
+    currency,
+    (value) => value.period.currency,
+  );
+  const savingsSummary = resolveObjectSource(
+    input.savingsSummary,
+    currency,
+    (value) => value.currency,
+  );
+  const goals = resolveCurrencyRows(input.goals, currency);
+  const recurringFlows = resolveObjectSource(
+    input.recurringFlows,
+    currency,
+    (value) => value.currency,
+  );
+  const anomalies = resolveObjectSource(
+    input.anomalies,
+    currency,
+    (value) => value.currency,
+  );
+
+  const resolutions: Record<DiagnosisEndpointKey, Resolved<unknown>> = {
+    monthlySavings,
+    cashFlow,
+    balance,
+    expensesByCategory,
+    forecast,
+    optimization,
+    avoidableExpenses,
+    savingsSummary,
+    goals,
+    recurringFlows,
+    anomalies,
+  };
+  const sources = Object.fromEntries(
+    DIAGNOSIS_ENDPOINT_KEYS.map((key) => [key, resolutions[key].status]),
+  ) as Record<DiagnosisEndpointKey, DiagnosisResolvedSourceStatus>;
+  const currencyMismatches = DIAGNOSIS_ENDPOINT_KEYS.filter(
+    (key) => resolutions[key].status === "currency_mismatch",
+  );
+
+  const core = [monthlySavings, cashFlow, balance, expensesByCategory];
+  const lifecycle: DiagnosisLifecycle = core.some(
+    (source) => source.status === "loading",
+  )
+    ? "loading"
+    : core.some((source) => source.status === "error")
+      ? "error"
+      : core.every((source) => source.status !== "ready")
+        ? "empty"
+        : "ready";
+
+  const netFlow = buildNetFlowIndicator(monthlySavings);
+  const liquidityResult = buildLiquidityIndicator(optimization);
+  const variableExpenses = buildVariableExpensesIndicator(
+    expensesByCategory,
+  );
+  const debt = buildDebtIndicator(optimization, monthlySavings, currency);
+  const savingsRate = buildSavingsRateIndicator(monthlySavings);
+  const budgetDiscipline = insufficientIndicator(
+    "budgetDiscipline",
+    "budget_data_unavailable",
+  );
+  const indicators: Record<DiagnosisIndicatorKey, DiagnosisIndicator> = {
+    netFlow,
+    liquidity: liquidityResult.indicator,
+    variableExpenses,
+    debt,
+    savingsRate,
+    budgetDiscipline,
+  };
+  const score = deriveScore(indicators);
+
+  const scopedBalance = balance.value?.[0] ?? null;
+  const balanceFacts: DiagnosisBalanceFacts = scopedBalance
+    ? {
+        availability: "available",
+        amount: scopedBalance.balance,
+        source: "balance",
+      }
+    : forecast.value
+      ? {
+          availability: "available",
+          amount: forecast.value.forecast.startBalance,
+          source: "forecast",
+        }
+      : {
+          availability: "insufficient",
+          amount: null,
+          source: null,
+          reason: unavailableReason("balance", balance.status),
+        };
+
+  const monthlyFacts: DiagnosisMonthlyFacts = monthlySavings.value
+    ? {
+        availability: "available",
+        income: monthlySavings.value.income,
+        expense: monthlySavings.value.expense,
+        netFlow: monthlySavings.value.saved,
+        reason: null,
+      }
+    : {
+        availability: "insufficient",
+        income: null,
+        expense: null,
+        netFlow: null,
+        reason: unavailableReason("monthlySavings", monthlySavings.status),
+      };
+
+  const savingsFacts: DiagnosisSavingsFacts = savingsSummary.value
+    ? {
+        availability: "available",
+        reason: null,
+        targetPercent: savingsSummary.value.targetPercent,
+        observedRate: monthlySavings.value?.observedRate ?? null,
+        recommendation: savingsSummary.value.recommendation,
+        goals: goals.value ?? [],
+      }
+    : {
+        availability: "insufficient",
+        reason: unavailableReason("savingsSummary", savingsSummary.status),
+        targetPercent: null,
+        observedRate: monthlySavings.value?.observedRate ?? null,
+        recommendation: null,
+        goals: goals.value ?? [],
+      };
+
+  const recurringFacts: DiagnosisRecurringFlowsFacts = recurringFlows.value
+    ? {
+        availability: "available",
+        reason: null,
+        groups: recurringFlows.value.groups,
+      }
+    : {
+        availability: "insufficient",
+        reason: unavailableReason("recurringFlows", recurringFlows.status),
+        groups: [],
+      };
+
+  const actions = deriveActions({
+    liquidity: liquidityResult.indicator,
+    liquidityGap: liquidityResult.threeMonthGap,
+    debt,
+    optimization,
+    savingsRate,
+    avoidableExpenses,
+  });
+
+  return {
+    currency,
+    lifecycle,
+    sufficiency: score.availability,
+    sources,
+    currencyMismatches,
+    score,
+    indicators,
+    balance: balanceFacts,
+    monthly: monthlyFacts,
+    // No existing endpoint exposes weekly income/expense series. The later
+    // chart must render this honest state rather than synthesizing weeks.
+    cashFlowDrivers: {
+      availability: "insufficient",
+      reason: "weekly_series_unavailable",
+      income: [],
+      expense: [],
+    },
+    scenarios: deriveScenarios(forecast),
+    distribution: deriveDistribution(expensesByCategory),
+    savings: savingsFacts,
+    recurringFlows: recurringFacts,
+    alerts: deriveAlerts(anomalies, indicators),
+    actions,
+  };
+}

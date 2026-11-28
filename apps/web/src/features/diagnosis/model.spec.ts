@@ -1,0 +1,616 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  deriveDiagnosisViewModel,
+  DIAGNOSIS_SCORE_BANDS,
+  DIAGNOSIS_SCORE_WEIGHTS,
+  DEBT_CRITICAL_LIMIT_PERCENT,
+  DEBT_PRUDENT_LIMIT_PERCENT,
+  LIQUIDITY_TARGET_MONTHS,
+  SAVINGS_RATE_TARGET_PERCENT,
+  VARIABLE_EXPENSE_HEALTHY_SHARE_PERCENT,
+  VARIABLE_EXPENSE_HIGH_SHARE_PERCENT,
+  ready,
+  type DiagnosisDerivationInput,
+} from "./model";
+
+const period = {
+  from: "2026-11-01",
+  to: "2026-11-30",
+  currency: "PEN",
+  periodStatus: "provisional" as const,
+};
+
+function monthlySavingsPositive() {
+  return {
+    period,
+    income: "5000.00",
+    expense: "3600.00",
+    saved: "1400.00",
+    observedRate: "28.00",
+    note: null,
+    deficit: null,
+  };
+}
+
+function optimizationPositive() {
+  return {
+    currency: "PEN",
+    state: "optimized" as const,
+    inputs: {
+      recoverableAmount: "250.00",
+      period,
+      emergencyFloor: {
+        target: "1500.00",
+        savingsBalance: "2700.00",
+        need: "0.00",
+      },
+      debts: [
+        {
+          id: "debt-1",
+          name: "Préstamo",
+          kind: "personal",
+          currency: "PEN",
+          balance: "5000.00",
+          annualRatePercent: "24.00",
+          minInstallment: "1100.00",
+          headroom: "3900.00",
+        },
+      ],
+      goals: [],
+    },
+    reserve: { amount: "0.00" },
+    debtAllocations: [
+      {
+        debtId: "debt-1",
+        name: "Préstamo",
+        amount: "200.00",
+        annualRatePercent: "24.00",
+        remainingBalance: "4800.00",
+        monthlyInterestAvoided: "4.00",
+      },
+    ],
+    goalAllocations: [],
+    unallocated: "50.00",
+    monthlyInterestAvoided: "4.00",
+  };
+}
+
+function expensesPositive() {
+  return {
+    period,
+    totalExpenses: "3600.00",
+    natureTotals: {
+      essential: "2500.00",
+      discretionary: "900.00",
+      obligation: "200.00",
+    },
+    categories: [
+      {
+        categoryId: "cat-home",
+        key: "home",
+        label: "Hogar",
+        nature: "essential",
+        total: "1800.00",
+        percentOfExpenses: 50,
+        transactionCount: 4,
+      },
+      {
+        categoryId: "cat-fun",
+        key: "leisure",
+        label: "Ocio",
+        nature: "discretionary",
+        total: "900.00",
+        percentOfExpenses: 25,
+        transactionCount: 6,
+      },
+    ],
+  };
+}
+
+function forecastPositive() {
+  return {
+    cached: false,
+    forecast: {
+      currency: "PEN",
+      snapshotDate: "2026-11-15",
+      horizonDays: 30,
+      seed: 7,
+      trajectories: 1000,
+      lastTxHash: "hash",
+      window: { from: "2026-11-16", to: "2026-12-15" },
+      lookbackMonths: 12,
+      startBalance: "4200.00",
+      groups: [],
+      fixedProjections: [],
+      variableGroups: [],
+      days: [
+        { date: "2026-11-16", p20: "4100.00", p50: "4200.00", p90: "4300.00" },
+        { date: "2026-11-30", p20: "3950.00", p50: "4100.00", p90: "4400.00" },
+        { date: "2026-12-15", p20: "3800.00", p50: "4100.00", p90: "4500.00" },
+      ],
+      negativeTrajectories: 100,
+      probabilityBelowZero: "0.1000",
+    },
+  };
+}
+
+function positiveInput(): DiagnosisDerivationInput {
+  return {
+    currency: "PEN",
+    monthlySavings: ready(monthlySavingsPositive()),
+    cashFlow: ready({
+      period,
+      accounts: [
+        {
+          accountId: "acc-1",
+          name: "BCP",
+          kind: "bank",
+          income: "5000.00",
+          expense: "3600.00",
+          transfersIn: "0.00",
+          transfersOut: "0.00",
+          netFlow: "1400.00",
+        },
+      ],
+    }),
+    balance: ready([
+      {
+        currency: "PEN",
+        initialBalance: "1000.00",
+        income: "9000.00",
+        expenses: "5800.00",
+        net: "3200.00",
+        balance: "4200.00",
+      },
+      {
+        currency: "USD",
+        initialBalance: "999.00",
+        income: "0.00",
+        expenses: "0.00",
+        net: "0.00",
+        balance: "999.00",
+      },
+    ]),
+    expensesByCategory: ready(expensesPositive()),
+    forecast: ready(forecastPositive()),
+    optimization: ready(optimizationPositive()),
+    avoidableExpenses: ready({
+      period,
+      totalDiscretionary: "900.00",
+      potentialSavings: "250.00",
+      groups: [
+        {
+          detectors: ["ant" as const],
+          groupKind: "merchant" as const,
+          key: "cafe",
+          label: "Café",
+          operationCount: 8,
+          total: "250.00",
+          average: "31.25",
+          percentOfDiscretionary: 27.78,
+          confidence: "high" as const,
+          transactionIds: ["tx-1", "tx-2"],
+        },
+      ],
+    }),
+    savingsSummary: ready({
+      currency: "PEN",
+      targetPercent: 20,
+      accounts: [],
+      excludedAccounts: [],
+      recommendation: {
+        recommendedPercent: 20,
+        recommendedMinor: "100000",
+        basis: "reference" as const,
+        monthsWithData: 4,
+      },
+    }),
+    goals: ready([
+      {
+        id: "goal-pen",
+        name: "Fondo",
+        accountId: "acc-save",
+        accountName: "Ahorros",
+        currency: "PEN",
+        target: "4500.00",
+        deadline: null,
+        progress: "2700.00",
+        remaining: "1800.00",
+        progressPercent: 60,
+        reached: false,
+      },
+      {
+        id: "goal-usd",
+        name: "USD goal",
+        accountId: "acc-usd",
+        accountName: "Dólares",
+        currency: "USD",
+        target: "100.00",
+        deadline: null,
+        progress: "20.00",
+        remaining: "80.00",
+        progressPercent: 20,
+        reached: false,
+      },
+    ]),
+    recurringFlows: ready({
+      currency: "PEN",
+      window: { from: "2025-12-01", to: "2026-11-30" },
+      lookbackMonths: 12,
+      groups: [],
+    }),
+    anomalies: ready({
+      currency: "PEN",
+      window: { from: "2025-12-01", to: "2026-11-30" },
+      lookbackMonths: 12,
+      anomalies: [
+        {
+          type: "duplicate_charge" as const,
+          groupKind: "merchant" as const,
+          key: "cafe",
+          label: "Café",
+          severity: "high" as const,
+          amount: "25.00",
+          firstTransactionId: "tx-1",
+          firstDate: "2026-11-03",
+          secondTransactionId: "tx-2",
+          secondDate: "2026-11-03",
+          daysApart: 0,
+          transactionIds: ["tx-1", "tx-2"],
+        },
+      ],
+    }),
+  };
+}
+
+describe("diagnosis score constants (financial-diagnosis T2, S14)", () => {
+  it("sums the six transparent weights to exactly 100 and keeps the dominant factors at 75", () => {
+    const values = Object.values(DIAGNOSIS_SCORE_WEIGHTS);
+    expect(values).toHaveLength(6);
+    expect(values.reduce((sum, weight) => sum + weight, 0)).toBe(100);
+    expect(
+      DIAGNOSIS_SCORE_WEIGHTS.liquidity +
+        DIAGNOSIS_SCORE_WEIGHTS.debt +
+        DIAGNOSIS_SCORE_WEIGHTS.savingsRate +
+        DIAGNOSIS_SCORE_WEIGHTS.budgetDiscipline,
+    ).toBe(75);
+    expect(DIAGNOSIS_SCORE_WEIGHTS).toEqual({
+      netFlow: 15,
+      liquidity: 20,
+      variableExpenses: 10,
+      debt: 20,
+      savingsRate: 20,
+      budgetDiscipline: 15,
+    });
+  });
+
+  it("documents the qualitative bands and policy thresholds used by the weighted model", () => {
+    expect(DIAGNOSIS_SCORE_BANDS).toEqual([
+      { key: "risk", min: 0, max: 49 },
+      { key: "fragile", min: 50, max: 69 },
+      { key: "good", min: 70, max: 84 },
+      { key: "solid", min: 85, max: 100 },
+    ]);
+    expect(LIQUIDITY_TARGET_MONTHS).toBe(3);
+    expect(DEBT_PRUDENT_LIMIT_PERCENT).toBe(30);
+    expect(DEBT_CRITICAL_LIMIT_PERCENT).toBe(60);
+    expect(SAVINGS_RATE_TARGET_PERCENT).toBe(20);
+    expect(VARIABLE_EXPENSE_HEALTHY_SHARE_PERCENT).toBe(30);
+    expect(VARIABLE_EXPENSE_HIGH_SHARE_PERCENT).toBe(60);
+  });
+});
+
+describe("deriveDiagnosisViewModel positive derivation (financial-diagnosis T2, S13-S15-S17)", () => {
+  it("derives the currency-scoped indicators, partial weighted score, scenarios, alerts and actions from real endpoint shapes", () => {
+    const model = deriveDiagnosisViewModel(positiveInput());
+
+    expect(model.lifecycle).toBe("ready");
+    expect(model.currency).toBe("PEN");
+    expect(model.balance).toEqual({
+      availability: "available",
+      amount: "4200.00",
+      source: "balance",
+    });
+
+    expect(model.indicators.netFlow).toMatchObject({
+      availability: "available",
+      value: "1400.00",
+      unit: "currency",
+      score: 100,
+      weight: 15,
+    });
+    expect(model.indicators.liquidity).toMatchObject({
+      availability: "available",
+      value: "1.80",
+      unit: "months",
+      score: 60,
+      weight: 20,
+    });
+    expect(model.indicators.variableExpenses).toMatchObject({
+      availability: "available",
+      value: "25.00",
+      unit: "percent",
+      score: 100,
+      weight: 10,
+    });
+    expect(model.indicators.debt).toMatchObject({
+      availability: "available",
+      value: "22.00",
+      unit: "percent",
+      score: 78,
+      weight: 20,
+    });
+    expect(model.indicators.savingsRate).toMatchObject({
+      availability: "available",
+      value: "28.00",
+      unit: "percent",
+      score: 100,
+      weight: 20,
+    });
+    expect(model.indicators.budgetDiscipline).toMatchObject({
+      availability: "insufficient",
+      value: null,
+      score: null,
+      reason: "budget_data_unavailable",
+      weight: 15,
+    });
+
+    expect(model.score).toEqual({
+      value: 85,
+      band: "solid",
+      availability: "partial",
+      coveredWeight: 85,
+      missingIndicators: ["budgetDiscipline"],
+    });
+    expect(model.sufficiency).toBe("partial");
+
+    expect(model.scenarios.availability).toBe("available");
+    expect(model.distribution).toMatchObject({
+      availability: "available",
+      totalExpenses: "3600.00",
+    });
+    expect(model.cashFlowDrivers).toEqual({
+      availability: "insufficient",
+      reason: "weekly_series_unavailable",
+      income: [],
+      expense: [],
+    });
+
+    expect(model.alerts).toEqual([
+      expect.objectContaining({
+        source: "anomaly",
+        type: "duplicate_charge",
+        severity: "critical",
+        amount: "25.00",
+      }),
+    ]);
+    expect(model.actions.map((action) => action.id)).toEqual([
+      "protect-liquidity",
+      "reduce-debt",
+      "review-avoidable-expenses",
+    ]);
+    expect(model.actions[0]).toMatchObject({
+      horizon: "today",
+      impact: "high",
+      amount: "1800.00",
+    });
+  });
+
+  it("keeps PEN scoped and never consolidates or converts USD inputs", () => {
+    const model = deriveDiagnosisViewModel(positiveInput());
+
+    expect(model.balance.amount).toBe("4200.00");
+    expect(model.balance.amount).not.toBe("5199.00");
+    expect(model.savings.goals.map((goal) => goal.id)).toEqual(["goal-pen"]);
+    expect(model.currencyMismatches).toEqual([]);
+  });
+});
+
+describe("deriveDiagnosisViewModel insufficient and unavailable inputs (S15)", () => {
+  it("marks savings and debt ratios insufficient when income is missing instead of dividing or fabricating", () => {
+    const input: DiagnosisDerivationInput = {
+      ...positiveInput(),
+      monthlySavings: ready({
+        ...monthlySavingsPositive(),
+        income: "0.00",
+        expense: "100.00",
+        saved: "-100.00",
+        observedRate: null,
+        note: "no_income",
+        deficit: "100.00",
+      }),
+    };
+
+    const model = deriveDiagnosisViewModel(input);
+
+    expect(model.indicators.netFlow).toMatchObject({
+      availability: "available",
+      value: "-100.00",
+      score: 0,
+    });
+    expect(model.indicators.savingsRate).toMatchObject({
+      availability: "insufficient",
+      reason: "no_income",
+      value: null,
+      score: null,
+    });
+    expect(model.indicators.debt).toMatchObject({
+      availability: "insufficient",
+      reason: "no_income",
+      value: null,
+      score: null,
+    });
+    expect(model.score).toMatchObject({
+      value: null,
+      band: null,
+      availability: "insufficient",
+    });
+  });
+
+  it("marks liquidity/debt and scenarios unavailable when optimization or forecast are missing", () => {
+    const {
+      optimization: _optimization,
+      forecast: _forecast,
+      ...input
+    } = positiveInput();
+
+    const model = deriveDiagnosisViewModel(input);
+
+    expect(model.indicators.liquidity).toMatchObject({
+      availability: "insufficient",
+      reason: "missing_optimization",
+    });
+    expect(model.indicators.debt).toMatchObject({
+      availability: "insufficient",
+      reason: "missing_optimization",
+    });
+    expect(model.scenarios).toMatchObject({
+      availability: "insufficient",
+      reason: "missing_forecast",
+      items: [],
+    });
+    expect(model.score).toMatchObject({
+      value: null,
+      availability: "insufficient",
+      coveredWeight: 45,
+    });
+  });
+
+  it("rejects mismatched-currency endpoint payloads instead of mixing them", () => {
+    const input: DiagnosisDerivationInput = {
+      ...positiveInput(),
+      monthlySavings: ready({
+        ...monthlySavingsPositive(),
+        period: { ...period, currency: "USD" },
+      }),
+      forecast: ready({
+        ...forecastPositive(),
+        forecast: { ...forecastPositive().forecast, currency: "USD" },
+      }),
+      savingsSummary: ready({
+        currency: "USD",
+        targetPercent: 20,
+        accounts: [],
+        excludedAccounts: [],
+        recommendation: {
+          recommendedPercent: 20,
+          recommendedMinor: "100000",
+          basis: "reference" as const,
+          monthsWithData: 4,
+        },
+      }),
+    };
+
+    const model = deriveDiagnosisViewModel(input);
+
+    expect(model.currencyMismatches).toEqual([
+      "monthlySavings",
+      "forecast",
+      "savingsSummary",
+    ]);
+    expect(model.indicators.netFlow.availability).toBe("insufficient");
+    expect(model.scenarios).toMatchObject({
+      availability: "insufficient",
+      reason: "currency_mismatch",
+    });
+    expect(model.savings.availability).toBe("insufficient");
+  });
+
+  it("keeps distribution empty/insufficient explicit when the category report has no usable rows", () => {
+    const input: DiagnosisDerivationInput = {
+      ...positiveInput(),
+      expensesByCategory: ready({
+        period,
+        totalExpenses: "0.00",
+        natureTotals: {
+          essential: "0.00",
+          discretionary: "0.00",
+          obligation: "0.00",
+        },
+        categories: [],
+      }),
+    };
+
+    const model = deriveDiagnosisViewModel(input);
+
+    expect(model.distribution).toEqual({
+      availability: "empty",
+      totalExpenses: "0.00",
+      categories: [],
+    });
+    expect(model.indicators.variableExpenses).toMatchObject({
+      availability: "insufficient",
+      reason: "no_expenses",
+    });
+  });
+});
+
+describe("deriveDiagnosisViewModel scenario bands (S15/S16)", () => {
+  it("maps optimal=p90, medium=p50 and bad=p20 day by day without reversing or inventing bands", () => {
+    const model = deriveDiagnosisViewModel(positiveInput());
+
+    expect(model.scenarios.items.map((scenario) => [scenario.key, scenario.sourceBand])).toEqual([
+      ["optimal", "p90"],
+      ["medium", "p50"],
+      ["bad", "p20"],
+    ]);
+    expect(model.scenarios.items[0]).toMatchObject({
+      finalBalance: "4500.00",
+      points: [
+        { date: "2026-11-16", balance: "4300.00" },
+        { date: "2026-11-30", balance: "4400.00" },
+        { date: "2026-12-15", balance: "4500.00" },
+      ],
+      projectedIncome: null,
+      projectedExpense: null,
+    });
+    expect(model.scenarios.items[1]?.finalBalance).toBe("4100.00");
+    expect(model.scenarios.items[2]?.finalBalance).toBe("3800.00");
+  });
+
+  it("marks scenarios insufficient when the forecast has no days", () => {
+    const input: DiagnosisDerivationInput = {
+      ...positiveInput(),
+      forecast: ready({
+        ...forecastPositive(),
+        forecast: { ...forecastPositive().forecast, days: [] },
+      }),
+    };
+
+    const model = deriveDiagnosisViewModel(input);
+
+    expect(model.scenarios).toEqual({
+      availability: "insufficient",
+      reason: "empty_forecast",
+      items: [],
+    });
+  });
+});
+
+describe("diagnosis explicit lifecycle states (S15)", () => {
+  it("exposes loading and error states from core sources", () => {
+    expect(
+      deriveDiagnosisViewModel({
+        currency: "PEN",
+        monthlySavings: { status: "loading" },
+      }).lifecycle,
+    ).toBe("loading");
+    expect(
+      deriveDiagnosisViewModel({
+        currency: "PEN",
+        monthlySavings: { status: "error" },
+      }).lifecycle,
+    ).toBe("error");
+  });
+
+  it("uses an explicit empty lifecycle when no core source is ready", () => {
+    const model = deriveDiagnosisViewModel({ currency: "PEN" });
+
+    expect(model.lifecycle).toBe("empty");
+    expect(model.sufficiency).toBe("insufficient");
+    expect(model.score.value).toBeNull();
+    expect(model.distribution.availability).toBe("insufficient");
+    expect(model.scenarios.availability).toBe("insufficient");
+  });
+});

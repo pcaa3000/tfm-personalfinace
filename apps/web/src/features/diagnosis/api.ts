@@ -1,0 +1,263 @@
+import { fetchBalance, request } from "../ledger/api";
+import type { BalanceItemView } from "../ledger/types";
+import {
+  fetchForecast,
+  type ForecastQuery,
+  type ForecastResponse,
+  type RecurringFlowGroupView,
+} from "../insights/api";
+import {
+  fetchAvoidableExpenses,
+  fetchCashFlowReport,
+  fetchExpensesByCategory,
+  fetchMonthlySavings,
+  type AvoidableExpensesView,
+  type CashFlowReportView,
+  type ExpensesByCategoryView,
+  type MonthlySavingsView,
+  type ReportPeriod,
+  type ReportPeriodQuery,
+} from "../reports/api";
+import {
+  fetchGoals,
+  fetchSavingsSummary,
+  type GoalView,
+  type SavingsSummaryView,
+} from "../savings/api";
+
+/**
+ * Diagnosis API client surface (financial-diagnosis T2, S13). Every
+ * function targets an endpoint that already exists; no diagnosis-
+ * specific backend route is introduced. Existing feature clients and
+ * response types are reused where the web app already exports them;
+ * the insight reads absent from `features/insights/api.ts` mirror the
+ * verified backend response shapes one-to-one. Money stays a decimal
+ * string on the wire (INV-DIN-03).
+ */
+
+// --- Existing report reads ----------------------------------------------
+
+export function fetchDiagnosisMonthlySavings(
+  query: ReportPeriodQuery,
+): Promise<MonthlySavingsView> {
+  return fetchMonthlySavings(query);
+}
+
+export function fetchDiagnosisExpensesByCategory(
+  query: ReportPeriodQuery,
+): Promise<ExpensesByCategoryView> {
+  return fetchExpensesByCategory(query);
+}
+
+export function fetchDiagnosisCashFlowReport(
+  query: ReportPeriodQuery,
+): Promise<CashFlowReportView> {
+  return fetchCashFlowReport(query);
+}
+
+export function fetchDiagnosisAvoidableExpenses(
+  query: ReportPeriodQuery,
+): Promise<AvoidableExpensesView> {
+  return fetchAvoidableExpenses(query);
+}
+
+// --- Existing ledger/savings reads ---------------------------------------
+
+/** `GET /api/v1/balance` — per-currency rows; callers select exactly one. */
+export function fetchDiagnosisBalance(): Promise<BalanceItemView[]> {
+  return fetchBalance();
+}
+
+export function fetchDiagnosisSavingsSummary(): Promise<SavingsSummaryView> {
+  return fetchSavingsSummary();
+}
+
+export function fetchDiagnosisGoals(): Promise<GoalView[]> {
+  return fetchGoals();
+}
+
+// --- Existing forecast read ------------------------------------------------
+
+export function fetchDiagnosisForecast(
+  query: ForecastQuery,
+): Promise<ForecastResponse> {
+  return fetchForecast(query);
+}
+
+// --- GET /insights/recurring-flows ------------------------------------------
+
+export interface DiagnosisLookbackQuery {
+  readonly currency: string;
+  readonly lookbackMonths?: number;
+}
+
+export interface DiagnosisRecurringFlowsView {
+  readonly currency: string;
+  readonly window: { readonly from: string; readonly to: string };
+  readonly lookbackMonths: number;
+  readonly groups: RecurringFlowGroupView[];
+}
+
+function lookbackQueryString(query: DiagnosisLookbackQuery): string {
+  const params = new URLSearchParams({ currency: query.currency });
+  if (query.lookbackMonths !== undefined) {
+    params.set("lookbackMonths", String(query.lookbackMonths));
+  }
+  return params.toString();
+}
+
+/** `GET /api/v1/insights/recurring-flows?currency&lookbackMonths`. */
+export function fetchDiagnosisRecurringFlows(
+  query: DiagnosisLookbackQuery,
+): Promise<DiagnosisRecurringFlowsView> {
+  return request<DiagnosisRecurringFlowsView>(
+    `/insights/recurring-flows?${lookbackQueryString(query)}`,
+  );
+}
+
+// --- GET /insights/anomalies -------------------------------------------------
+
+export type DiagnosisAnomalySeverity = "low" | "medium" | "high";
+
+export interface DiagnosisSubscriptionPriceIncreaseAnomalyView {
+  readonly type: "subscription_price_increase";
+  readonly groupKind: "merchant" | "category";
+  readonly key: string;
+  readonly label: string;
+  readonly severity: DiagnosisAnomalySeverity;
+  readonly baselineMedian: string;
+  readonly baselineOccurrences: number;
+  readonly latestAmount: string;
+  readonly latestDate: string;
+  readonly latestTransactionId: string;
+  readonly deltaPercent: string;
+  readonly transactionIds: string[];
+}
+
+export interface DiagnosisDuplicateChargeAnomalyView {
+  readonly type: "duplicate_charge";
+  readonly groupKind: "merchant" | "category";
+  readonly key: string;
+  readonly label: string;
+  readonly severity: DiagnosisAnomalySeverity;
+  readonly amount: string;
+  readonly firstTransactionId: string;
+  readonly firstDate: string;
+  readonly secondTransactionId: string;
+  readonly secondDate: string;
+  readonly daysApart: number;
+  readonly transactionIds: string[];
+}
+
+export interface DiagnosisSpendingSpikeAnomalyView {
+  readonly type: "spending_spike";
+  readonly groupKind: "merchant" | "category";
+  readonly key: string;
+  readonly label: string;
+  readonly severity: DiagnosisAnomalySeverity;
+  readonly amount: string;
+  readonly date: string;
+  readonly transactionId: string;
+  readonly baselineMedian: string;
+  readonly q1: string;
+  readonly q3: string;
+  readonly iqr: string;
+  readonly upperFence: string;
+  readonly occurrences: number;
+  readonly transactionIds: string[];
+}
+
+export type DiagnosisAnomalyView =
+  | DiagnosisSubscriptionPriceIncreaseAnomalyView
+  | DiagnosisDuplicateChargeAnomalyView
+  | DiagnosisSpendingSpikeAnomalyView;
+
+export interface DiagnosisAnomaliesView {
+  readonly currency: string;
+  readonly window: { readonly from: string; readonly to: string };
+  readonly lookbackMonths: number;
+  readonly anomalies: DiagnosisAnomalyView[];
+}
+
+/** `GET /api/v1/insights/anomalies?currency&lookbackMonths`. */
+export function fetchDiagnosisAnomalies(
+  query: DiagnosisLookbackQuery,
+): Promise<DiagnosisAnomaliesView> {
+  return request<DiagnosisAnomaliesView>(
+    `/insights/anomalies?${lookbackQueryString(query)}`,
+  );
+}
+
+// --- GET /insights/optimize ----------------------------------------------------
+
+export interface DiagnosisOptimizationDebtInputView {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: string;
+  readonly currency: string;
+  readonly balance: string;
+  readonly annualRatePercent: string;
+  readonly minInstallment: string;
+  readonly headroom: string;
+}
+
+export interface DiagnosisOptimizationGoalInputView {
+  readonly id: string;
+  readonly name: string;
+  readonly currency: string;
+  readonly target: string;
+  readonly progress: string;
+  readonly gap: string;
+  readonly deadline: string | null;
+  readonly daysToDeadline: number | null;
+}
+
+export interface DiagnosisOptimizationDebtAllocationView {
+  readonly debtId: string;
+  readonly name: string;
+  readonly amount: string;
+  readonly annualRatePercent: string;
+  readonly remainingBalance: string;
+  readonly monthlyInterestAvoided: string;
+}
+
+export interface DiagnosisOptimizationGoalAllocationView {
+  readonly goalId: string;
+  readonly name: string;
+  readonly amount: string;
+  readonly gapAfter: string;
+  readonly funded: boolean;
+  readonly daysToDeadline: number | null;
+}
+
+/** Verified optimizer output plus the exact inputs it consumed. */
+export interface DiagnosisOptimizationView {
+  readonly currency: string;
+  readonly state: "optimized" | "nothing_to_optimize";
+  readonly inputs: {
+    readonly recoverableAmount: string;
+    readonly period: ReportPeriod;
+    readonly emergencyFloor: {
+      readonly target: string;
+      readonly savingsBalance: string;
+      readonly need: string;
+    };
+    readonly debts: readonly DiagnosisOptimizationDebtInputView[];
+    readonly goals: readonly DiagnosisOptimizationGoalInputView[];
+  };
+  readonly reserve: { readonly amount: string };
+  readonly debtAllocations: readonly DiagnosisOptimizationDebtAllocationView[];
+  readonly goalAllocations: readonly DiagnosisOptimizationGoalAllocationView[];
+  readonly unallocated: string;
+  readonly monthlyInterestAvoided: string;
+}
+
+/** `GET /api/v1/insights/optimize?currency` — one currency, never combined. */
+export function fetchDiagnosisOptimization(query: {
+  readonly currency: string;
+}): Promise<DiagnosisOptimizationView> {
+  const params = new URLSearchParams({ currency: query.currency });
+  return request<DiagnosisOptimizationView>(
+    `/insights/optimize?${params.toString()}`,
+  );
+}
