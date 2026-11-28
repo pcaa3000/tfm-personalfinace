@@ -47,22 +47,31 @@ export interface GetForecastCommand {
   readonly currency: string;
   /** Workspace timezone resolved server-side; never client input. */
   readonly timezone: string;
-  /** Forecast depth in days — only 30 or 60 are valid (S2). */
+  /** Forecast depth in days — only 30, 60 or 90 are valid (S2/S24). */
   readonly horizonDays?: number;
 }
 
-/** Allowed forecast horizons (S2). */
-export const FORECAST_HORIZON_DAYS: readonly number[] = [30, 60];
+/**
+ * Allowed forecast horizons (S2) — 90 added for the low-balance alert
+ * rule (financial-diagnosis T17, S24, decision L61: attention when the
+ * projection reaches zero within <=90 days). Purely additive: 30/60
+ * consumers and their cached snapshots are untouched.
+ */
+export const FORECAST_HORIZON_DAYS: readonly number[] = [30, 60, 90];
 export const DEFAULT_HORIZON_DAYS = 30;
 
 /**
  * Versioned canonical string hashed into `lastTxHash` (S3): the
  * documented derivation is SHA-256 over
- * `tfm-forecast-head:v1|confirmedCount|latestId|revisionCount` — a new
+ * `tfm-forecast-head:v2|confirmedCount|latestId|revisionCount` — a new
  * confirmed transaction moves the count/id, a void or a revision moves
  * the revision count, so every ledger mutation invalidates the cache.
+ * The version bumped v1→v2 when the payload gained the zero-crossing
+ * evidence (financial-diagnosis T17, S24): pre-T17 snapshots lack the
+ * field, so they must miss the key and recompute rather than serve a
+ * stale contract shape.
  */
-export const FORECAST_HEAD_HASH_INPUT_PREFIX = "tfm-forecast-head:v1";
+export const FORECAST_HEAD_HASH_INPUT_PREFIX = "tfm-forecast-head:v2";
 
 /**
  * Monte Carlo cash-flow forecast (analytics-insights T2, S2+S3):

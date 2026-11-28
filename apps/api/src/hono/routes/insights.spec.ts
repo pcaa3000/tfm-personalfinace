@@ -68,6 +68,7 @@ const FORECAST_VIEW: ForecastView = {
   days: [],
   negativeTrajectories: 0,
   probabilityBelowZero: "0.0000",
+  zeroCrossing: null,
 };
 
 const ANOMALIES_VIEW: AnomaliesView = {
@@ -413,6 +414,55 @@ describe("GET /api/v1/insights/forecast", () => {
     expect(await res.json()).toEqual({
       cached: false,
       forecast: FORECAST_VIEW,
+    });
+  });
+
+  it("passes the zero-crossing evidence through verbatim (T17/S24 additive contract)", async () => {
+    const deps = makeDeps();
+    deps.forecast.execute.mockResolvedValue(
+      ok({
+        cached: false,
+        forecast: {
+          ...FORECAST_VIEW,
+          zeroCrossing: {
+            band: "p50",
+            currency: "EUR",
+            date: "2026-10-15",
+            daysAhead: 30,
+          },
+        },
+      }),
+    );
+    const app = createApp(deps);
+
+    const res = await app.request(
+      "/api/v1/insights/forecast?currency=EUR&horizonDays=90",
+    );
+
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as ForecastResponse;
+    expect(body.forecast.zeroCrossing).toEqual({
+      band: "p50",
+      currency: "EUR",
+      date: "2026-10-15",
+      daysAhead: 30,
+    });
+  });
+
+  it("forwards a 90-day horizon to the use case (L61 <=90 day rule)", async () => {
+    const deps = makeDeps();
+    const app = createApp(deps);
+
+    const res = await app.request(
+      "/api/v1/insights/forecast?currency=EUR&horizonDays=90",
+    );
+
+    expect(res.status).toBe(200);
+    expect(deps.forecast.execute).toHaveBeenCalledWith({
+      workspaceId: WS,
+      currency: "EUR",
+      horizonDays: 90,
+      timezone: "UTC",
     });
   });
 

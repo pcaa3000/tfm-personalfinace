@@ -68,12 +68,14 @@ export {
   type GetForecastCommand,
 } from "./application/get-forecast.use-case.js";
 export {
+  deriveZeroCrossing,
   formatRatio,
   toForecastView,
   type FixedFlowProjectionView,
   type ForecastDayView,
   type ForecastResponse,
   type ForecastView,
+  type ForecastZeroCrossingView,
   type VariableGroupForecastView,
 } from "./application/forecast.view.js";
 export {

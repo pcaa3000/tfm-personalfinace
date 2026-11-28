@@ -50,7 +50,7 @@ const HEAD: LedgerHead = {
 // Documented derivation (S3): the cache-key hash is the SHA-256 of this
 // canonical ledger-head string — a new confirmed transaction changes
 // confirmedCount/latestId, a void or a revision changes revisionCount.
-const HEAD_INPUT = "tfm-forecast-head:v1|3|tx-head-3|1";
+const HEAD_INPUT = "tfm-forecast-head:v2|3|tx-head-3|1";
 const EXPECTED_HASH = `h:${HEAD_INPUT}|h30`; // horizon in key (R1-1/R3)
 
 const START_TOTALS: CurrencyTotals = {
@@ -241,11 +241,11 @@ describe("GetForecastUseCase", () => {
     if (!result.ok) return;
     expect(snapshots.find).toHaveBeenCalledWith(
       expect.objectContaining({
-        lastTxHash: "h:tfm-forecast-head:v1|2|tx-head-2|2|h30",
+        lastTxHash: "h:tfm-forecast-head:v2|2|tx-head-2|2|h30",
       }),
     );
     expect(result.value.forecast.lastTxHash).toBe(
-      "h:tfm-forecast-head:v1|2|tx-head-2|2|h30",
+      "h:tfm-forecast-head:v2|2|tx-head-2|2|h30",
     );
   });
 
@@ -664,5 +664,246 @@ describe("GetForecastUseCase horizon boundary", () => {
       expect(err(result.error).ok).toBe(false);
       expect(result.error.code).toBe("HORIZON_INVALID");
     }
+  });
+});
+
+describe("GetForecastUseCase zero-crossing evidence (T17, S24, L61)", () => {
+  /** Monthly fixed expense — occurrences exactly 30d apart ending on the snapshot date. */
+  function monthlyExpenseLines(amountMinor: bigint): RecurringFlowLine[] {
+    return ["2026-05-18", "2026-06-17", "2026-07-17", "2026-08-16", "2026-09-15"].map(
+      (businessDate, index) =>
+        line({
+          transactionId: `tx-rent-${index}`,
+          kind: "expense",
+          merchant: "rent",
+          amountMinor,
+          businessDate,
+        }),
+    );
+  }
+
+  /** Weekly fixed expense — occurrences exactly 7d apart ending 2026-09-09. */
+  function weeklyExpenseLines(amountMinor: bigint): RecurringFlowLine[] {
+    return ["2026-08-12", "2026-08-19", "2026-08-26", "2026-09-02", "2026-09-09"].map(
+      (businessDate, index) =>
+        line({
+          transactionId: `tx-week-${index}`,
+          kind: "expense",
+          merchant: "market",
+          amountMinor,
+          businessDate,
+        }),
+    );
+  }
+
+  function totalsFor(balanceMinor: bigint): CurrencyTotals[] {
+    return [
+      {
+        currency: "EUR",
+        initialBalanceMinor: balanceMinor,
+        incomeMinor: 0n,
+        expenseMinor: 0n,
+      },
+    ];
+  }
+
+  it("accepts a 90-day horizon end-to-end (L61 needs <=90 day visibility)", async () => {
+    const { useCase } = makeUseCase({ totals: totalsFor(100_000n) });
+
+    const result = await useCase.execute({ ...baseCommand, horizonDays: 90 });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.forecast.horizonDays).toBe(90);
+    expect(result.value.forecast.days).toHaveLength(90);
+  });
+
+  it("detects a crossing exactly at day 30 when the balance lands on zero", async () => {
+    // Monthly 100.00 expense, first hit at day 30; start 100.00 → exactly 0.00.
+    const { useCase } = makeUseCase({
+      lines: monthlyExpenseLines(10_000n),
+      totals: totalsFor(10_000n),
+    });
+
+    const result = await useCase.execute({ ...baseCommand, horizonDays: 30 });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.forecast.days[29]?.p50).toBe("0.00");
+    expect(result.value.forecast.zeroCrossing).toEqual({
+      band: "p50",
+      currency: "EUR",
+      date: "2026-10-15",
+      daysAhead: 30,
+    });
+  });
+
+  it("detects a crossing exactly at day 29 through the real engine", async () => {
+    // Weekly 30.00 expense hitting days 1/8/15/22/29; start 130.00 →
+    // 10.00 after the day-22 hit, -20.00 after the day-29 hit.
+    const { useCase } = makeUseCase({
+      lines: weeklyExpenseLines(3_000n),
+      totals: totalsFor(13_000n),
+    });
+
+    const result = await useCase.execute({ ...baseCommand, horizonDays: 30 });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.forecast.days[27]?.p50).toBe("10.00");
+    expect(result.value.forecast.days[28]?.p50).toBe("-20.00");
+    expect(result.value.forecast.zeroCrossing).toEqual({
+      band: "p50",
+      currency: "EUR",
+      date: "2026-10-14",
+      daysAhead: 29,
+    });
+  });
+
+  it("detects a crossing exactly at day 90 inside a 90-day horizon", async () => {
+    // Monthly 40.00 expense hitting days 30/60/90; start 100.00 →
+    // 60/20/-20 — the p50 first reaches zero or below on day 90.
+    const { useCase } = makeUseCase({
+      lines: monthlyExpenseLines(4_000n),
+      totals: totalsFor(10_000n),
+    });
+
+    const result = await useCase.execute({ ...baseCommand, horizonDays: 90 });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.forecast.days[89]?.p50).toBe("-20.00");
+    expect(result.value.forecast.zeroCrossing).toEqual({
+      band: "p50",
+      currency: "EUR",
+      date: "2026-12-14",
+      daysAhead: 90,
+    });
+  });
+
+  it("caps the evidence at the horizon — the same data in a 60-day horizon reports no crossing", async () => {
+    const { useCase } = makeUseCase({
+      lines: monthlyExpenseLines(4_000n),
+      totals: totalsFor(10_000n),
+    });
+
+    const result = await useCase.execute({ ...baseCommand, horizonDays: 60 });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    // Positive at day 60 (20.00); the day-90 hit is beyond this horizon.
+    expect(result.value.forecast.days[59]?.p50).toBe("20.00");
+    expect(result.value.forecast.zeroCrossing).toBeNull();
+  });
+
+  it("reports null when the balance is still positive at day 90 — a day-91+ crossing is out of scope", async () => {
+    // Monthly 30.00 expense; start 100.00 → 70/40/10 at days 30/60/90.
+    const { useCase } = makeUseCase({
+      lines: monthlyExpenseLines(3_000n),
+      totals: totalsFor(10_000n),
+    });
+
+    const result = await useCase.execute({ ...baseCommand, horizonDays: 90 });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.forecast.days[89]?.p50).toBe("10.00");
+    expect(result.value.forecast.zeroCrossing).toBeNull();
+  });
+
+  it("reports the crossing key present and null when the central projection never reaches zero", async () => {
+    const { useCase } = makeUseCase({
+      lines: salaryLines(),
+      totals: totalsFor(100_000n),
+    });
+
+    const result = await useCase.execute(baseCommand);
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect("zeroCrossing" in result.value.forecast).toBe(true);
+    expect(result.value.forecast.zeroCrossing).toBeNull();
+  });
+
+  it("reports daysAhead 0 when the start balance is already at or below zero", async () => {
+    const { useCase } = makeUseCase({
+      lines: [],
+      totals: [
+        {
+          currency: "EUR",
+          initialBalanceMinor: -50_000n,
+          incomeMinor: 0n,
+          expenseMinor: 0n,
+        },
+      ],
+    });
+
+    const result = await useCase.execute(baseCommand);
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.forecast.zeroCrossing).toEqual({
+      band: "p50",
+      currency: "EUR",
+      date: SNAPSHOT_DATE,
+      daysAhead: 0,
+    });
+  });
+
+  it("never mixes bands — a pessimistic p20 dip with a positive central projection is not a crossing", async () => {
+    // Irregularly-spaced variable expense of 150.00 (6 occurrences in
+    // the 366-day window, ~1.6% daily probability): a minority of
+    // trajectories dip below the 100.00 start — enough to push p20
+    // negative while the central p50 stays positive.
+    const dates = [
+      "2025-11-04", "2026-01-19", "2026-03-02", "2026-05-27",
+      "2026-07-08", "2026-09-01",
+    ];
+    const { useCase } = makeUseCase({
+      lines: dates.map((businessDate, index) =>
+        line({
+          transactionId: `tx-var-cross-${index}`,
+          merchant: "caprichos",
+          amountMinor: 15_000n,
+          businessDate,
+        }),
+      ),
+      totals: totalsFor(10_000n),
+    });
+
+    const result = await useCase.execute({ ...baseCommand, horizonDays: 30 });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const forecast = result.value.forecast;
+    // The scenario must actually exhibit band separation, otherwise the
+    // test proves nothing: p20 dipped below zero, p50 never did.
+    const lastDay = forecast.days[29];
+    expect(dec(lastDay?.p20 ?? "0")).toBeLessThan(0);
+    expect(dec(lastDay?.p50 ?? "0")).toBeGreaterThan(0);
+    for (const day of forecast.days) {
+      expect(dec(day.p50)).toBeGreaterThan(0);
+    }
+    expect(forecast.zeroCrossing).toBeNull();
+  });
+
+  it("carries the requested currency in the evidence", async () => {
+    const { useCase } = makeUseCase({
+      lines: [],
+      totals: [
+        {
+          currency: "PEN",
+          initialBalanceMinor: -1_000n,
+          incomeMinor: 0n,
+          expenseMinor: 0n,
+        },
+      ],
+    });
+
+    const result = await useCase.execute({ ...baseCommand, currency: "PEN" });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.forecast.zeroCrossing?.currency).toBe("PEN");
   });
 });

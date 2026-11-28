@@ -23,6 +23,25 @@ export interface FixedFlowProjectionView {
   readonly dates: string[];
 }
 
+/**
+ * Machine-readable first-zero evidence (financial-diagnosis T17, S24,
+ * decision L61): the first horizon day where the central/base
+ * projection reaches zero or below. `band` names the exact projection
+ * band the evidence is measured on — always `p50` (the central/base
+ * projection), never silently mixed with p20/p90. `daysAhead` is 0
+ * when the start balance is already at or below zero (date is the
+ * snapshotDate itself); otherwise it is the 1-based horizon day of the
+ * first crossing, so the <30 / <=90 severity rule can be evaluated
+ * directly. Null when the central projection never reaches zero inside
+ * the horizon — a crossing past the horizon end is never extrapolated.
+ */
+export interface ForecastZeroCrossingView {
+  readonly band: "p50";
+  readonly currency: string;
+  readonly date: string;
+  readonly daysAhead: number;
+}
+
 export interface VariableGroupForecastView {
   readonly key: string;
   readonly kind: "income" | "expense";
@@ -56,6 +75,11 @@ export interface ForecastView {
   readonly negativeTrajectories: number;
   /** P(balance < 0) as a 4-decimal string — count/trajectories. */
   readonly probabilityBelowZero: string;
+  /**
+   * First-zero evidence over the central projection (T17/S24) — null
+   * when the p50 balance stays positive for the whole horizon.
+   */
+  readonly zeroCrossing: ForecastZeroCrossingView | null;
 }
 
 /** Response envelope: `cached` marks a snapshot hit vs a fresh compute. */
@@ -120,6 +144,14 @@ export function toForecastView(input: {
     amount: toDecimal(flow.amountMinor, input.currency),
     dates: flow.dates,
   });
+  // First-zero evidence over p50 minor units — bigint comparisons only,
+  // zero itself counts as reaching zero (L61: "llega a cero").
+  const zeroCrossing = deriveZeroCrossing(
+    input.currency,
+    input.snapshotDate,
+    input.startBalanceMinor,
+    input.result.days,
+  );
   return {
     currency: input.currency,
     snapshotDate: input.snapshotDate,
@@ -139,5 +171,33 @@ export function toForecastView(input: {
       input.result.negativeTrajectories,
       input.result.trajectories,
     ),
+    zeroCrossing,
   };
+}
+
+/**
+ * First day the central projection (p50) reaches zero or below —
+ * `daysAhead` 0 when the start balance is already there, otherwise the
+ * 1-based horizon day; null when p50 stays positive across the whole
+ * horizon. Never scans p20/p90: the alert basis is the central/base
+ * projection and the evidence says so explicitly via `band`.
+ */
+export function deriveZeroCrossing(
+  currency: string,
+  snapshotDate: string,
+  startBalanceMinor: bigint,
+  days: readonly ForecastDayBandMinor[],
+): ForecastZeroCrossingView | null {
+  if (startBalanceMinor <= 0n) {
+    return { band: "p50", currency, date: snapshotDate, daysAhead: 0 };
+  }
+  const index = days.findIndex((day) => day.p50Minor <= 0n);
+  if (index === -1) {
+    return null;
+  }
+  const day = days[index];
+  if (!day) {
+    return null;
+  }
+  return { band: "p50", currency, date: day.date, daysAhead: index + 1 };
 }

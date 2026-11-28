@@ -46,6 +46,7 @@ const FORECAST: ForecastView = {
   ],
   negativeTrajectories: 0,
   probabilityBelowZero: "0.0000",
+  zeroCrossing: null,
 };
 
 const ANOMALY: AnomalyView = {
