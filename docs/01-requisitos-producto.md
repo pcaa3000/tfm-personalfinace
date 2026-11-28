@@ -302,11 +302,11 @@ Si la PWA está sin conexión, el registro confirmado por la persona entra en la
 
 | ID | Requisito |
 |---|---|
-| RF-090 | La persona debe poder declarar un presupuesto de gasto por categoría, moneda y período (mensual del workspace) |
-| RF-091 | El presupuesto debe mostrar importe asignado, gasto ejecutado confirmado, porcentaje consumido y restante disponible |
-| RF-092 | La persona debe poder ajustar o eliminar un presupuesto; cada cambio crea una versión y no altera el histórico ya informado |
-| RF-093 | El sistema debe señalar cuando la ejecución supera un umbral configurable (por ejemplo 80%) o el 100% del presupuesto, con lenguaje informativo y sin culpabilizar |
-| RF-094 | Los presupuestos deben incluirse en reportes y exportaciones, y una revisión de transacción debe actualizar la ejecución afectada |
+| RF-090 | La persona debe poder declarar partidas de presupuesto anual de planificación con tipo (ingreso/gasto/ahorro/deuda), categoría opcional, concepto, frecuencia (mensual/anual), moneda, monto y observaciones |
+| RF-091 | El presupuesto debe mostrarse en cuadros agrupados por tipo; los cuadros de ahorro y deuda no se muestran cuando no tienen partidas |
+| RF-092 | El sistema debe presentar un resumen de ingresos/gastos/ahorro/deuda normalizado a frecuencia mensual y anual, totalizado por moneda sin mezclar monedas distintas |
+| RF-093 | (Post-MVP) La capa de ejecución debe comparar lo presupuestado contra transacciones confirmadas y señalar umbrales con lenguaje informativo y sin culpabilizar |
+| RF-094 | (Post-MVP) La ejecución presupuestaria debe incluirse en reportes/exportaciones y alimentar el indicador de disciplina presupuestaria del diagnóstico; una revisión de transacción debe actualizar la ejecución afectada |
 
 ### Monedas del workspace
 
