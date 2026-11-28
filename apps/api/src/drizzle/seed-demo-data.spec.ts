@@ -80,6 +80,18 @@ describe("buildDemoPlan ant-expense materialization (reports-monthly T11, S10)",
       cafes.every((transaction) => transaction.categoryKey === "restaurants"),
     ).toBe(true);
   });
+
+  it("seeds delivery-shaped expenses on their own delivery category, never proxied as restaurants (financial-diagnosis T16, L61)", () => {
+    const delivery = plan.transactions.filter(
+      (transaction) => transaction.categoryKey === "delivery",
+    );
+    expect(delivery.length).toBeGreaterThanOrEqual(6);
+    for (const transaction of delivery) {
+      expect(transaction.type).toBe("expense");
+      expect(transaction.amountMinor).toBeGreaterThanOrEqual(2_500);
+      expect(transaction.amountMinor).toBeLessThanOrEqual(8_000);
+    }
+  });
 });
 
 describe("buildDemoPlan six-month window (demo-seed-six-months T1, S1/S2)", () => {
@@ -130,6 +142,12 @@ describe("buildDemoPlan six-month window (demo-seed-six-months T1, S1/S2)", () =
           (transaction) => transaction.categoryKey === "restaurants",
         ).length,
       ).toBeGreaterThanOrEqual(3);
+      // The delivery group is generated per month on its own category.
+      expect(
+        monthRows.filter(
+          (transaction) => transaction.categoryKey === "delivery",
+        ).length,
+      ).toBeGreaterThanOrEqual(2);
     }
   });
 

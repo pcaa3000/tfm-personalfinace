@@ -8,7 +8,12 @@ import {
 } from "../../shared-kernel/index.js";
 import type { WorkspaceId } from "../../shared-kernel/index.js";
 import type { RecurringFlowsQueryPort } from "./ports/recurring-flows-query.port.js";
-import { toAnomaliesView, type AnomaliesView } from "./anomalies.view.js";
+import type { DebtRepositoryPort } from "./ports/debt-repository.port.js";
+import {
+  toAnomaliesView,
+  type AnomaliesView,
+  type AnomalyDebtInput,
+} from "./anomalies.view.js";
 import { resolveLookbackWindow } from "../domain/lookback-window.js";
 import {
   DEFAULT_LOOKBACK_MONTHS,
@@ -36,6 +41,14 @@ export class GetAnomaliesUseCase {
   constructor(
     private readonly query: RecurringFlowsQueryPort,
     private readonly clock: Clock,
+    /**
+     * Declared-debt registry feeding the vehicle-installment burden
+     * detector (financial-diagnosis T16, S23). Optional only so the
+     * composition root can wire it in a follow-up edit — when absent
+     * the detector receives no debts and stays silent rather than
+     * fabricating evidence.
+     */
+    private readonly debts?: DebtRepositoryPort,
   ) {}
 
   async execute(
@@ -70,18 +83,29 @@ export class GetAnomaliesUseCase {
       return window;
     }
 
-    const lines = await this.query.confirmedFlowLines(
-      command.workspaceId,
-      currency.value.code,
-      window.value.from,
-      window.value.to,
-    );
+    const [lines, debts] = await Promise.all([
+      this.query.confirmedFlowLines(
+        command.workspaceId,
+        currency.value.code,
+        window.value.from,
+        window.value.to,
+      ),
+      this.debts?.list(command.workspaceId) ?? Promise.resolve([]),
+    ]);
+    const debtInputs: AnomalyDebtInput[] = debts.map((debt) => ({
+      id: debt.id,
+      kind: debt.kind,
+      name: debt.name,
+      installmentMinor: debt.minInstallment.minorUnits,
+      currency: debt.minInstallment.currency.code,
+    }));
     return ok(
       toAnomaliesView(
         currency.value.code,
         window.value,
         lookbackMonths,
         lines,
+        debtInputs,
       ),
     );
   }

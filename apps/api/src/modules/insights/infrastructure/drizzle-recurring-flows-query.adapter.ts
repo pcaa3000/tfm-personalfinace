@@ -14,6 +14,7 @@ interface RawLineRow {
   merchant: string | null;
   category_id: string | null;
   category_label: string | null;
+  category_key: string | null;
   amount_minor: string | number;
   business_date: string;
 }
@@ -44,6 +45,7 @@ export class DrizzleRecurringFlowsQueryAdapter
              t.merchant AS merchant,
              t."categoryId" AS category_id,
              c.label AS category_label,
+             c.key AS category_key,
              t."amountMinor" AS amount_minor,
              t."businessDate"::text AS business_date
       FROM ledger_transactions t
@@ -62,6 +64,7 @@ export class DrizzleRecurringFlowsQueryAdapter
       merchant: row.merchant,
       categoryId: row.category_id,
       categoryLabel: row.category_label,
+      categoryKey: row.category_key,
       amountMinor: BigInt(row.amount_minor),
       businessDate: row.business_date,
     }));

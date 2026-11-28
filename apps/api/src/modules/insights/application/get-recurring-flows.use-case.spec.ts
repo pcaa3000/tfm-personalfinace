@@ -19,6 +19,7 @@ function line(overrides: Partial<RecurringFlowLine> = {}): RecurringFlowLine {
     merchant: "cafe central",
     categoryId: "cat-cafe",
     categoryLabel: "Café",
+    categoryKey: "cafe",
     amountMinor: 500n,
     businessDate: "2026-08-01",
     ...overrides,

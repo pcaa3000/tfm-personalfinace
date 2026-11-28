@@ -53,7 +53,9 @@ import {
 export type AnomalyType =
   | "subscription_price_increase"
   | "duplicate_charge"
-  | "spending_spike";
+  | "spending_spike"
+  | "restaurant_delivery_income_ratio"
+  | "vehicle_installment_income_ratio";
 
 export type AnomalySeverity = "low" | "medium" | "high";
 
@@ -91,6 +93,44 @@ export const SPIKE_MIN_OCCURRENCES = 4;
 export const SPIKE_FENCE_IQR_NUMERATOR = 3n;
 export const SPIKE_MEDIUM_IQR_NUMERATOR = 4n;
 export const SPIKE_HIGH_IQR_NUMERATOR = 6n;
+
+/**
+ * Income-ratio burden alerts (financial-diagnosis T16, S23 — decision
+ * L61): taxonomy keys of the restaurants+delivery combination. Delivery
+ * is its own taxonomy key — never proxied inside restaurants — so the
+ * combination reads both keys and reports each half honestly.
+ */
+export const RESTAURANT_CATEGORY_KEY = "restaurants";
+export const DELIVERY_CATEGORY_KEY = "delivery";
+
+/**
+ * Restaurants+delivery burden threshold: the combined spend of the
+ * window flags strictly above 10% of the same-window income — the
+ * integer test 100·combined > 10·income. Exactly 10% stays silent.
+ */
+export const RESTAURANT_DELIVERY_INCOME_THRESHOLD_PERCENT = 10;
+
+/**
+ * Vehicle-installment burden bands (decision L61): a declared `auto`
+ * debt's minimum installment flags strictly above 15% of income —
+ * integer test 100·installment·months > 15·income — with medium
+ * severity up to 20% and high strictly above 20%. Exactly 15% does not
+ * flag; exactly 20% stays medium. The installment is monthly while the
+ * income evidence accumulates over the lookback window, so the exact
+ * comparison scales the installment by the window months — the same
+ * ratio as installment / (income / months) with zero rounding.
+ */
+export const VEHICLE_INSTALLMENT_ATTENTION_THRESHOLD_PERCENT = 15;
+export const VEHICLE_INSTALLMENT_HIGH_THRESHOLD_PERCENT = 20;
+
+/**
+ * DEFERRED — credit-card interest risk (S23, decision L61): the rule
+ * needs the statement's real "pago para no generar intereses" figure
+ * and a reconciliation of actual payments against it. Neither input
+ * exists in the domain today, and the declared minimum installment is
+ * explicitly NOT a valid proxy for it, so no detector of that shape
+ * exists here — deliberately, not as a gap.
+ */
 
 /**
  * Machine-readable classification of a flagged price increase
@@ -195,10 +235,91 @@ export interface SpendingSpikeAnomalyView {
   readonly transactionIds: string[];
 }
 
+/**
+ * One category half of the restaurants+delivery burden evidence (T16):
+ * totals, occurrence count and the exact transactions behind them
+ * (INV-HOR-05). Present only for keys with spend in the window — a
+ * missing half is honestly absent, never zero-filled in the list (its
+ * total IS reported as "0.00" in the flat fields).
+ */
+export interface RestaurantDeliveryCategoryEvidence {
+  readonly key: string;
+  readonly categoryId: string | null;
+  readonly categoryLabel: string | null;
+  readonly total: string;
+  readonly occurrences: number;
+  readonly transactionIds: string[];
+}
+
+/**
+ * Restaurants+delivery income-ratio burden alert (T16, S23): the
+ * combined spend of both taxonomy keys over the lookback window
+ * divided by the same-window, same-currency income. One alert per
+ * currency evaluation at most — it is an aggregate burden signal, not
+ * a spike, price increase or duplicate, so it never duplicates the
+ * other detectors semantically.
+ */
+export interface RestaurantDeliveryIncomeRatioAnomalyView {
+  readonly type: "restaurant_delivery_income_ratio";
+  /** Stable machine key — the combination it evaluates. */
+  readonly key: string;
+  /** Category labels joined with " + " — real catalog data. */
+  readonly label: string;
+  readonly severity: AnomalySeverity;
+  readonly currency: string;
+  readonly period: { readonly from: string; readonly to: string };
+  /** The strict trigger threshold — "10.00". */
+  readonly thresholdPercent: string;
+  /** Same-window income total as a decimal string. */
+  readonly income: string;
+  readonly restaurantTotal: string;
+  readonly deliveryTotal: string;
+  readonly combinedTotal: string;
+  /** combined/income as a percent with 2 decimals — display rounding. */
+  readonly ratioPercent: string;
+  readonly categories: readonly RestaurantDeliveryCategoryEvidence[];
+  /** Every transaction of the combination, in date order (INV-HOR-05). */
+  readonly transactionIds: string[];
+}
+
+/**
+ * Vehicle-installment income-ratio burden alert (T16, S23): one alert
+ * per declared `auto` debt whose monthly minimum installment exceeds
+ * the strict income bands — medium strictly above 15% up to 20%, high
+ * strictly above 20%.
+ */
+export interface VehicleInstallmentIncomeRatioAnomalyView {
+  readonly type: "vehicle_installment_income_ratio";
+  /** The debt id — stable machine key of the alert. */
+  readonly key: string;
+  /** The user-declared debt name. */
+  readonly label: string;
+  readonly severity: AnomalySeverity;
+  readonly debtId: string;
+  readonly debtName: string;
+  readonly currency: string;
+  readonly period: { readonly from: string; readonly to: string };
+  /** Declared monthly minimum installment as a decimal string. */
+  readonly installment: string;
+  /** Same-window income total as a decimal string. */
+  readonly income: string;
+  /**
+   * Window depth the installment is scaled by — the exact integer
+   * comparison is 100·installment·months vs threshold·income.
+   */
+  readonly lookbackMonths: number;
+  /** installment·months/income as a percent with 2 decimals. */
+  readonly ratioPercent: string;
+  readonly attentionThresholdPercent: string;
+  readonly highThresholdPercent: string;
+}
+
 export type AnomalyView =
   | SubscriptionPriceIncreaseAnomalyView
   | DuplicateChargeAnomalyView
-  | SpendingSpikeAnomalyView;
+  | SpendingSpikeAnomalyView
+  | RestaurantDeliveryIncomeRatioAnomalyView
+  | VehicleInstallmentIncomeRatioAnomalyView;
 
 export interface AnomaliesView {
   readonly currency: string;
@@ -222,7 +343,23 @@ const TYPE_ORDER: Readonly<Record<AnomalyType, number>> = {
   subscription_price_increase: 0,
   duplicate_charge: 1,
   spending_spike: 2,
+  restaurant_delivery_income_ratio: 3,
+  vehicle_installment_income_ratio: 4,
 };
+
+/**
+ * Debt input for the vehicle-installment detector (T16): the use case
+ * maps the declared-debt registry verbatim — the pure view owns every
+ * filter (kind `auto`, currency match, positive installment) so the
+ * rule stays testable without persistence.
+ */
+export interface AnomalyDebtInput {
+  readonly id: string;
+  readonly kind: string;
+  readonly name: string;
+  readonly installmentMinor: bigint;
+  readonly currency: string;
+}
 
 function toDecimal(minorUnits: bigint, currency: string): string {
   const money = Money.fromMinorUnits(minorUnits, currency);
@@ -551,6 +688,13 @@ function detectSpendingSpikes(
   return flagged;
 }
 
+/** Ordering tiebreak — the vehicle burden alert keys on its debt id. */
+function firstTransactionIdOf(anomaly: AnomalyView): string {
+  return "transactionIds" in anomaly
+    ? (anomaly.transactionIds[0] ?? "")
+    : anomaly.key;
+}
+
 function primaryDateOf(anomaly: AnomalyView): string {
   switch (anomaly.type) {
     case "subscription_price_increase":
@@ -559,7 +703,194 @@ function primaryDateOf(anomaly: AnomalyView): string {
       return anomaly.firstDate;
     case "spending_spike":
       return anomaly.date;
+    case "restaurant_delivery_income_ratio":
+    case "vehicle_installment_income_ratio":
+      return anomaly.period.to;
   }
+}
+
+/** `<n>.00` for the small integer threshold constants — never money math. */
+function thresholdString(percent: number): string {
+  return `${percent}.00`;
+}
+
+/**
+ * Restaurants+delivery burden detector (T16, S23): expense lines whose
+ * stable category key is `restaurants` or `delivery` accumulate per
+ * key; the combination flags strictly above
+ * {@link RESTAURANT_DELIVERY_INCOME_THRESHOLD_PERCENT}% of the
+ * same-window income. Silent when income is zero/missing (the ratio is
+ * undefined, never fabricated) and exactly at the threshold.
+ */
+function detectRestaurantDeliveryRatio(
+  lines: readonly RecurringFlowLine[],
+  currency: string,
+  window: { readonly from: string; readonly to: string },
+  incomeMinor: bigint,
+): RestaurantDeliveryIncomeRatioAnomalyView | null {
+  interface Bucket {
+    totalMinor: bigint;
+    categoryId: string | null;
+    categoryLabel: string | null;
+    lines: { amountMinor: bigint; date: string; transactionId: string }[];
+  }
+  const buckets = new Map<string, Bucket>();
+  for (const line of lines) {
+    if (
+      line.kind !== "expense" ||
+      (line.categoryKey !== RESTAURANT_CATEGORY_KEY &&
+        line.categoryKey !== DELIVERY_CATEGORY_KEY)
+    ) {
+      continue;
+    }
+    const bucket = buckets.get(line.categoryKey) ?? {
+      totalMinor: 0n,
+      categoryId: null,
+      categoryLabel: null,
+      lines: [],
+    };
+    bucket.totalMinor += line.amountMinor;
+    if (line.categoryId !== null) {
+      bucket.categoryId = line.categoryId;
+    }
+    if (line.categoryLabel !== null) {
+      bucket.categoryLabel = line.categoryLabel;
+    }
+    bucket.lines.push({
+      amountMinor: line.amountMinor,
+      date: line.businessDate,
+      transactionId: line.transactionId,
+    });
+    buckets.set(line.categoryKey, bucket);
+  }
+  const restaurant = buckets.get(RESTAURANT_CATEGORY_KEY);
+  const delivery = buckets.get(DELIVERY_CATEGORY_KEY);
+  const restaurantMinor = restaurant?.totalMinor ?? 0n;
+  const deliveryMinor = delivery?.totalMinor ?? 0n;
+  const combinedMinor = restaurantMinor + deliveryMinor;
+  if (
+    incomeMinor <= 0n ||
+    combinedMinor * 100n <=
+      incomeMinor * BigInt(RESTAURANT_DELIVERY_INCOME_THRESHOLD_PERCENT)
+  ) {
+    return null;
+  }
+  const evidenceOf = (
+    key: string,
+    bucket: Bucket | undefined,
+  ): RestaurantDeliveryCategoryEvidence | null => {
+    if (!bucket) {
+      return null;
+    }
+    const ordered = [...bucket.lines].sort((a, b) =>
+      a.date === b.date
+        ? a.transactionId.localeCompare(b.transactionId)
+        : a.date.localeCompare(b.date),
+    );
+    return {
+      key,
+      categoryId: bucket.categoryId,
+      categoryLabel: bucket.categoryLabel,
+      total: toDecimal(bucket.totalMinor, currency),
+      occurrences: ordered.length,
+      transactionIds: ordered.map((line) => line.transactionId),
+    };
+  };
+  const categories = [
+    evidenceOf(RESTAURANT_CATEGORY_KEY, restaurant),
+    evidenceOf(DELIVERY_CATEGORY_KEY, delivery),
+  ].filter((entry): entry is RestaurantDeliveryCategoryEvidence => entry !== null);
+  const label = categories
+    .map((entry) => entry.categoryLabel ?? entry.key)
+    .join(" + ");
+  const transactionIds = [...(restaurant?.lines ?? []), ...(delivery?.lines ?? [])]
+    .sort((a, b) =>
+      a.date === b.date
+        ? a.transactionId.localeCompare(b.transactionId)
+        : a.date.localeCompare(b.date),
+    )
+    .map((line) => line.transactionId);
+  return {
+    type: "restaurant_delivery_income_ratio",
+    key: `${RESTAURANT_CATEGORY_KEY}+${DELIVERY_CATEGORY_KEY}`,
+    label,
+    severity: "medium",
+    currency,
+    period: { from: window.from, to: window.to },
+    thresholdPercent: thresholdString(
+      RESTAURANT_DELIVERY_INCOME_THRESHOLD_PERCENT,
+    ),
+    income: toDecimal(incomeMinor, currency),
+    restaurantTotal: toDecimal(restaurantMinor, currency),
+    deliveryTotal: toDecimal(deliveryMinor, currency),
+    combinedTotal: toDecimal(combinedMinor, currency),
+    ratioPercent: formatPercent(combinedMinor, incomeMinor),
+    categories,
+    transactionIds,
+  };
+}
+
+/**
+ * Vehicle-installment burden detector (T16, S23): one alert per
+ * declared `auto` debt of the evaluated currency whose minimum
+ * installment scaled by the window months exceeds the strict income
+ * bands. Silent when income is zero/missing, exactly at 15%, and for
+ * debts of other kinds or currencies — never consolidated.
+ */
+function detectVehicleInstallmentRatios(
+  debts: readonly AnomalyDebtInput[],
+  currency: string,
+  window: { readonly from: string; readonly to: string },
+  lookbackMonths: number,
+  incomeMinor: bigint,
+): VehicleInstallmentIncomeRatioAnomalyView[] {
+  if (incomeMinor <= 0n) {
+    return [];
+  }
+  const months = BigInt(lookbackMonths);
+  const flagged: VehicleInstallmentIncomeRatioAnomalyView[] = [];
+  for (const debt of debts) {
+    if (
+      debt.kind !== "auto" ||
+      debt.currency !== currency ||
+      debt.installmentMinor <= 0n
+    ) {
+      continue;
+    }
+    const scaled = debt.installmentMinor * months;
+    if (
+      scaled * 100n <=
+      incomeMinor * BigInt(VEHICLE_INSTALLMENT_ATTENTION_THRESHOLD_PERCENT)
+    ) {
+      continue;
+    }
+    const severity: AnomalySeverity =
+      scaled * 100n >
+      incomeMinor * BigInt(VEHICLE_INSTALLMENT_HIGH_THRESHOLD_PERCENT)
+        ? "high"
+        : "medium";
+    flagged.push({
+      type: "vehicle_installment_income_ratio",
+      key: debt.id,
+      label: debt.name,
+      severity,
+      debtId: debt.id,
+      debtName: debt.name,
+      currency,
+      period: { from: window.from, to: window.to },
+      installment: toDecimal(debt.installmentMinor, currency),
+      income: toDecimal(incomeMinor, currency),
+      lookbackMonths,
+      ratioPercent: formatPercent(scaled, incomeMinor),
+      attentionThresholdPercent: thresholdString(
+        VEHICLE_INSTALLMENT_ATTENTION_THRESHOLD_PERCENT,
+      ),
+      highThresholdPercent: thresholdString(
+        VEHICLE_INSTALLMENT_HIGH_THRESHOLD_PERCENT,
+      ),
+    });
+  }
+  return flagged.sort((a, b) => a.key.localeCompare(b.key));
 }
 
 /**
@@ -574,15 +905,41 @@ export function toAnomaliesView(
   window: { readonly from: string; readonly to: string },
   lookbackMonths: number,
   lines: readonly RecurringFlowLine[],
+  debts: readonly AnomalyDebtInput[] = [],
 ): AnomaliesView {
   const expenseGroups = groupFlowLines(lines).filter(
     (group) => group.kind === "expense",
+  );
+
+  // Same-window, same-currency income total feeding both income-ratio
+  // burden detectors (T16): the lines are already currency-scoped by
+  // the query port, so no cross-currency consolidation can happen.
+  let incomeMinor = 0n;
+  for (const line of lines) {
+    if (line.kind === "income") {
+      incomeMinor += line.amountMinor;
+    }
+  }
+
+  const restaurantDelivery = detectRestaurantDeliveryRatio(
+    lines,
+    currency,
+    window,
+    incomeMinor,
   );
 
   const anomalies: AnomalyView[] = [
     ...detectPriceIncreases(expenseGroups, currency),
     ...detectDuplicateCharges(expenseGroups, currency),
     ...detectSpendingSpikes(expenseGroups, currency),
+    ...(restaurantDelivery ? [restaurantDelivery] : []),
+    ...detectVehicleInstallmentRatios(
+      debts,
+      currency,
+      window,
+      lookbackMonths,
+      incomeMinor,
+    ),
   ];
 
   anomalies.sort((a, b) => {
@@ -596,9 +953,7 @@ export function toAnomaliesView(
     if (dateCompare !== 0) {
       return dateCompare;
     }
-    return (a.transactionIds[0] ?? "").localeCompare(
-      b.transactionIds[0] ?? "",
-    );
+    return firstTransactionIdOf(a).localeCompare(firstTransactionIdOf(b));
   });
 
   return { currency, window, lookbackMonths, anomalies };

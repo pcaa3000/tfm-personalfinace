@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { WorkspaceId } from "../../shared-kernel/index.js";
+import { Money, WorkspaceId } from "../../shared-kernel/index.js";
+import { Debt } from "../domain/debt.js";
+import type { DebtRepositoryPort } from "./ports/debt-repository.port.js";
 import type { RecurringFlowLine } from "./ports/recurring-flows-query.port.js";
 import { GetAnomaliesUseCase } from "./get-anomalies.use-case.js";
 
@@ -19,6 +21,7 @@ function line(overrides: Partial<RecurringFlowLine> = {}): RecurringFlowLine {
     merchant: "cafe central",
     categoryId: "cat-cafe",
     categoryLabel: "Café",
+    categoryKey: "cafe",
     amountMinor: 500n,
     businessDate: "2026-08-01",
     ...overrides,
@@ -40,6 +43,61 @@ function useCaseWith(lines: RecurringFlowLine[]) {
     clock("2026-09-15T12:00:00Z"),
   );
   return { useCase, query };
+}
+
+function autoDebt(
+  id: string,
+  installmentMinor: bigint,
+  overrides: { kind?: string; currency?: string; name?: string } = {},
+): Debt {
+  const currency = overrides.currency ?? "EUR";
+  const balance = Money.fromMinorUnits(installmentMinor * 10n, currency);
+  const installment = Money.fromMinorUnits(installmentMinor, currency);
+  if (!balance.ok || !installment.ok) throw new Error("setup failed");
+  const debt = Debt.create({
+    id,
+    workspaceId: ws,
+    kind: overrides.kind ?? "auto",
+    name: overrides.name ?? `Debt ${id}`,
+    balance: balance.value,
+    annualRatePercentUnits: 1200,
+    minInstallment: installment.value,
+  });
+  if (!debt.ok) throw new Error("setup failed");
+  return debt.value;
+}
+
+function useCaseWithDebts(lines: RecurringFlowLine[], debts: Debt[]) {
+  const query = {
+    confirmedFlowLines: vi.fn(async () => lines),
+  };
+  const debtRepository: DebtRepositoryPort = {
+    save: vi.fn(async () => {}),
+    list: vi.fn(async () => debts),
+    findById: vi.fn(async () => null),
+    remove: vi.fn(async () => {}),
+  };
+  const useCase = new GetAnomaliesUseCase(
+    query,
+    clock("2026-09-15T12:00:00Z"),
+    debtRepository,
+  );
+  return { useCase, query, debtRepository };
+}
+
+function incomeLine(
+  amountMinor: bigint,
+  businessDate: string,
+): RecurringFlowLine {
+  return line({
+    kind: "income",
+    merchant: "empleador sa",
+    categoryId: "cat-salary",
+    categoryLabel: "Sueldo",
+    categoryKey: "salary",
+    amountMinor,
+    businessDate,
+  });
 }
 
 // Window for the fixed clock (2026-09-15 UTC): the default 12-month
@@ -1019,4 +1077,385 @@ describe("GetAnomaliesUseCase", () => {
       expect(query.confirmedFlowLines).not.toHaveBeenCalled();
     },
   );
+  // financial-diagnosis T16 (S23, L61): income-ratio burden alerts —
+  // additive types, strict thresholds, integer math only.
+  describe("restaurant_delivery_income_ratio", () => {
+    const ratioLines = (
+      restaurantMinor: bigint,
+      deliveryMinor: bigint,
+    ): RecurringFlowLine[] => [
+      incomeLine(1_200_000n, "2026-08-01"),
+      incomeLine(1_200_000n, "2026-09-01"),
+      line({
+        transactionId: "tx-rest-1",
+        merchant: "resto uno",
+        categoryId: "cat-rest",
+        categoryLabel: "Restaurantes y cafés",
+        categoryKey: "restaurants",
+        amountMinor: restaurantMinor - 50_000n,
+        businessDate: "2026-08-10",
+      }),
+      line({
+        transactionId: "tx-rest-2",
+        merchant: "resto dos",
+        categoryId: "cat-rest",
+        categoryLabel: "Restaurantes y cafés",
+        categoryKey: "restaurants",
+        amountMinor: 50_000n,
+        businessDate: "2026-08-20",
+      }),
+      line({
+        transactionId: "tx-dlvr-1",
+        merchant: "delivery app",
+        categoryId: "cat-dlvr",
+        categoryLabel: "Delivery",
+        categoryKey: "delivery",
+        amountMinor: deliveryMinor,
+        businessDate: "2026-08-15",
+      }),
+    ];
+
+    it("flags combined restaurants+delivery spend strictly above 10% of income with full evidence", async () => {
+      // income 24,000.00; restaurants 1,500.00 + delivery 1,000.00 = 10.42%.
+      const { useCase } = useCaseWith(ratioLines(150_000n, 100_000n));
+
+      const result = await useCase.execute(baseCommand);
+
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      const flagged = result.value.anomalies.filter(
+        (anomaly) => anomaly.type === "restaurant_delivery_income_ratio",
+      );
+      expect(flagged).toEqual([
+        {
+          type: "restaurant_delivery_income_ratio",
+          key: "restaurants+delivery",
+          label: "Restaurantes y cafés + Delivery",
+          severity: "medium",
+          currency: "EUR",
+          period: { from: DEFAULT_FROM, to: TO },
+          thresholdPercent: "10.00",
+          income: "24000.00",
+          restaurantTotal: "1500.00",
+          deliveryTotal: "1000.00",
+          combinedTotal: "2500.00",
+          ratioPercent: "10.42",
+          categories: [
+            {
+              key: "restaurants",
+              categoryId: "cat-rest",
+              categoryLabel: "Restaurantes y cafés",
+              total: "1500.00",
+              occurrences: 2,
+              transactionIds: ["tx-rest-1", "tx-rest-2"],
+            },
+            {
+              key: "delivery",
+              categoryId: "cat-dlvr",
+              categoryLabel: "Delivery",
+              total: "1000.00",
+              occurrences: 1,
+              transactionIds: ["tx-dlvr-1"],
+            },
+          ],
+          transactionIds: ["tx-rest-1", "tx-dlvr-1", "tx-rest-2"],
+        },
+      ]);
+    });
+
+    it("does not flag combined spend at exactly 10% of income", async () => {
+      // combined 2,400.00 of 24,000.00 income — exactly at the threshold.
+      const { useCase } = useCaseWith(ratioLines(150_000n, 90_000n));
+
+      const result = await useCase.execute(baseCommand);
+
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(
+        result.value.anomalies.some(
+          (anomaly) => anomaly.type === "restaurant_delivery_income_ratio",
+        ),
+      ).toBe(false);
+    });
+
+    it("does not flag combined spend below 10% of income", async () => {
+      const { useCase } = useCaseWith(ratioLines(100_000n, 50_000n));
+
+      const result = await useCase.execute(baseCommand);
+
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(
+        result.value.anomalies.some(
+          (anomaly) => anomaly.type === "restaurant_delivery_income_ratio",
+        ),
+      ).toBe(false);
+    });
+
+    it("does not flag any restaurant/delivery spend when income is zero or missing", async () => {
+      const { useCase } = useCaseWith([
+        line({
+          transactionId: "tx-rest-no-income",
+          merchant: "resto uno",
+          categoryId: "cat-rest",
+          categoryLabel: "Restaurantes y cafés",
+          categoryKey: "restaurants",
+          amountMinor: 500_000n,
+          businessDate: "2026-08-10",
+        }),
+      ]);
+
+      const result = await useCase.execute(baseCommand);
+
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(
+        result.value.anomalies.some(
+          (anomaly) => anomaly.type === "restaurant_delivery_income_ratio",
+        ),
+      ).toBe(false);
+    });
+
+    it("evaluates restaurants-only spend when no delivery expense exists", async () => {
+      // restaurants 2,500.00 of 24,000.00 income = 10.42% — the delivery
+      // half of the combination is honestly zero, never proxied.
+      const { useCase } = useCaseWith([
+        incomeLine(1_200_000n, "2026-08-01"),
+        incomeLine(1_200_000n, "2026-09-01"),
+        line({
+          transactionId: "tx-rest-only",
+          merchant: "resto uno",
+          categoryId: "cat-rest",
+          categoryLabel: "Restaurantes y cafés",
+          categoryKey: "restaurants",
+          amountMinor: 250_000n,
+          businessDate: "2026-08-10",
+        }),
+      ]);
+
+      const result = await useCase.execute(baseCommand);
+
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      const flagged = result.value.anomalies.filter(
+        (anomaly) => anomaly.type === "restaurant_delivery_income_ratio",
+      );
+      expect(flagged).toHaveLength(1);
+      const only = flagged[0];
+      if (only?.type !== "restaurant_delivery_income_ratio") {
+        throw new Error("expected the ratio anomaly");
+      }
+      expect(only.restaurantTotal).toBe("2500.00");
+      expect(only.deliveryTotal).toBe("0.00");
+      expect(only.categories.map((category) => category.key)).toEqual([
+        "restaurants",
+      ]);
+    });
+
+    it("ignores expenses of other categories in the combination", async () => {
+      const { useCase } = useCaseWith([
+        incomeLine(1_200_000n, "2026-08-01"),
+        incomeLine(1_200_000n, "2026-09-01"),
+        line({
+          transactionId: "tx-leisure-big",
+          merchant: "cineplanet",
+          categoryId: "cat-leisure",
+          categoryLabel: "Ocio",
+          categoryKey: "leisure",
+          amountMinor: 900_000n,
+          businessDate: "2026-08-10",
+        }),
+      ]);
+
+      const result = await useCase.execute(baseCommand);
+
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(
+        result.value.anomalies.some(
+          (anomaly) => anomaly.type === "restaurant_delivery_income_ratio",
+        ),
+      ).toBe(false);
+    });
+  });
+
+  describe("vehicle_installment_income_ratio", () => {
+    const incomeLines = (): RecurringFlowLine[] => [
+      incomeLine(1_200_000n, "2026-08-01"),
+      incomeLine(1_200_000n, "2026-09-01"),
+    ];
+
+    it("flags a medium-severity alert when the auto installment is strictly above 15% and up to 20% of income", async () => {
+      // installment 350.00/month; income 24,000.00 over 12 months → 17.50%.
+      const { useCase } = useCaseWithDebts(incomeLines(), [
+        autoDebt("debt-auto-1", 35_000n, { name: "Préstamo vehicular" }),
+      ]);
+
+      const result = await useCase.execute(baseCommand);
+
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      const flagged = result.value.anomalies.filter(
+        (anomaly) => anomaly.type === "vehicle_installment_income_ratio",
+      );
+      expect(flagged).toEqual([
+        {
+          type: "vehicle_installment_income_ratio",
+          key: "debt-auto-1",
+          label: "Préstamo vehicular",
+          severity: "medium",
+          debtId: "debt-auto-1",
+          debtName: "Préstamo vehicular",
+          currency: "EUR",
+          period: { from: DEFAULT_FROM, to: TO },
+          installment: "350.00",
+          income: "24000.00",
+          lookbackMonths: 12,
+          ratioPercent: "17.50",
+          attentionThresholdPercent: "15.00",
+          highThresholdPercent: "20.00",
+        },
+      ]);
+    });
+
+    it("does not flag the installment at exactly 15% of income", async () => {
+      // installment 300.00/month → 300×12/24,000 = exactly 15.00%.
+      const { useCase } = useCaseWithDebts(incomeLines(), [
+        autoDebt("debt-auto-edge", 30_000n),
+      ]);
+
+      const result = await useCase.execute(baseCommand);
+
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(
+        result.value.anomalies.some(
+          (anomaly) => anomaly.type === "vehicle_installment_income_ratio",
+        ),
+      ).toBe(false);
+    });
+
+    it("keeps medium severity at exactly 20% of income", async () => {
+      // installment 400.00/month → exactly 20.00% — high is strictly above.
+      const { useCase } = useCaseWithDebts(incomeLines(), [
+        autoDebt("debt-auto-20", 40_000n),
+      ]);
+
+      const result = await useCase.execute(baseCommand);
+
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      const flagged = result.value.anomalies.filter(
+        (anomaly) => anomaly.type === "vehicle_installment_income_ratio",
+      );
+      expect(flagged).toHaveLength(1);
+      expect(flagged[0]?.severity).toBe("medium");
+    });
+
+    it("flags high severity strictly above 20% of income", async () => {
+      // installment 410.00/month → 20.50%.
+      const { useCase } = useCaseWithDebts(incomeLines(), [
+        autoDebt("debt-auto-high", 41_000n),
+      ]);
+
+      const result = await useCase.execute(baseCommand);
+
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      const flagged = result.value.anomalies.filter(
+        (anomaly) => anomaly.type === "vehicle_installment_income_ratio",
+      );
+      expect(flagged).toHaveLength(1);
+      expect(flagged[0]?.severity).toBe("high");
+    });
+
+    it("does not flag any installment when income is zero or missing", async () => {
+      const { useCase } = useCaseWithDebts([], [
+        autoDebt("debt-auto-noise", 90_000n),
+      ]);
+
+      const result = await useCase.execute(baseCommand);
+
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(
+        result.value.anomalies.some(
+          (anomaly) => anomaly.type === "vehicle_installment_income_ratio",
+        ),
+      ).toBe(false);
+    });
+
+    it("ignores debts of other kinds — mortgage and credit_card never produce this alert", async () => {
+      const { useCase } = useCaseWithDebts(incomeLines(), [
+        autoDebt("debt-mortgage", 90_000n, { kind: "mortgage" }),
+        autoDebt("debt-card", 90_000n, { kind: "credit_card" }),
+      ]);
+
+      const result = await useCase.execute(baseCommand);
+
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(
+        result.value.anomalies.some(
+          (anomaly) => anomaly.type === "vehicle_installment_income_ratio",
+        ),
+      ).toBe(false);
+    });
+
+    it("never emits a credit-card interest anomaly — the deferred rule stays absent (L61)", async () => {
+      const { useCase } = useCaseWithDebts(incomeLines(), [
+        autoDebt("debt-card-only", 90_000n, { kind: "credit_card" }),
+      ]);
+
+      const result = await useCase.execute(baseCommand);
+
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(
+        result.value.anomalies.some((anomaly) =>
+          anomaly.type.includes("credit_card"),
+        ),
+      ).toBe(false);
+    });
+
+    it("ignores auto debts in a different currency — no cross-currency consolidation", async () => {
+      const { useCase } = useCaseWithDebts(incomeLines(), [
+        autoDebt("debt-auto-usd", 90_000n, { currency: "USD" }),
+      ]);
+
+      const result = await useCase.execute(baseCommand);
+
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(
+        result.value.anomalies.some(
+          (anomaly) => anomaly.type === "vehicle_installment_income_ratio",
+        ),
+      ).toBe(false);
+    });
+
+    it("flags one alert per auto debt when several exceed the threshold", async () => {
+      const { useCase } = useCaseWithDebts(incomeLines(), [
+        autoDebt("debt-auto-a", 35_000n),
+        autoDebt("debt-auto-b", 41_000n),
+      ]);
+
+      const result = await useCase.execute(baseCommand);
+
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      const flagged = result.value.anomalies.filter(
+        (anomaly) => anomaly.type === "vehicle_installment_income_ratio",
+      );
+      expect(flagged.map((anomaly) => anomaly.key)).toEqual([
+        "debt-auto-a",
+        "debt-auto-b",
+      ]);
+      expect(flagged.map((anomaly) => anomaly.severity)).toEqual([
+        "medium",
+        "high",
+      ]);
+    });
+  });
 });
+

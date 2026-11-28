@@ -14,6 +14,13 @@ export interface RecurringFlowLine {
   readonly merchant: string | null;
   readonly categoryId: string | null;
   readonly categoryLabel: string | null;
+  /**
+   * Stable taxonomy key of the category row (financial-diagnosis T16,
+   * S23): keys — never user-editable labels — drive taxonomy rules like
+   * the restaurants+delivery income-ratio alert. Null when the line is
+   * uncategorized.
+   */
+  readonly categoryKey: string | null;
   readonly amountMinor: bigint;
   /** Business day as YYYY-MM-DD. */
   readonly businessDate: string;

@@ -379,9 +379,14 @@ export function buildApp(env: AppEnv): BuiltApp {
     fileHasher,
     clock,
   );
+  // analytics-insights T6 (S6): the declared-debt registry — hoisted
+  // above the anomaly surface because financial-diagnosis T16 (S23)
+  // feeds it to the vehicle-installment burden detector.
+  const debtsRepository = new DrizzleDebtRepository(db);
   const anomalies = new GetAnomaliesUseCase(
     new DrizzleRecurringFlowsQueryAdapter(db),
     clock,
+    debtsRepository,
   );
   // analytics-insights T1 (S1): shared with the T6 optimizer (the
   // radar's fixed-expense groups feed the emergency-floor target).
@@ -403,8 +408,6 @@ export function buildApp(env: AppEnv): BuiltApp {
   const savingsPlans = new DrizzleSavingsPlanRepository(db);
   const savingsActivity = new DrizzleSavingsActivityAdapter(db);
   const savingsGoals = new DrizzleGoalRepository(db);
-  // analytics-insights T6 (S6): the declared-debt registry.
-  const debtsRepository = new DrizzleDebtRepository(db);
   // analytics-insights T7+T8 (S7+S8): the elasticity use case is
   // shared between the read endpoint and the scenario engine's
   // cut-ceiling clamp.

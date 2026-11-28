@@ -220,6 +220,13 @@ function anomalySentenceEs(
       return `Detectamos dos cargos idénticos de ${anomaly.amount} ${currency} en ${anomaly.label}, el ${anomaly.firstDate} y el ${anomaly.secondDate} — conviene revisar si fue un cobro duplicado.`;
     case "spending_spike":
       return `Hubo un gasto inusual de ${anomaly.amount} ${currency} en ${anomaly.label} el ${anomaly.date}, por encima de tu cerca habitual de ${anomaly.upperFence} ${currency}.`;
+    case "restaurant_delivery_income_ratio":
+      // T16: burden ratio narrated with the exact verified figures —
+      // combined spend, income and the strict threshold, never advice
+      // beyond the evidence.
+      return `Tus gastos de ${anomaly.label} suman ${anomaly.combinedTotal} ${currency} en el período, un ${anomaly.ratioPercent}% de tus ingresos de ${anomaly.income} ${currency} — por encima del umbral del ${anomaly.thresholdPercent}%.`;
+    case "vehicle_installment_income_ratio":
+      return `La cuota de ${anomaly.debtName} (${anomaly.installment} ${currency} al mes) representa un ${anomaly.ratioPercent}% de tus ingresos — por encima del umbral del ${anomaly.attentionThresholdPercent}%.`;
   }
 }
 
@@ -237,6 +244,10 @@ function anomalySentenceEn(
       return `We spotted two identical charges of ${anomaly.amount} ${currency} at ${anomaly.label}, on ${anomaly.firstDate} and ${anomaly.secondDate} — worth checking for a double charge.`;
     case "spending_spike":
       return `There was an unusual expense of ${anomaly.amount} ${currency} at ${anomaly.label} on ${anomaly.date}, above your usual fence of ${anomaly.upperFence} ${currency}.`;
+    case "restaurant_delivery_income_ratio":
+      return `Your ${anomaly.label} spend adds up to ${anomaly.combinedTotal} ${currency} over the period, ${anomaly.ratioPercent}% of your income of ${anomaly.income} ${currency} — above the ${anomaly.thresholdPercent}% threshold.`;
+    case "vehicle_installment_income_ratio":
+      return `The installment of ${anomaly.debtName} (${anomaly.installment} ${currency} a month) is ${anomaly.ratioPercent}% of your income — above the ${anomaly.attentionThresholdPercent}% threshold.`;
   }
 }
 

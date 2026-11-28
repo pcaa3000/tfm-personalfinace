@@ -193,7 +193,7 @@ describe("seedDemoSessionWorkspace (integration, real Postgres — T6)", () => {
       .where(eq(categories.workspaceId, workspace!.id));
     // 12 global catalog copies + 2 demo-only discretionary categories
     // (reports-monthly T11: minor_transport, subscriptions).
-    expect(categoryRows).toHaveLength(14);
+    expect(categoryRows).toHaveLength(15);
     const currencyRows = await db
       .select()
       .from(currencies)
