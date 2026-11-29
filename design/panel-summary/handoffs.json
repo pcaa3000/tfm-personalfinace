@@ -7,8 +7,8 @@
       "queued": false,
       "sentAt": "2026-11-29T05:52:17.048Z",
       "startedAt": "2026-11-29T05:52:29.047Z",
-      "implementedAt": "2026-11-29T06:49:07.652Z",
-      "note": "Panel ejecutivo implementado en React/MUI y montado en `#/`; el registro operativo quedó en `#/movimientos`. Verificación: 937/937 tests web, lint, typecheck y build verdes; evidencia visual desktop 1440px y móvil 390px contra API dev real.",
+      "implementedAt": "2026-11-29T08:09:52.336Z",
+      "note": "T7 implementado: selector explícito de moneda en el hero del Panel (chip no interactivo con una moneda, toggle con dos, combo con tres o más), scope visible sin conversión, selección solo en sesión y preservación del comportamiento de Salud. Verificación final: 954/954 tests web, lint, build y depcruise verdes; revisión nativa aprobada.",
       "previewUrl": "http://localhost:5174/"
     }
   }
