@@ -490,6 +490,47 @@ export const en: TranslationShape = {
     misconfigBody:
       "Missing environment variables VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY. Set them to enable sign-in; in development you can also set VITE_AUTH_BYPASS=true to open the ledger without login.",
   },
+  landing: {
+    title: "Take control of your money",
+    lede:
+      "Track income and expenses, scan receipts with OCR, dictate movements by voice and follow your budgets, savings and financial health — even offline.",
+    cta: "Enter the app",
+    featuresTitle: "Everything you can do",
+    features: {
+      ledger: {
+        title: "Income & expense ledger",
+        body: "Record and review movements across accounts, currencies and categories.",
+      },
+      receipt: {
+        title: "Receipt scanning",
+        body: "Snap a voucher or receipt and confirm the draft the OCR proposes.",
+      },
+      voice: {
+        title: "Voice movements",
+        body: "Dictate a short expense or income and review the draft before confirming.",
+      },
+      offline: {
+        title: "Works offline",
+        body: "The PWA stores your movements offline and syncs them when the connection returns.",
+      },
+      budgets: {
+        title: "Budgets",
+        body: "Plan income and expense entries and compare them with your real month.",
+      },
+      savings: {
+        title: "Savings & goals",
+        body: "Distribute your savings across the six accounts and track your goals.",
+      },
+      reports: {
+        title: "Reports & financial health",
+        body: "Cash flow, expenses by category, insights, scenarios and diagnosis.",
+      },
+      demo: {
+        title: "Demo with sample data",
+        body: "Explore the app with María's data; nothing you change persists.",
+      },
+    },
+  },
   account: {
     menuAria: "Account menu",
     signedInAs: "Signed in as",

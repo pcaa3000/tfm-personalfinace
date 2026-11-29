@@ -487,6 +487,47 @@ export const es = {
     misconfigBody:
       "Faltan las variables de entorno VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY. Configuralas para habilitar el inicio de sesión; en desarrollo también podés definir VITE_AUTH_BYPASS=true para entrar al libro sin login.",
   },
+  landing: {
+    title: "Tené el control de tu dinero",
+    lede:
+      "Registrá ingresos y gastos, escaneá tickets con OCR, dictá movimientos por voz y seguí tus presupuestos, ahorros y salud financiera — incluso sin conexión.",
+    cta: "Entrar a la app",
+    featuresTitle: "Todo lo que podés hacer",
+    features: {
+      ledger: {
+        title: "Libro de ingresos y gastos",
+        body: "Registrá y revisá movimientos en varias cuentas, monedas y categorías.",
+      },
+      receipt: {
+        title: "Escaneo de tickets",
+        body: "Fotografiá un voucher o ticket y confirmá el borrador que propone el OCR.",
+      },
+      voice: {
+        title: "Movimientos por voz",
+        body: "Dictá un gasto o ingreso corto y revisá el borrador antes de confirmarlo.",
+      },
+      offline: {
+        title: "Funciona sin conexión",
+        body: "La PWA guarda tus movimientos offline y los sincroniza cuando vuelve la conexión.",
+      },
+      budgets: {
+        title: "Presupuestos",
+        body: "Planificá partidas de ingreso y gasto y comparalas con tu mes real.",
+      },
+      savings: {
+        title: "Ahorro y metas",
+        body: "Distribuí tu ahorro en las seis cuentas y seguí el avance de tus metas.",
+      },
+      reports: {
+        title: "Reportes y salud financiera",
+        body: "Flujo de caja, gastos por categoría, insights, escenarios y diagnóstico.",
+      },
+      demo: {
+        title: "Demo con datos de ejemplo",
+        body: "Explorá la app con los datos de María; nada de lo que cambies persiste.",
+      },
+    },
+  },
   account: {
     menuAria: "Menú de cuenta",
     signedInAs: "Sesión iniciada como",

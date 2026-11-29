@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const isAuthConfigured = vi.hoisted(() => vi.fn(() => true));
@@ -127,16 +127,88 @@ function authValue(overrides: Record<string, unknown> = {}) {
 }
 
 describe("App auth gate (T6-web)", () => {
-  it("renders LoginPage when auth is configured and there is no session", async () => {
+  // landing-page T2 (S1): '#/' is now the PUBLIC landing for an
+  // unauthenticated visitor — the login form only lives at '#/login'.
+  it("renders the public landing at '#/' when auth is configured and there is no session", async () => {
     isAuthConfigured.mockReturnValue(true);
     useAuth.mockReturnValue(authValue());
 
+    window.location.hash = "#/";
+    render(<App />);
+
+    expect(
+      await screen.findByRole("button", { name: "Entrar a la app" }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Iniciar sesión" })).toBeNull();
+    expect(screen.queryByText("Movimientos")).toBeNull();
+  });
+
+  // landing-page T2 (S2): the landing CTA routes the visitor to the
+  // existing authentication entry at '#/login'.
+  it("reaches the LoginPage from the landing CTA", async () => {
+    isAuthConfigured.mockReturnValue(true);
+    useAuth.mockReturnValue(authValue());
+
+    window.location.hash = "#/";
+    render(<App />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Entrar a la app" }),
+    );
+
+    expect(window.location.hash).toBe("#/login");
+    expect(
+      await screen.findByRole("button", { name: "Iniciar sesión" }),
+    ).toBeTruthy();
+  });
+
+  // landing-page T2 (S2): '#/login' is the public authentication entry.
+  it("renders LoginPage at '#/login' when there is no session", async () => {
+    isAuthConfigured.mockReturnValue(true);
+    useAuth.mockReturnValue(authValue());
+
+    window.location.hash = "#/login";
     render(<App />);
 
     expect(
       await screen.findByRole("button", { name: "Iniciar sesión" }),
     ).toBeTruthy();
     expect(screen.queryByText("Movimientos")).toBeNull();
+  });
+
+  // landing-page T2 (S2): private app routes stay protected — no
+  // session at '#/movimientos' still presents the login, never the app.
+  it("keeps private routes protected: '#/movimientos' without session renders LoginPage", async () => {
+    isAuthConfigured.mockReturnValue(true);
+    useAuth.mockReturnValue(authValue());
+
+    window.location.hash = "#/movimientos";
+    render(<App />);
+
+    expect(
+      await screen.findByRole("button", { name: "Iniciar sesión" }),
+    ).toBeTruthy();
+    expect(screen.queryByText("Movimientos")).toBeNull();
+  });
+
+  // landing-page T2 (S2): a signed-in user at '#/login' never sees
+  // the login form again — they land in the app.
+  it("renders the app, not the login form, for a signed-in session at '#/login'", async () => {
+    isAuthConfigured.mockReturnValue(true);
+    useAuth.mockReturnValue(
+      authValue({
+        session: {
+          access_token: "tok",
+          user: { id: "u", email: "a@b.c" },
+        },
+      }),
+    );
+
+    window.location.hash = "#/login";
+    render(<App />);
+
+    expect(await screen.findByText("Panel de resumen ejecutivo")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Iniciar sesión" })).toBeNull();
   });
 
   it("renders LedgerPage when a session exists", async () => {

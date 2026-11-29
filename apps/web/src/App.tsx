@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { AuthProvider, useAuth } from "./features/auth/auth";
 import { LoginPage } from "./features/auth/LoginPage";
+import { LandingPage } from "./features/landing/LandingPage";
 import { BudgetsPage } from "./features/budgets/BudgetsPage";
 import { DiagnosisPage } from "./features/diagnosis/DiagnosisPage";
 import { LedgerPage } from "./features/ledger/LedgerPage";
@@ -45,7 +46,21 @@ function RoutedPage() {
   // panel-summary T1 (S11): the operational ledger keeps its full
   // behavior behind '#/movimientos'; '#/' is the executive summary.
   if (route === "movements") return <LedgerPage />;
+  // landing-page T2 (S2): a signed-in user at '#/login' (or any
+  // unmatched hash) lands in the app — the login form is anonymous-only.
   return <PanelPage />;
+}
+
+/**
+ * landing-page T2 (S1–S2): an anonymous visitor at '#/' gets the
+ * public landing; '#/login' renders the existing LoginPage the landing
+ * CTA points to; private app routes stay protected — without a session
+ * they present the login instead of any app data.
+ */
+function AnonymousGate() {
+  const route = useAppRoute();
+  if (route === "panel") return <LandingPage />;
+  return <LoginPage />;
 }
 
 /**
@@ -119,7 +134,7 @@ function AuthGate() {
       </Box>
     );
   }
-  return <LoginPage />;
+  return <AnonymousGate />;
 }
 
 export function App() {
