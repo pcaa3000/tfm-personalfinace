@@ -180,7 +180,7 @@ describe("ActionPlanSection panel semantics (T18, S10/S25)", () => {
       screen.getByRole("heading", { name: "Plan de acción secuenciado" }),
     ).toBeTruthy();
     expect(
-      screen.getByText("Ordenado para proteger liquidez antes de optimizar"),
+      screen.getByText("Ordenado por mayor ahorro mensual estimado"),
     ).toBeTruthy();
     expect(screen.getByText("2 pasos")).toBeTruthy();
   });

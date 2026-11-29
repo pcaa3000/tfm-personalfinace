@@ -1010,7 +1010,7 @@ export const en: TranslationShape = {
     },
     plan: {
       title: "Sequenced action plan",
-      hint: "Ordered to protect liquidity before optimizing",
+      hint: "Ordered by highest estimated monthly savings",
       emptyTitle: "No action plan available.",
       emptyBody:
         "There are no specific actions with an estimable monthly saving from the available evidence; the panel stays empty without generic advice.",

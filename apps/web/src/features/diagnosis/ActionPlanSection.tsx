@@ -104,7 +104,7 @@ function monthCountText(count: number): string {
 /** Spanish defaults aligned with the artboard voice (S10 exact phrases). */
 export const defaultActionPlanCopy: ActionPlanCopy = {
   title: "Plan de acción secuenciado",
-  hint: "Ordenado para proteger liquidez antes de optimizar",
+  hint: "Ordenado por mayor ahorro mensual estimado",
   emptyTitle: "Sin plan de acción disponible.",
   emptyBody:
     "No hay acciones específicas con ahorro mensual estimable a partir de la evidencia disponible; el panel queda vacío sin consejos genéricos.",

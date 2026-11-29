@@ -686,7 +686,7 @@ describe("DiagnosisPage composition (financial-diagnosis T3-T7 integration)", ()
     ).toBeTruthy();
     // S10 action-plan hint.
     expect(
-      screen.getByText("Ordenado para proteger liquidez antes de optimizar"),
+      screen.getByText("Ordenado por mayor ahorro mensual estimado"),
     ).toBeTruthy();
   });
 
