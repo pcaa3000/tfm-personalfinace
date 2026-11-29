@@ -85,6 +85,7 @@ import {
   type BudgetEntryView,
   type BudgetFrequency,
 } from "./api";
+import { ProjectionReviewDialog } from "./ProjectionReviewDialog";
 
 /** Desktop breakpoint shared with the ledger/reports artboards (S12-6). */
 const DESKTOP_QUERY = "(min-width:960px)";
@@ -351,6 +352,9 @@ export function BudgetsPage() {
   const [deleteTarget, setDeleteTarget] = useState<BudgetEntryView | null>(
     null,
   );
+  // projected-budget T4 (S8): the review dialog opens on demand and
+  // owns the projection fetch; the proposal is never auto-applied.
+  const [projectionOpen, setProjectionOpen] = useState(false);
 
   const queryClient = useQueryClient();
   const entriesQuery = useQuery({
@@ -913,6 +917,15 @@ export function BudgetsPage() {
             >
               {t("budgets.newEntry")}
             </Button>
+            <Button
+              size="small"
+              variant="outlined"
+              disabled={loadError}
+              onClick={() => setProjectionOpen(true)}
+              sx={desktop ? undefined : { minHeight: 44 }}
+            >
+              {t("budgets.projection.action")}
+            </Button>
           </Box>
         </Box>
 
@@ -998,6 +1011,15 @@ export function BudgetsPage() {
               payload,
             })
           }
+        />
+      ) : null}
+
+      {projectionOpen ? (
+        <ProjectionReviewDialog
+          currency={defaultCurrency}
+          categories={categories}
+          existingEntries={entries}
+          onClose={() => setProjectionOpen(false)}
         />
       ) : null}
 

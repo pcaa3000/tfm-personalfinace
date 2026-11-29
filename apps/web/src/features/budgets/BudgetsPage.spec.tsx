@@ -103,6 +103,7 @@ vi.mock("../ledger/offline/create-or-queue", async (importOriginal) => {
 vi.mock("./api", () => ({
   fetchBudgetEntries: vi.fn(),
   fetchBudgetSummary: vi.fn(),
+  fetchBudgetProjection: vi.fn(),
   createBudgetEntry: vi.fn(),
   updateBudgetEntry: vi.fn(),
   deleteBudgetEntry: vi.fn(),

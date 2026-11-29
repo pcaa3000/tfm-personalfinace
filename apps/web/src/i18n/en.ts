@@ -771,6 +771,48 @@ export const en: TranslationShape = {
       confirm: "Delete",
       confirming: "Deleting…",
     },
+    projection: {
+      action: "Generate projection",
+      title: "Review the proposed projection",
+      intro:
+        "Statistical proposal based on your confirmed history of the last {{months}} months in {{currency}}. Review it, adjust the amounts and choose which entries to apply: nothing is created without your confirmation.",
+      loading: "Computing the projection…",
+      loadError: "The projection could not be generated.",
+      retry: "Retry",
+      insufficientData:
+        "There is not enough data yet to propose entries in {{currency}}. As you record and confirm movements over a few months, the projection will be able to compute.",
+      emptyEntries:
+        "No entries were proposed for this window. You can add entries manually whenever you like.",
+      savingsDebtNote:
+        "Saving and debt are not projected: saving movements are transfers between accounts and debt installments are not always detectable. You can add those entries manually.",
+      uncategorizedWarning:
+        "{{ratio}}% of the expenses in the window are uncategorized, so the per-category estimates may be less precise.",
+      shortHistory:
+        "The data window is short, so the confidence of the estimates is low.",
+      groupIncome: "Proposed income",
+      groupExpense: "Proposed expenses",
+      sourceLabel: "Source",
+      confidence: {
+        low: "Low confidence",
+        medium: "Medium confidence",
+        high: "High confidence",
+      },
+      source: {
+        recurring: "Recurring flow",
+        category_average: "Category average",
+      },
+      samples_one: "{{count}} sample",
+      samples_other: "{{count}} samples",
+      overlap:
+        "An entry with this concept already exists: review it to avoid duplicates.",
+      acceptLine: "Include entry {{concept}}",
+      amountLabel: "Amount of {{concept}}",
+      invalidAmount:
+        "Check the amounts of the selected entries: they must be positive numbers.",
+      cancel: "Cancel",
+      apply: "Apply selection",
+      applying: "Applying…",
+    },
   },
   diagnosis: {
     title: "Financial health",

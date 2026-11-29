@@ -769,6 +769,48 @@ export const es = {
       confirm: "Eliminar",
       confirming: "Eliminando…",
     },
+    projection: {
+      action: "Generar proyección",
+      title: "Revisar proyección propuesta",
+      intro:
+        "Propuesta estadística basada en tu historial confirmado de los últimos {{months}} meses en {{currency}}. Revisala, ajustá los montos y elegí qué partidas aplicar: nada se crea sin tu confirmación.",
+      loading: "Calculando la proyección…",
+      loadError: "No se pudo generar la proyección.",
+      retry: "Reintentar",
+      insufficientData:
+        "Todavía no hay datos suficientes para proponer partidas en {{currency}}. A medida que registres y confirmes movimientos durante algunos meses, la proyección va a poder calcularse.",
+      emptyEntries:
+        "No se propusieron partidas para esta ventana. Podés cargar las partidas a mano cuando quieras.",
+      savingsDebtNote:
+        "El ahorro y la deuda no se proyectan: los movimientos de ahorro son transferencias entre cuentas y las cuotas de deuda no siempre son detectables. Podés cargar esas partidas a mano.",
+      uncategorizedWarning:
+        "El {{ratio}}% de los gastos de la ventana está sin categoría, así que las estimaciones por categoría pueden ser menos precisas.",
+      shortHistory:
+        "La ventana de datos es corta, así que la confianza de las estimaciones es baja.",
+      groupIncome: "Ingresos propuestos",
+      groupExpense: "Gastos propuestos",
+      sourceLabel: "Origen",
+      confidence: {
+        low: "Confianza baja",
+        medium: "Confianza media",
+        high: "Confianza alta",
+      },
+      source: {
+        recurring: "Flujo recurrente",
+        category_average: "Promedio por categoría",
+      },
+      samples_one: "{{count}} muestra",
+      samples_other: "{{count}} muestras",
+      overlap:
+        "Ya existe una partida con este concepto: revisala para evitar duplicados.",
+      acceptLine: "Incluir partida {{concept}}",
+      amountLabel: "Monto de {{concept}}",
+      invalidAmount:
+        "Revisá los montos de las partidas seleccionadas: deben ser números positivos.",
+      cancel: "Cancelar",
+      apply: "Aplicar selección",
+      applying: "Aplicando…",
+    },
   },
   diagnosis: {
     title: "Salud financiera",

@@ -108,3 +108,57 @@ export function updateBudgetEntry(
 export function deleteBudgetEntry(id: string): Promise<void> {
   return request<void>(`/budgets/entries/${id}`, { method: "DELETE" });
 }
+
+// --- Statistical projection (projected-budget T4, S8) ----------------
+
+/**
+ * Wire shape of one proposed entry in the statistical projection
+ * (mirrors `budget-projection.view.ts` in the API): source, confidence
+ * and sample size travel with every proposal — statistical
+ * transparency is part of the contract (S6).
+ */
+export interface BudgetProjectionEntryView {
+  readonly type: "income" | "expense";
+  readonly categoryId: string | null;
+  readonly concept: string;
+  readonly frequency: BudgetFrequency;
+  readonly currency: string;
+  /** Proposed amount as a decimal string in the projection currency. */
+  readonly amount: string;
+  readonly source: "recurring" | "category_average";
+  readonly confidence: "low" | "medium" | "high";
+  readonly sampleSize: number;
+}
+
+/**
+ * `GET /api/v1/budgets/projection` — a reviewable proposal, never
+ * persisted server-side (INV-PRB-10). `insufficientData` means zero
+ * observed months; `warnings` carries `savings_debt_not_projected`
+ * (INV-PRB-09) plus optional `high_uncategorized_ratio` /
+ * `short_history` / `insufficient_data`.
+ */
+export interface BudgetProjectionView {
+  readonly currency: string;
+  readonly windowMonths: number;
+  readonly window: { readonly from: string; readonly to: string };
+  readonly insufficientData: boolean;
+  readonly uncategorizedRatioPercent: number;
+  readonly warnings: readonly string[];
+  readonly entries: readonly BudgetProjectionEntryView[];
+}
+
+/**
+ * Fetches the statistical projection proposal for one currency. The
+ * `months` window is optional — the server applies its 6-month default
+ * and owns the 3–12 clamp.
+ */
+export function fetchBudgetProjection(input: {
+  readonly currency: string;
+  readonly months?: number;
+}): Promise<BudgetProjectionView> {
+  const params = new URLSearchParams({ currency: input.currency });
+  if (input.months !== undefined) {
+    params.set("months", String(input.months));
+  }
+  return request<BudgetProjectionView>(`/budgets/projection?${params}`);
+}
