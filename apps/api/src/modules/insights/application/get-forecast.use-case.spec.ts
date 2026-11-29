@@ -50,7 +50,10 @@ const HEAD: LedgerHead = {
 // Documented derivation (S3): the cache-key hash is the SHA-256 of this
 // canonical ledger-head string — a new confirmed transaction changes
 // confirmedCount/latestId, a void or a revision changes revisionCount.
-const HEAD_INPUT = "tfm-forecast-head:v2|3|tx-head-3|1";
+// v2→v3 (T20, S28): pre-T20 payloads lack the income/expense cumulative
+// bands, so they must miss the key and recompute — same documented
+// mechanism as the v1→v2 zero-crossing bump.
+const HEAD_INPUT = "tfm-forecast-head:v3|3|tx-head-3|1";
 const EXPECTED_HASH = `h:${HEAD_INPUT}|h30`; // horizon in key (R1-1/R3)
 
 const START_TOTALS: CurrencyTotals = {
@@ -241,11 +244,11 @@ describe("GetForecastUseCase", () => {
     if (!result.ok) return;
     expect(snapshots.find).toHaveBeenCalledWith(
       expect.objectContaining({
-        lastTxHash: "h:tfm-forecast-head:v2|2|tx-head-2|2|h30",
+        lastTxHash: "h:tfm-forecast-head:v3|2|tx-head-2|2|h30",
       }),
     );
     expect(result.value.forecast.lastTxHash).toBe(
-      "h:tfm-forecast-head:v2|2|tx-head-2|2|h30",
+      "h:tfm-forecast-head:v3|2|tx-head-2|2|h30",
     );
   });
 
@@ -346,18 +349,23 @@ describe("GetForecastUseCase", () => {
         dates: ["2026-10-01"],
       },
     ]);
-    // 2026-10-01 is day 16 of the horizon.
+    // 2026-10-01 is day 16 of the horizon. Strict shape incl. the
+    // additive T20 bands: income is still zero before the salary hits.
     expect(forecast.days[14]).toEqual({
       date: "2026-09-30",
       p20: "1000.00",
       p50: "1000.00",
       p90: "1000.00",
+      income: { p20: "0.00", p50: "0.00", p90: "0.00" },
+      expense: { p20: "0.00", p50: "0.00", p90: "0.00" },
     });
     expect(forecast.days[15]).toEqual({
       date: "2026-10-01",
       p20: "4000.00",
       p50: "4000.00",
       p90: "4000.00",
+      income: { p20: "3000.00", p50: "3000.00", p90: "3000.00" },
+      expense: { p20: "0.00", p50: "0.00", p90: "0.00" },
     });
     expect(forecast.days[29]?.p50).toBe("4000.00");
     expect(forecast.negativeTrajectories).toBe(0);
@@ -456,6 +464,8 @@ describe("GetForecastUseCase", () => {
         p20: "1000.00",
         p50: "1000.00",
         p90: "1000.00",
+        income: { p20: "0.00", p50: "0.00", p90: "0.00" },
+        expense: { p20: "0.00", p50: "0.00", p90: "0.00" },
       });
     }
     expect(forecast.negativeTrajectories).toBe(0);
@@ -905,5 +915,200 @@ describe("GetForecastUseCase zero-crossing evidence (T17, S24, L61)", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.value.forecast.zeroCrossing?.currency).toBe("PEN");
+  });
+});
+
+describe("GetForecastUseCase income/expense cumulative bands (T20, S28)", () => {
+  const NON_NEGATIVE_DECIMAL = /^\d+\.\d{2}$/;
+
+  function expectWellFormedBands(forecast: {
+    days: readonly {
+      date: string;
+      income?: { p20: string; p50: string; p90: string };
+      expense?: { p20: string; p50: string; p90: string };
+    }[];
+  }) {
+    for (const day of forecast.days) {
+      expect(day.income).toBeDefined();
+      expect(day.expense).toBeDefined();
+      for (const band of [day.income, day.expense]) {
+        expect(band?.p20).toMatch(NON_NEGATIVE_DECIMAL);
+        expect(band?.p50).toMatch(NON_NEGATIVE_DECIMAL);
+        expect(band?.p90).toMatch(NON_NEGATIVE_DECIMAL);
+        expect(dec(band?.p20 ?? "0")).toBeLessThanOrEqual(dec(band?.p50 ?? "0"));
+        expect(dec(band?.p50 ?? "0")).toBeLessThanOrEqual(dec(band?.p90 ?? "0"));
+      }
+    }
+  }
+
+  it.each([30, 60, 90])(
+    "exposes well-formed income/expense bands on every day of a %d-day horizon",
+    async (horizonDays) => {
+      const { useCase } = makeUseCase({
+        lines: salaryLines(),
+        totals: [START_TOTALS],
+      });
+
+      const result = await useCase.execute({ ...baseCommand, horizonDays });
+
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      const forecast = result.value.forecast;
+      expect(forecast.days).toHaveLength(horizonDays);
+      expectWellFormedBands(forecast);
+    },
+  );
+
+  it("accumulates the fixed salary exactly at its cadence date — deterministic income bands", async () => {
+    const { useCase } = makeUseCase({
+      lines: salaryLines(),
+      totals: [START_TOTALS],
+    });
+
+    const result = await useCase.execute({ ...baseCommand, horizonDays: 30 });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const forecast = result.value.forecast;
+    // The salary hits once on 2026-10-01 (day 16, index 15): before that
+    // the cumulative income is exactly zero everywhere; from that day on
+    // it is exactly 3000.00 in every band — the fixed flow enters every
+    // trajectory identically.
+    expect(forecast.days[14]?.income).toEqual({ p20: "0.00", p50: "0.00", p90: "0.00" });
+    expect(forecast.days[15]?.income).toEqual({
+      p20: "3000.00",
+      p50: "3000.00",
+      p90: "3000.00",
+    });
+    expect(forecast.days[29]?.income).toEqual({
+      p20: "3000.00",
+      p50: "3000.00",
+      p90: "3000.00",
+    });
+    // No expense flow exists: the expense band is exactly zero all along.
+    for (const day of forecast.days) {
+      expect(day.expense).toEqual({ p20: "0.00", p50: "0.00", p90: "0.00" });
+    }
+    // PRESERVE inside the same scenario: the balance bands are untouched.
+    expect(forecast.days[15]).toMatchObject({
+      date: "2026-10-01",
+      p20: "4000.00",
+      p50: "4000.00",
+      p90: "4000.00",
+    });
+  });
+
+  it("keeps income and expense isolated — a fixed expense accumulates in the expense band only", async () => {
+    // Monthly 100.00 expense with occurrences ending on the snapshot
+    // date: first hit at day 30 (2026-10-15).
+    const lines = ["2026-05-18", "2026-06-17", "2026-07-17", "2026-08-16", "2026-09-15"].map(
+      (businessDate, index) =>
+        line({
+          transactionId: `tx-iso-rent-${index}`,
+          kind: "expense",
+          merchant: "rent",
+          amountMinor: 10_000n,
+          businessDate,
+        }),
+    );
+    const { useCase } = makeUseCase({ lines, totals: [START_TOTALS] });
+
+    const result = await useCase.execute({ ...baseCommand, horizonDays: 30 });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const forecast = result.value.forecast;
+    expect(forecast.days[28]?.expense).toEqual({ p20: "0.00", p50: "0.00", p90: "0.00" });
+    expect(forecast.days[29]?.expense).toEqual({
+      p20: "100.00",
+      p50: "100.00",
+      p90: "100.00",
+    });
+    for (const day of forecast.days) {
+      expect(day.income).toEqual({ p20: "0.00", p50: "0.00", p90: "0.00" });
+    }
+  });
+
+  it("reports exact zero bands when the history is empty — no fabricated flow", async () => {
+    const { useCase } = makeUseCase({ lines: [], totals: [START_TOTALS] });
+
+    const result = await useCase.execute({ ...baseCommand, horizonDays: 30 });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const forecast = result.value.forecast;
+    expect(forecast.days).toHaveLength(30);
+    for (const day of forecast.days) {
+      expect(day.income).toEqual({ p20: "0.00", p50: "0.00", p90: "0.00" });
+      expect(day.expense).toEqual({ p20: "0.00", p50: "0.00", p90: "0.00" });
+    }
+  });
+
+  it("reflects sampled variable expenses in cumulative, ordered, non-decreasing expense bands", async () => {
+    // Same variable-expense scenario as the balance sampling spec:
+    // 12 occurrences in the 366-day window, amounts 4000.00/6000.00.
+    const dates = everyDays("2025-10-05", 30, 12);
+    const { useCase } = makeUseCase({
+      lines: dates.map((businessDate, index) =>
+        line({
+          transactionId: `tx-cap-cum-${index}`,
+          merchant: "caprichos",
+          amountMinor: index % 2 === 0 ? 400_000n : 600_000n,
+          businessDate,
+        }),
+      ),
+      totals: [START_TOTALS],
+    });
+
+    const result = await useCase.execute({ ...baseCommand, horizonDays: 30 });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const forecast = result.value.forecast;
+    expectWellFormedBands(forecast);
+    // No income exists in this scenario.
+    for (const day of forecast.days) {
+      expect(day.income).toEqual({ p20: "0.00", p50: "0.00", p90: "0.00" });
+    }
+    // Cumulative semantics: the marginal percentile bands never decrease
+    // across days, and the scenario must actually exhibit spread.
+    for (const [index, day] of forecast.days.entries()) {
+      if (index === 0) continue;
+      const previous = forecast.days[index - 1];
+      for (const band of ["p20", "p50", "p90"] as const) {
+        expect(dec(day.expense?.[band] ?? "0")).toBeGreaterThanOrEqual(
+          dec(previous?.expense?.[band] ?? "0"),
+        );
+      }
+    }
+    const last = forecast.days[29];
+    expect(dec(last?.expense?.p90 ?? "0")).toBeGreaterThan(0);
+    expect(dec(last?.expense?.p90 ?? "0")).toBeGreaterThan(dec(last?.expense?.p20 ?? "0"));
+  });
+
+  it("is deterministic — the income/expense bands reproduce exactly with the same inputs", async () => {
+    const lines = [
+      ...salaryLines(),
+      ...["2026-06-20", "2026-07-19", "2026-08-05", "2026-09-11"].map(
+        (businessDate, index) =>
+          line({
+            transactionId: `tx-var-det-${index}`,
+            merchant: "caprichos",
+            amountMinor: index % 2 === 0 ? 4_000n : 6_000n,
+            businessDate,
+          }),
+      ),
+    ];
+    const first = makeUseCase({ lines, totals: [START_TOTALS] });
+    const second = makeUseCase({ lines, totals: [START_TOTALS] });
+
+    const a = await first.useCase.execute(baseCommand);
+    const b = await second.useCase.execute(baseCommand);
+
+    expect(a.ok && b.ok).toBe(true);
+    if (!a.ok || !b.ok) return;
+    expect(a.value.forecast.days.map((day) => [day.income, day.expense])).toEqual(
+      b.value.forecast.days.map((day) => [day.income, day.expense]),
+    );
   });
 });

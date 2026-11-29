@@ -6,12 +6,27 @@ import type {
 } from "../domain/forecast-engine.js";
 import type { RecurringFlowGroupView } from "./recurring-flows.view.js";
 
+/** One cumulative flow band serialized as decimal strings (T20, S28). */
+export interface ForecastFlowBandView {
+  readonly p20: string;
+  readonly p50: string;
+  readonly p90: string;
+}
+
 /** One simulated horizon day with its balance bands (decimal strings). */
 export interface ForecastDayView {
   readonly date: string;
   readonly p20: string;
   readonly p50: string;
   readonly p90: string;
+  /**
+   * Cumulative income projected from the simulation start up to and
+   * including this day — non-negative decimal strings, percentiles
+   * across the simulated trajectories (financial-diagnosis T20, S28).
+   */
+  readonly income: ForecastFlowBandView;
+  /** Cumulative expense up to and including this day — same semantics. */
+  readonly expense: ForecastFlowBandView;
 }
 
 export interface FixedFlowProjectionView {
@@ -129,11 +144,20 @@ export function toForecastView(input: {
   variableGroups: readonly VariableGroupForecastView[];
   result: MonteCarloForecastResult;
 }): ForecastView {
+  const flowBandView = (
+    band: ForecastDayBandMinor["income"],
+  ): ForecastFlowBandView => ({
+    p20: toDecimal(band.p20Minor, input.currency),
+    p50: toDecimal(band.p50Minor, input.currency),
+    p90: toDecimal(band.p90Minor, input.currency),
+  });
   const dayView = (day: ForecastDayBandMinor): ForecastDayView => ({
     date: day.date,
     p20: toDecimal(day.p20Minor, input.currency),
     p50: toDecimal(day.p50Minor, input.currency),
     p90: toDecimal(day.p90Minor, input.currency),
+    income: flowBandView(day.income),
+    expense: flowBandView(day.expense),
   });
   const projectionView = (
     flow: ProjectedFixedFlow,

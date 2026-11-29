@@ -15,7 +15,7 @@ import { toForecastView } from "./forecast.view.js";
 const SNAPSHOT_DATE = "2026-09-15";
 
 function resultWithDays(
-  days: readonly { date: string; p20Minor: bigint; p50Minor: bigint; p90Minor: bigint }[],
+  days: MonteCarloForecastResult["days"],
 ): MonteCarloForecastResult {
   return {
     days: [...days],
@@ -24,6 +24,13 @@ function resultWithDays(
     projectedFixedFlows: [],
   };
 }
+
+/** Flat income/expense band at a single minor-unit level (T20 fixtures). */
+function flowBand(minor: bigint) {
+  return { p20Minor: minor, p50Minor: minor, p90Minor: minor };
+}
+
+const ZERO_FLOW = { income: flowBand(0n), expense: flowBand(0n) };
 
 /** `days` horizon days, flat bands at the given minor-unit levels per day. */
 function flatDays(
@@ -35,6 +42,7 @@ function flatDays(
   return Array.from({ length: count }, (_, index) => ({
     date: new Date(base + (index + 1) * 86_400_000).toISOString().slice(0, 10),
     ...bands,
+    ...ZERO_FLOW,
   }));
 }
 
@@ -72,6 +80,7 @@ describe("toForecastView zero-crossing evidence (T17, S24, L61)", () => {
       p20Minor: 0n,
       p50Minor: 0n,
       p90Minor: 0n,
+      ...ZERO_FLOW,
     });
 
     const forecast = view({ result: resultWithDays(days), horizonDays: 30 });
@@ -91,8 +100,8 @@ describe("toForecastView zero-crossing evidence (T17, S24, L61)", () => {
       p90Minor: 1_000n,
     });
     days.push(
-      { date: "2026-10-14", p20Minor: -2_000n, p50Minor: -2_000n, p90Minor: -2_000n },
-      { date: "2026-10-15", p20Minor: -4_000n, p50Minor: -4_000n, p90Minor: -4_000n },
+      { date: "2026-10-14", p20Minor: -2_000n, p50Minor: -2_000n, p90Minor: -2_000n, ...ZERO_FLOW },
+      { date: "2026-10-15", p20Minor: -4_000n, p50Minor: -4_000n, p90Minor: -4_000n, ...ZERO_FLOW },
     );
 
     const forecast = view({ result: resultWithDays(days), horizonDays: 30 });
@@ -117,6 +126,7 @@ describe("toForecastView zero-crossing evidence (T17, S24, L61)", () => {
       p20Minor: -2_000n,
       p50Minor: -2_000n,
       p90Minor: -2_000n,
+      ...ZERO_FLOW,
     });
 
     const forecast = view({ result: resultWithDays(days), horizonDays: 90 });
@@ -139,6 +149,7 @@ describe("toForecastView zero-crossing evidence (T17, S24, L61)", () => {
       p20Minor: 1_000n,
       p50Minor: BigInt(10_000 - (index + 1) * 100),
       p90Minor: 20_000n,
+      ...ZERO_FLOW,
     }));
 
     const forecast = view({ result: resultWithDays(days), horizonDays: 90 });
@@ -253,5 +264,58 @@ describe("toForecastView zero-crossing evidence (T17, S24, L61)", () => {
       probabilityBelowZero: "0.0000",
     });
     expect(Object.keys(forecast)).toContain("zeroCrossing");
+  });
+});
+
+describe("toForecastView income/expense cumulative bands (T20, S28)", () => {
+  it("serializes the income/expense minor-unit bands as decimal strings in the forecast currency", () => {
+    const days = flatDays(2, {
+      p20Minor: 10_000n,
+      p50Minor: 10_000n,
+      p90Minor: 10_000n,
+    }).map((day) => ({
+      ...day,
+      income: { p20Minor: 100_000n, p50Minor: 150_050n, p90Minor: 200_000n },
+      expense: { p20Minor: 5n, p50Minor: 50_000n, p90Minor: 75_500n },
+    }));
+
+    const forecast = view({ result: resultWithDays(days), horizonDays: 2 });
+
+    for (const day of forecast.days) {
+      expect(day.income).toEqual({ p20: "1000.00", p50: "1500.50", p90: "2000.00" });
+      expect(day.expense).toEqual({ p20: "0.05", p50: "500.00", p90: "755.00" });
+    }
+  });
+
+  it("exposes income/expense on every day alongside the untouched balance fields", () => {
+    const days = flatDays(3, {
+      p20Minor: 10_000n,
+      p50Minor: 10_000n,
+      p90Minor: 10_000n,
+    });
+
+    const forecast = view({ result: resultWithDays(days), horizonDays: 3 });
+
+    expect(forecast.days).toHaveLength(3);
+    for (const day of forecast.days) {
+      // Balance contract untouched.
+      expect(day.p20).toBe("100.00");
+      expect(day.p50).toBe("100.00");
+      expect(day.p90).toBe("100.00");
+      // Additive band keys present with the exact frozen shape.
+      expect(Object.keys(day).sort()).toEqual([
+        "date",
+        "expense",
+        "income",
+        "p20",
+        "p50",
+        "p90",
+      ]);
+      expect(Object.keys(day.income).sort()).toEqual(["p20", "p50", "p90"]);
+      expect(Object.keys(day.expense).sort()).toEqual(["p20", "p50", "p90"]);
+      // Zero bands serialize as non-negative decimal strings.
+      expect(day.income).toEqual({ p20: "0.00", p50: "0.00", p90: "0.00" });
+      expect(day.expense).toEqual({ p20: "0.00", p50: "0.00", p90: "0.00" });
+    }
   });
 });

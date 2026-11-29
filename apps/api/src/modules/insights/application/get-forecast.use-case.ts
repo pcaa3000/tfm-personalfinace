@@ -69,9 +69,12 @@ export const DEFAULT_HORIZON_DAYS = 30;
  * The version bumped v1→v2 when the payload gained the zero-crossing
  * evidence (financial-diagnosis T17, S24): pre-T17 snapshots lack the
  * field, so they must miss the key and recompute rather than serve a
- * stale contract shape.
+ * stale contract shape. It bumped v2→v3 when the days gained the
+ * cumulative income/expense percentile bands (financial-diagnosis T20,
+ * S28): pre-T20 snapshots lack those additive fields, so they recompute
+ * through the same documented mechanism.
  */
-export const FORECAST_HEAD_HASH_INPUT_PREFIX = "tfm-forecast-head:v2";
+export const FORECAST_HEAD_HASH_INPUT_PREFIX = "tfm-forecast-head:v3";
 
 /**
  * Monte Carlo cash-flow forecast (analytics-insights T2, S2+S3):

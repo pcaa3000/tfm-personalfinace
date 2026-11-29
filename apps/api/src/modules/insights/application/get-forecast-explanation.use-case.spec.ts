@@ -42,7 +42,7 @@ const FORECAST: ForecastView = {
   ],
   variableGroups: [],
   days: [
-    { date: "2026-10-15", p20: "900.00", p50: "1000.00", p90: "1100.00" },
+    { date: "2026-10-15", p20: "900.00", p50: "1000.00", p90: "1100.00", income: { p20: "3000.00", p50: "3000.00", p90: "3000.00" }, expense: { p20: "0.00", p50: "0.00", p90: "0.00" } },
   ],
   negativeTrajectories: 0,
   probabilityBelowZero: "0.0000",

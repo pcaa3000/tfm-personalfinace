@@ -48,11 +48,28 @@ export interface MonteCarloForecastInput {
   readonly variableGroups: readonly ForecastVariableGroupInput[];
 }
 
+/**
+ * Percentile band in minor units for one cumulative flow kind (T20, S28).
+ */
+export interface ForecastFlowBandMinor {
+  readonly p20Minor: bigint;
+  readonly p50Minor: bigint;
+  readonly p90Minor: bigint;
+}
+
 export interface ForecastDayBandMinor {
   readonly date: string;
   readonly p20Minor: bigint;
   readonly p50Minor: bigint;
   readonly p90Minor: bigint;
+  /**
+   * Cumulative income projected from the simulation start up to and
+   * including this day — percentiles across the same trajectories that
+   * produce the balance bands (financial-diagnosis T20, S28).
+   */
+  readonly income: ForecastFlowBandMinor;
+  /** Cumulative expense up to and including this day — same trajectories. */
+  readonly expense: ForecastFlowBandMinor;
 }
 
 export interface ProjectedFixedFlow {
@@ -162,8 +179,11 @@ export function runMonteCarloForecast(
   const horizonEnd = addDaysUtc(input.startDate, horizonDays);
 
   // Deterministic layer: net fixed delta per day index + the projected
-  // occurrence dates reported back for traceability.
+  // occurrence dates reported back for traceability. The unsigned
+  // per-kind amounts feed the cumulative income/expense bands (T20).
   const fixedNet = new Array<bigint>(horizonDays).fill(0n);
+  const fixedIncome = new Array<bigint>(horizonDays).fill(0n);
+  const fixedExpense = new Array<bigint>(horizonDays).fill(0n);
   const projectedFixedFlows = input.fixedFlows.map<ProjectedFixedFlow>(
     (flow) => {
       const dates: string[] = [];
@@ -173,6 +193,11 @@ export function runMonteCarloForecast(
         const index = dayDiffUtc(input.startDate, next) - 1;
         if (index >= 0 && index < horizonDays) {
           fixedNet[index] = (fixedNet[index] ?? 0n) + signed(flow.kind, flow.amountMinor);
+          if (flow.kind === "income") {
+            fixedIncome[index] = (fixedIncome[index] ?? 0n) + flow.amountMinor;
+          } else {
+            fixedExpense[index] = (fixedExpense[index] ?? 0n) + flow.amountMinor;
+          }
         }
         next = addDaysUtc(next, flow.cadenceDays);
       }
@@ -198,14 +223,23 @@ export function runMonteCarloForecast(
 
   const rng = mulberry32(input.seed);
   const columns: bigint[][] = Array.from({ length: horizonDays }, () => []);
+  const incomeColumns: bigint[][] = Array.from({ length: horizonDays }, () => []);
+  const expenseColumns: bigint[][] = Array.from({ length: horizonDays }, () => []);
   let negativeTrajectories = 0;
 
   for (let t = 0; t < input.trajectories; t += 1) {
     let balance = input.startBalanceMinor;
     let dipped = false;
+    // Per-trajectory cumulative unsigned flow totals (T20, S28): reset
+    // for every trajectory, accumulated day by day from the same fixed
+    // occurrences and sampled hits that move the balance.
+    let cumulativeIncome = 0n;
+    let cumulativeExpense = 0n;
     const column = columns;
     for (let day = 0; day < horizonDays; day += 1) {
       let delta = fixedNet[day] ?? 0n;
+      let dayIncome = fixedIncome[day] ?? 0n;
+      let dayExpense = fixedExpense[day] ?? 0n;
       for (const group of groups) {
         if (group.samplesMinor.length === 0) {
           continue;
@@ -216,18 +250,36 @@ export function runMonteCarloForecast(
               Math.floor(rng() * group.samplesMinor.length)
             ] ?? 0n;
           delta += signed(group.kind, pick);
+          if (group.kind === "income") {
+            dayIncome += pick;
+          } else {
+            dayExpense += pick;
+          }
         }
       }
       balance += delta;
+      cumulativeIncome += dayIncome;
+      cumulativeExpense += dayExpense;
       if (balance < 0n) {
         dipped = true;
       }
       column[day]?.push(balance);
+      incomeColumns[day]?.push(cumulativeIncome);
+      expenseColumns[day]?.push(cumulativeExpense);
     }
     if (dipped) {
       negativeTrajectories += 1;
     }
   }
+
+  const flowBand = (samples: readonly bigint[]): ForecastFlowBandMinor => {
+    const sorted = [...samples].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    return {
+      p20Minor: percentile(sorted, 20),
+      p50Minor: percentile(sorted, 50),
+      p90Minor: percentile(sorted, 90),
+    };
+  };
 
   const days = columns.map<ForecastDayBandMinor>((balances, index) => {
     const sorted = [...balances].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
@@ -236,6 +288,8 @@ export function runMonteCarloForecast(
       p20Minor: percentile(sorted, 20),
       p50Minor: percentile(sorted, 50),
       p90Minor: percentile(sorted, 90),
+      income: flowBand(incomeColumns[index] ?? []),
+      expense: flowBand(expenseColumns[index] ?? []),
     };
   });
 
