@@ -56,6 +56,7 @@ import { currencyExponentResolver } from "../ledger/format";
 import { ElasticitySection } from "../insights/ElasticitySection";
 import { ForecastSection } from "../insights/ForecastSection";
 import { ScenarioSection } from "../insights/ScenarioSection";
+import { MOBILE_FAB_BOTTOM_CLEARANCE } from "../ledger/mobile-chrome";
 import { MobileNav } from "../ledger/MobileNav";
 import { NewMovementDialog } from "../ledger/NewMovementDialog";
 import { createTransactionOrQueue } from "../ledger/offline/create-or-queue";
@@ -1440,7 +1441,7 @@ export function ReportsPage() {
             px: { xs: 1.75, md: 2.75 },
             pt: { xs: 1.75, md: 2.25 },
             pb: {
-              xs: "calc(58px + env(safe-area-inset-bottom, 0px) + 24px)",
+              xs: MOBILE_FAB_BOTTOM_CLEARANCE,
               md: 7.5,
             },
           }}

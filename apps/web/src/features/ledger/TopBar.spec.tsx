@@ -242,3 +242,78 @@ describe("TopBar user menu (T29, L38)", () => {
     ).toBeTruthy();
   });
 });
+
+// ledger-ux-improvements T6 (S16): on narrow mobile widths the Movimientos
+// topbar clips the language/theme controls. jsdom cannot measure layout, so
+// the spec encodes the structural contract of the compact design: on mobile
+// the management control is icon-only (no visible text) while preserving its
+// accessible name and opening the same menu.
+describe("TopBar mobile management control (ledger-ux-improvements T6, S16)", () => {
+  function renderMobileTopBar(onOpenManagement = vi.fn()) {
+    return render(
+      <ThemeModeProvider>
+        <AuthProvider>
+          <TopBar
+            pendingCount={0}
+            desktop={false}
+            onNewMovement={() => {}}
+            onOpenManagement={onOpenManagement}
+          />
+        </AuthProvider>
+      </ThemeModeProvider>,
+    );
+  }
+
+  it("renders Gestión as an icon-only control with an accessible name on mobile", async () => {
+    const client = makeClient();
+    getSupabaseClient.mockReturnValue(client);
+    isAuthConfigured.mockReturnValue(true);
+
+    renderMobileTopBar();
+
+    const management = await screen.findByRole("button", { name: "Gestión" });
+    expect(management.textContent).not.toContain("Gestión");
+  });
+
+  it("opens the same management menu from the compact control", async () => {
+    const client = makeClient();
+    getSupabaseClient.mockReturnValue(client);
+    isAuthConfigured.mockReturnValue(true);
+    const onOpenManagement = vi.fn();
+
+    renderMobileTopBar(onOpenManagement);
+    fireEvent.click(await screen.findByRole("button", { name: "Gestión" }));
+
+    expect(await screen.findByRole("menuitem", { name: "Cuentas" })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "Categorías" })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "Monedas" })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "Tickets" })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "Preferencias" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("menuitem", { name: "Categorías" }));
+    expect(onOpenManagement).toHaveBeenCalledWith("categories");
+  });
+
+  it("keeps language and theme controls present on mobile", async () => {
+    const client = makeClient();
+    getSupabaseClient.mockReturnValue(client);
+    isAuthConfigured.mockReturnValue(true);
+
+    renderMobileTopBar();
+
+    await screen.findByRole("button", { name: "Gestión" });
+    expect(screen.getByRole("button", { name: "Cambiar a modo oscuro" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Language / Idioma" })).toBeTruthy();
+  });
+
+  it("keeps the full-width Gestión text on desktop", async () => {
+    const client = makeClient();
+    getSupabaseClient.mockReturnValue(client);
+    isAuthConfigured.mockReturnValue(true);
+
+    renderTopBar();
+
+    const management = await screen.findByRole("button", { name: "Gestión" });
+    expect(management.textContent).toContain("Gestión");
+  });
+});

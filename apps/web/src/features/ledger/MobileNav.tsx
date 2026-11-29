@@ -1,4 +1,5 @@
-import { ButtonBase, Fab, Paper, Typography } from "@mui/material";
+import { ButtonBase, Fab, Paper, Typography, useMediaQuery } from "@mui/material";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { HealthIcon } from "../diagnosis/icons";
@@ -65,6 +66,44 @@ export function MobileNav({
   active = "panel",
 }: Props) {
   const { t } = useTranslation();
+  // ledger-ux-improvements T6 (S15): only narrow mobile widths need the
+  // compact active-only label treatment; wider mobile/tablet layouts have
+  // enough room to keep every destination labelled.
+  const compactLabels = useMediaQuery("(max-width:480px)");
+
+  // ledger-ux-improvements T7 (S17): the fixed circular '+' FAB overlaps the
+  // amount/actions column of the content while scrolling. Confirmed UX rule
+  // (L8/L12): hide while scrolling down beyond a small threshold, reappear
+  // while scrolling up, and stay visible at the very top or bottom of the
+  // list. Deliberately no timer-based reappearance — only scroll direction
+  // or position bring it back. The Fab stays mounted but is visually and
+  // accessibly hidden (visibility/opacity/pointer-events + aria-hidden).
+  const [fabVisible, setFabVisible] = useState(true);
+
+  useEffect(() => {
+    if (!onNewMovement) return undefined;
+    const THRESHOLD = 8;
+    let lastY = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      const maxScroll = Math.max(
+        0,
+        document.documentElement.scrollHeight - window.innerHeight,
+      );
+      if (y <= 0 || y >= maxScroll - 2) {
+        setFabVisible(true);
+      } else if (y > lastY + THRESHOLD) {
+        setFabVisible(false);
+      } else if (y < lastY - THRESHOLD) {
+        setFabVisible(true);
+      }
+      if (Math.abs(y - lastY) > THRESHOLD) {
+        lastY = y;
+      }
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [onNewMovement]);
 
   const item = (
     icon: React.ReactNode,
@@ -75,9 +114,16 @@ export function MobileNav({
     <ButtonBase
       key={label}
       onClick={onClick}
+      aria-label={label}
       aria-current={current ? "page" : undefined}
       sx={{
-        flex: 1,
+        // ledger-ux-improvements T6 (S15): with six destinations the text
+        // labels overlap at narrow mobile widths, so the compact bar only
+        // renders the visible label of the active destination and gives it
+        // extra flex width; every button keeps its full accessible name
+        // through aria-label.
+        flex: compactLabels && current ? 1.6 : 1,
+        minWidth: 0,
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
@@ -92,9 +138,14 @@ export function MobileNav({
       }}
     >
       {icon}
-      <Typography component="span" sx={{ fontSize: 10.5, fontWeight: 650 }}>
-        {label}
-      </Typography>
+      {!compactLabels || current ? (
+        <Typography
+          component="span"
+          sx={{ fontSize: 10.5, fontWeight: 650, whiteSpace: "nowrap" }}
+        >
+          {label}
+        </Typography>
+      ) : null}
     </ButtonBase>
   );
 
@@ -163,7 +214,16 @@ export function MobileNav({
       </Paper>
       {onNewMovement ? <Fab
         aria-label={t("topbar.newMovement")}
+        aria-hidden={fabVisible ? undefined : true}
         onClick={onNewMovement}
+        style={{
+          visibility: fabVisible ? "visible" : "hidden",
+          opacity: fabVisible ? 1 : 0,
+          transform: fabVisible ? "none" : "translateY(12px)",
+          pointerEvents: fabVisible ? "auto" : "none",
+          transition:
+            "opacity 160ms ease, transform 160ms ease, visibility 160ms ease",
+        }}
         sx={{
           position: "fixed",
           right: 18,

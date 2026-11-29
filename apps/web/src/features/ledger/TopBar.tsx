@@ -162,15 +162,33 @@ export function TopBar({
             </Box>
           </Button>
         ) : null}
-        {onOpenManagement ? <Button
-          variant="outlined"
-          onClick={(event) => setMenuAnchor(event.currentTarget)}
-          endIcon={<ChevronDownIcon sx={{ fontSize: 12 }} />}
-          aria-haspopup="menu"
-          aria-expanded={menuAnchor !== null}
-        >
-          {t("topbar.management")}
-        </Button> : null}
+        {/* ledger-ux-improvements T6 (S16): on mobile the full-width
+            Gestión button crowds the topbar and clips the language/theme
+            controls, so it compacts to an icon-only button that keeps the
+            accessible name and opens the same menu. */}
+        {onOpenManagement ? (
+          desktop ? (
+            <Button
+              variant="outlined"
+              onClick={(event) => setMenuAnchor(event.currentTarget)}
+              endIcon={<ChevronDownIcon sx={{ fontSize: 12 }} />}
+              aria-haspopup="menu"
+              aria-expanded={menuAnchor !== null}
+            >
+              {t("topbar.management")}
+            </Button>
+          ) : (
+            <IconButton
+              onClick={(event) => setMenuAnchor(event.currentTarget)}
+              aria-label={t("topbar.management")}
+              aria-haspopup="menu"
+              aria-expanded={menuAnchor !== null}
+              sx={{ border: "1px solid", borderColor: "divider" }}
+            >
+              <GearIcon sx={{ fontSize: 19 }} />
+            </IconButton>
+          )
+        ) : null}
         {onOpenManagement ? <Menu
           anchorEl={menuAnchor}
           open={menuAnchor !== null}
