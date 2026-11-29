@@ -9,9 +9,10 @@ import {
   Typography,
   useMediaQuery,
   useTheme,
+  type Theme,
 } from "@mui/material";
 import { alpha } from "@mui/material/styles";
-import { useMemo, useState, type ReactNode } from "react";
+import { useId, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { CurrencyScopeControl } from "../analysis/CurrencyScopeControl";
@@ -89,20 +90,33 @@ function money(
   return signed && !amount.startsWith("-") ? `+${formatted}` : formatted;
 }
 
-function severityColor(severity: DiagnosisAlertSeverity): string {
-  if (severity === "critical") return "#b3261e";
-  if (severity === "attention") return "#9a6200";
-  return "#3855a3";
+function compactMoney(amount: string, currency: string, locale: string): string {
+  const value = Number(amount);
+  if (!Number.isFinite(value)) return amount;
+  try {
+    return new Intl.NumberFormat(locale, {
+      style: "currency",
+      currency,
+      notation: "compact",
+      maximumFractionDigits: 1,
+    }).format(value);
+  } catch {
+    return amount;
+  }
 }
 
-function severitySurface(severity: DiagnosisAlertSeverity, dark: boolean): string {
-  const color = severityColor(severity);
-  if (!dark) {
-    if (severity === "critical") return "#fdecea";
-    if (severity === "attention") return "#fff4d6";
-    return "#eef2ff";
-  }
-  return alpha(color, 0.16);
+// panel-summary T8 (S16): severity colors always come from the active
+// palette — critical=error, attention=warning, opportunity=info — so dark
+// mode keeps contrast instead of reusing light-only hexes.
+function severityColor(theme: Theme, severity: DiagnosisAlertSeverity): string {
+  if (severity === "critical") return theme.palette.error.main;
+  if (severity === "attention") return theme.palette.warning.main;
+  return theme.palette.info.main;
+}
+
+function severitySurface(theme: Theme, severity: DiagnosisAlertSeverity): string {
+  const dark = theme.palette.mode === "dark";
+  return alpha(severityColor(theme, severity), dark ? 0.16 : 0.1);
 }
 
 function SectionHead({
@@ -140,6 +154,7 @@ function SectionHead({
 }
 
 function ScoreRing({ score, label }: { readonly score: number | null; readonly label: string }) {
+  const theme = useTheme();
   const radius = 48;
   const circumference = 2 * Math.PI * radius;
   const progress = score === null ? 0 : Math.max(0, Math.min(100, score)) / 100;
@@ -151,13 +166,13 @@ function ScoreRing({ score, label }: { readonly score: number | null; readonly l
       aria-label={label}
       sx={{ width: { xs: 92, md: 122 }, height: { xs: 92, md: 122 }, flex: "0 0 auto" }}
     >
-      <circle cx="60" cy="60" r={radius} fill="none" stroke="#e6e1f4" strokeWidth="11" />
+      <circle cx="60" cy="60" r={radius} fill="none" stroke={theme.palette.divider} strokeWidth="11" />
       <circle
         cx="60"
         cy="60"
         r={radius}
         fill="none"
-        stroke="#7c3aed"
+        stroke={theme.palette.primary.main}
         strokeWidth="11"
         strokeLinecap="round"
         strokeDasharray={`${circumference * progress} ${circumference}`}
@@ -166,7 +181,7 @@ function ScoreRing({ score, label }: { readonly score: number | null; readonly l
       <text x="60" y="59" textAnchor="middle" fill="currentColor" fontSize="28" fontWeight="900">
         {score ?? "—"}
       </text>
-      <text x="60" y="77" textAnchor="middle" fill="#5d6472" fontSize="10" fontWeight="700">
+      <text x="60" y="77" textAnchor="middle" fill={theme.palette.text.secondary} fontSize="10" fontWeight="700">
         / 100
       </text>
     </Box>
@@ -318,22 +333,22 @@ function AttentionSection({
                   p: 1.35,
                   borderRadius: "16px",
                   border: "1px solid",
-                  borderColor: alpha(severityColor(item.severity), 0.24),
-                  bgcolor: severitySurface(item.severity, dark),
+                  borderColor: alpha(severityColor(theme, item.severity), 0.24),
+                  bgcolor: severitySurface(theme, item.severity),
                 }}
               >
-                <Box sx={{ width: 34, height: 34, borderRadius: "11px", display: "grid", placeItems: "center", color: severityColor(item.severity), bgcolor: alpha(severityColor(item.severity), dark ? 0.22 : 0.14), fontWeight: 900 }}>
+                <Box sx={{ width: 34, height: 34, borderRadius: "11px", display: "grid", placeItems: "center", color: severityColor(theme, item.severity), bgcolor: alpha(severityColor(theme, item.severity), dark ? 0.22 : 0.14), fontWeight: 900 }}>
                   {item.severity === "critical" ? "!" : item.severity === "attention" ? "▲" : "i"}
                 </Box>
                 <Box sx={{ minWidth: 0 }}>
                   <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 0.8 }}>
-                    <Chip size="small" label={severityLabels[item.severity]} sx={{ bgcolor: alpha(severityColor(item.severity), 0.14), color: severityColor(item.severity), fontWeight: 850, fontSize: 10 }} />
+                    <Chip size="small" label={severityLabels[item.severity]} sx={{ bgcolor: alpha(severityColor(theme, item.severity), 0.14), color: severityColor(theme, item.severity), fontWeight: 850, fontSize: 10 }} />
                     <Typography component="h3" sx={{ fontSize: 13, fontWeight: 800 }}>{label}</Typography>
                   </Box>
                   <Typography variant="body2" color="text.secondary" sx={{ mt: 0.55, fontSize: 12 }}>
                     {detail}
                   </Typography>
-                  <Button component="a" href="#/salud" size="small" variant="contained" sx={{ mt: 1, bgcolor: severityColor(item.severity), fontSize: 12 }}>
+                  <Button component="a" href="#/salud" size="small" variant="contained" sx={{ mt: 1, bgcolor: severityColor(theme, item.severity), fontSize: 12 }}>
                     {t("panel.attention.reviewHealth")}
                   </Button>
                 </Box>
@@ -346,29 +361,188 @@ function AttentionSection({
   );
 }
 
-function scenarioCoordinates(
-  scenario: DiagnosisScenario,
-  currentBalance: string,
-  bounds: { readonly min: number; readonly max: number },
-): readonly { readonly x: number; readonly y: number }[] {
-  const values = [Number(currentBalance), ...scenario.points.map((point) => Number(point.balance))];
-  const usable = values.every(Number.isFinite);
-  if (!usable || bounds.max <= bounds.min) return [];
-  const width = 290;
-  const left = 34;
-  const top = 26;
-  const height = 102;
-  const step = width / Math.max(1, values.length - 1);
-  return values.map((value, index) => ({
-    x: left + index * step,
-    y: top + (1 - (value - bounds.min) / (bounds.max - bounds.min)) * height,
-  }));
+type ScenarioMiniKey = DiagnosisScenario["key"];
+
+const SCENARIO_MINI_ORDER = ["optimal", "medium", "bad"] as const;
+const SCENARIO_MINI_SOURCE_BAND: Readonly<
+  Record<ScenarioMiniKey, DiagnosisScenario["sourceBand"]>
+> = { optimal: "p90", medium: "p50", bad: "p20" };
+
+// Compact adaptation of the health projection chart geometry: the real
+// balance owns a stable left anchor while the statistical projection starts
+// in a visually separated right region. The canvas remains small enough for
+// the executive card and scales through its viewBox instead of scrolling.
+const SCENARIO_MINI_GEOMETRY = {
+  width: 340,
+  height: 164,
+  plotTop: 38,
+  plotBottom: 130,
+  plotLeft: 24,
+  plotRight: 326,
+  currentX: 42,
+  projectionStartX: 112,
+  projectionEndX: 312,
+  projectionLabelY: 29,
+  axisLabelY: 154,
+} as const;
+
+interface ScenarioMiniPoint {
+  readonly date: string;
+  readonly balance: string;
+  readonly x: number;
+  readonly y: number;
 }
 
-function scenarioPointPath(points: readonly { readonly x: number; readonly y: number }[]): string {
-  return points
-    .map((point, index) => `${index === 0 ? "M" : "L"}${point.x.toFixed(1)} ${point.y.toFixed(1)}`)
-    .join(" ");
+interface ScenarioMiniSeries {
+  readonly key: ScenarioMiniKey;
+  readonly color: string;
+  readonly points: readonly ScenarioMiniPoint[];
+  readonly finalBalance: string;
+  readonly path: string;
+}
+
+interface ScenarioMiniModel {
+  readonly current: {
+    readonly balance: string;
+    readonly x: number;
+    readonly y: number;
+  };
+  readonly series: readonly ScenarioMiniSeries[];
+}
+
+function finiteScenarioDecimal(decimal: string): number | null {
+  const value = Number(decimal);
+  return Number.isFinite(value) ? value : null;
+}
+
+function orderedCompleteScenarioMinis(
+  items: readonly DiagnosisScenario[],
+): readonly DiagnosisScenario[] | null {
+  if (items.length !== SCENARIO_MINI_ORDER.length) return null;
+  const byKey = new Map(items.map((scenario) => [scenario.key, scenario]));
+  if (byKey.size !== SCENARIO_MINI_ORDER.length) return null;
+  const ordered: DiagnosisScenario[] = [];
+  for (const key of SCENARIO_MINI_ORDER) {
+    const scenario = byKey.get(key);
+    if (
+      scenario === undefined ||
+      scenario.points.length === 0 ||
+      scenario.sourceBand !== SCENARIO_MINI_SOURCE_BAND[key]
+    ) {
+      return null;
+    }
+    ordered.push(scenario);
+  }
+  return ordered;
+}
+
+function buildScenarioMiniModel(
+  scenarios: readonly DiagnosisScenario[],
+  currentBalance: string,
+  colors: Readonly<Record<ScenarioMiniKey, string>>,
+): ScenarioMiniModel | null {
+  const currentValue = finiteScenarioDecimal(currentBalance);
+  if (currentValue === null) return null;
+
+  const parsedScenarios: Array<{
+    readonly scenario: DiagnosisScenario;
+    readonly values: readonly number[];
+  }> = [];
+  const values = [currentValue];
+  for (const scenario of scenarios) {
+    if (
+      scenario.points.length === 0 ||
+      finiteScenarioDecimal(scenario.finalBalance) === null
+    ) {
+      return null;
+    }
+    const scenarioValues: number[] = [];
+    for (const point of scenario.points) {
+      const value = finiteScenarioDecimal(point.balance);
+      if (value === null) return null;
+      scenarioValues.push(value);
+      values.push(value);
+    }
+    parsedScenarios.push({ scenario, values: scenarioValues });
+  }
+
+  let min = Math.min(...values);
+  let max = Math.max(...values);
+  if (min === max) {
+    min -= 1;
+    max += 1;
+  } else {
+    const padding = (max - min) * 0.08;
+    min -= padding;
+    max += padding;
+  }
+
+  const geometry = SCENARIO_MINI_GEOMETRY;
+  const yFor = (value: number) =>
+    geometry.plotBottom -
+    ((value - min) / (max - min)) * (geometry.plotBottom - geometry.plotTop);
+  const xFor = (count: number, index: number) =>
+    count === 1
+      ? geometry.projectionEndX
+      : geometry.projectionStartX +
+        (index / (count - 1)) * (geometry.projectionEndX - geometry.projectionStartX);
+
+  const current = {
+    balance: currentBalance,
+    x: geometry.currentX,
+    y: yFor(currentValue),
+  };
+  const series = parsedScenarios.map(({ scenario, values: pointValues }) => {
+    const points = scenario.points.map((point, index) => ({
+      date: point.date,
+      balance: point.balance,
+      x: xFor(pointValues.length, index),
+      y: yFor(pointValues[index]!),
+    }));
+    const path = [
+      `M${current.x.toFixed(1)} ${current.y.toFixed(1)}`,
+      ...points.map((point) => `L${point.x.toFixed(1)} ${point.y.toFixed(1)}`),
+    ].join(" ");
+    return {
+      key: scenario.key,
+      color: colors[scenario.key],
+      points,
+      finalBalance: scenario.finalBalance,
+      path,
+    };
+  });
+  return { current, series };
+}
+
+function sparseScenarioPointIndexes(pointCount: number): readonly number[] {
+  if (pointCount <= 0) return [];
+  if (pointCount === 1) return [0];
+  return [...new Set([0, Math.floor((pointCount - 1) / 2), pointCount - 1])];
+}
+
+function scenarioFinalLabelPositions(
+  series: readonly ScenarioMiniSeries[],
+): ReadonlyMap<ScenarioMiniKey, number> {
+  const minimumGap = 12;
+  const minimumY = SCENARIO_MINI_GEOMETRY.plotTop + 2;
+  const maximumY = SCENARIO_MINI_GEOMETRY.plotBottom + 6;
+  const desired = series.map((scenario) => {
+    const endpoint = scenario.points[scenario.points.length - 1]!;
+    return { key: scenario.key, y: endpoint.y - 7 };
+  });
+  const sorted = [...desired].sort((left, right) => left.y - right.y);
+  const positions = new Map<ScenarioMiniKey, number>();
+  let cursor = minimumY;
+  for (const item of sorted) {
+    const y = Math.max(item.y, cursor);
+    positions.set(item.key, y);
+    cursor = y + minimumGap;
+  }
+  const overflow = cursor - minimumGap - maximumY;
+  if (overflow > 0) {
+    for (const [key, y] of positions) positions.set(key, y - overflow);
+  }
+  return positions;
 }
 
 function ScenarioMini({
@@ -385,68 +559,223 @@ function ScenarioMini({
   const { t } = useTranslation();
   const theme = useTheme();
   const dark = theme.palette.mode === "dark";
-  const plotSurface = dark ? alpha("#7c3aed", 0.18) : "#f5f0ff";
-  const gridStroke = dark ? alpha("#ffffff", 0.12) : "#edf0f4";
-  const svgText = dark ? "#eef0f8" : "#1b1533";
-  const svgMuted = dark ? "#b4bacb" : "#5d6472";
-  const available = scenarios.availability === "available" && balance.amount !== null && scenarios.items.length > 0;
+  const descriptionId = useId();
+  // panel-summary T8/T9 (S16/S17/S19): every plot color is a mode-aware
+  // palette token; scenario meaning remains success/warning/error while
+  // dark mode keeps contrast instead of reusing light-only hexes.
+  const plotSurface = alpha(theme.palette.primary.main, dark ? 0.18 : 0.07);
+  const gridStroke = dark
+    ? alpha(theme.palette.text.primary, 0.14)
+    : theme.palette.divider;
+  const svgText = theme.palette.text.primary;
+  const svgMuted = theme.palette.text.secondary;
   const labels = {
     optimal: t("panel.scenarios.optimal"),
     medium: t("panel.scenarios.medium"),
     bad: t("panel.scenarios.bad"),
   } as const;
-  const colors = { optimal: "#0d7a4c", medium: "#f0ab45", bad: "#b3261e" } as const;
-  const allValues = available
-    ? [Number(balance.amount), ...scenarios.items.flatMap((scenario) => scenario.points.map((point) => Number(point.balance)))]
-    : [];
-  const min = Math.min(...allValues);
-  const max = Math.max(...allValues);
-  const padding = Math.max((max - min) * 0.08, 1);
-  const bounds = { min: min - padding, max: max + padding };
+  const colors = {
+    optimal: theme.palette.success.main,
+    medium: theme.palette.warning.main,
+    bad: theme.palette.error.main,
+  } as const;
+  const orderedScenarios = scenarios.availability === "available"
+    ? orderedCompleteScenarioMinis(scenarios.items)
+    : null;
+  const currentBalance = balance.amount;
+  const model = orderedScenarios !== null && currentBalance !== null
+    ? buildScenarioMiniModel(orderedScenarios, currentBalance, colors)
+    : null;
+  const labelPositions = model === null ? null : scenarioFinalLabelPositions(model.series);
+  const geometry = SCENARIO_MINI_GEOMETRY;
+  const chartDescription = model === null
+    ? ""
+    : [
+        t("panel.scenarios.hint"),
+        `${t("panel.scenarios.realBalance")}: ${money(model.current.balance, currency, locale)}.`,
+        ...model.series.map((scenario) =>
+          `${labels[scenario.key]}: ${money(scenario.finalBalance, currency, locale)}.`,
+        ),
+        t("panel.scenarios.disclaimer"),
+      ].join(" ");
+
   return (
-    <Paper component="section" variant="outlined" aria-label={t("panel.scenarios.title")} sx={{ borderRadius: "20px", p: { xs: 1.75, md: 2.25 } }}>
+    <Paper component="section" variant="outlined" aria-label={t("panel.scenarios.title")} sx={{ borderRadius: "20px", p: { xs: 1.75, md: 2.25 }, minWidth: 0 }}>
       <SectionHead title={t("panel.scenarios.title")} hint={t("panel.scenarios.hint")} tag={t("panel.scenarios.tag")} />
-      {available ? (
+      {model !== null ? (
         <>
-          <Box component="svg" viewBox="0 0 340 170" role="img" aria-label={t("panel.scenarios.title")} sx={{ width: "100%", height: "auto", display: "block" }}>
-            <rect x="170" y="10" width="158" height="132" rx="10" fill={plotSurface} />
-            <text x="182" y="28" fontSize="10" fill={svgMuted}>{t("panel.scenarios.tag")}</text>
-            {[38, 68, 98, 128].map((y) => <line key={y} x1="26" y1={y} x2="328" y2={y} stroke={gridStroke} />)}
-            {scenarios.items.map((scenario) => {
-              const points = scenarioCoordinates(scenario, balance.amount ?? "0", bounds);
+          <Box
+            component="svg"
+            viewBox={`0 0 ${geometry.width} ${geometry.height}`}
+            role="img"
+            aria-label={t("panel.scenarios.title")}
+            aria-describedby={descriptionId}
+            sx={{ width: "100%", maxWidth: "100%", height: "auto", display: "block" }}
+          >
+            <title>{t("panel.scenarios.title")}</title>
+            <desc id={descriptionId}>{chartDescription}</desc>
+            <rect
+              data-part="projection-region"
+              x={geometry.projectionStartX - 14}
+              y={geometry.plotTop - 20}
+              width={geometry.projectionEndX - geometry.projectionStartX + 28}
+              height={geometry.plotBottom - geometry.plotTop + 24}
+              rx="10"
+              fill={plotSurface}
+            />
+            <text
+              x={geometry.projectionStartX - 4}
+              y={geometry.projectionLabelY}
+              fontSize="9"
+              fontWeight="700"
+              fill={svgMuted}
+            >
+              {t("panel.scenarios.tag")}
+            </text>
+            <text
+              data-part="current-balance-label"
+              x={geometry.currentX}
+              y="15"
+              textAnchor="middle"
+              fontSize="8.8"
+              fill={svgMuted}
+            >
+              <tspan fontWeight="800">{t("panel.scenarios.realBalance")}</tspan>
+              <tspan x={geometry.currentX} dy="10" fontWeight="800" fill={svgText}>
+                {money(model.current.balance, currency, locale)}
+              </tspan>
+            </text>
+
+            {[0, 0.25, 0.5, 0.75, 1].map((ratio) => {
+              const y = geometry.plotBottom - ratio * (geometry.plotBottom - geometry.plotTop);
               return (
-                <path
-                  key={scenario.key}
-                  d={scenarioPointPath(points)}
-                  fill="none"
-                  stroke={colors[scenario.key]}
-                  strokeWidth="2.7"
-                  strokeLinecap="round"
-                  strokeDasharray="6 5"
+                <line
+                  key={ratio}
+                  x1={geometry.plotLeft}
+                  x2={geometry.plotRight}
+                  y1={y}
+                  y2={y}
+                  stroke={gridStroke}
+                  opacity={ratio === 0 ? 1 : 0.55}
                 />
               );
             })}
-            {(() => {
-              const first = scenarios.items[0];
-              const start = first ? scenarioCoordinates(first, balance.amount ?? "0", bounds)[0] : undefined;
-              return start ? <circle cx={start.x} cy={start.y} r="4" fill="#7c3aed" /> : null;
-            })()}
-            {scenarios.items.map((scenario, index) => (
-              <text key={scenario.key} x="328" y={50 + index * 26} textAnchor="end" fontSize="10" fontWeight="800" fill={svgText}>
-                {money(scenario.finalBalance, currency, locale)}
-              </text>
-            ))}
-            <text x="34" y="156" fontSize="9.5" fill={svgMuted}>{t("panel.scenarios.realBalance")}</text>
-            <text x="328" y="156" textAnchor="end" fontSize="9.5" fill={svgMuted}>+30</text>
+
+            {model.series.map((scenario) => {
+              const endpoint = scenario.points[scenario.points.length - 1]!;
+              return (
+                <g key={scenario.key}>
+                  <path
+                    data-part="scenario-series"
+                    data-scenario-series={scenario.key}
+                    d={scenario.path}
+                    fill="none"
+                    stroke={scenario.color}
+                    strokeWidth="2.7"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeDasharray="6 5"
+                  />
+                  <circle
+                    data-part="scenario-endpoint"
+                    data-scenario-endpoint={scenario.key}
+                    cx={endpoint.x}
+                    cy={endpoint.y}
+                    r="4"
+                    fill={scenario.color}
+                    stroke={theme.palette.background.paper}
+                    strokeWidth="1.5"
+                  />
+                  <text
+                    data-part="scenario-final-label"
+                    data-scenario-final-label={scenario.key}
+                    x={geometry.plotRight}
+                    y={labelPositions?.get(scenario.key) ?? endpoint.y - 7}
+                    textAnchor="end"
+                    fontSize="9.5"
+                    fontWeight="800"
+                    fill={svgText}
+                  >
+                    {compactMoney(scenario.finalBalance, currency, locale)}
+                  </text>
+                </g>
+              );
+            })}
+
+            <circle
+              data-part="current-balance-anchor"
+              cx={model.current.x}
+              cy={model.current.y}
+              r="4.5"
+              fill={theme.palette.primary.main}
+              stroke={theme.palette.background.paper}
+              strokeWidth="1.5"
+            />
+            <text
+              data-part="current-position-cue"
+              x={model.current.x}
+              y={geometry.axisLabelY}
+              textAnchor="middle"
+              fontSize="8.5"
+              fill={svgMuted}
+            >
+              {t("panel.scenarios.realBalance")}
+            </text>
+            {model.series[0]
+              ? sparseScenarioPointIndexes(model.series[0].points.length).map((pointIndex) => {
+                  const point = model.series[0]!.points[pointIndex]!;
+                  return (
+                    <text
+                      key={`${point.date}-${pointIndex}`}
+                      data-part="scenario-date-cue"
+                      x={point.x}
+                      y={geometry.axisLabelY}
+                      textAnchor="middle"
+                      fontSize="8.5"
+                      fill={svgMuted}
+                    >
+                      {formatBusinessDate(point.date, locale)}
+                    </text>
+                  );
+                })
+              : null}
           </Box>
-          <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75, mt: 1 }}>
-            {scenarios.items.map((scenario) => (
-              <Chip
-                key={scenario.key}
-                size="small"
-                label={`${labels[scenario.key]} · ${money(scenario.finalBalance, currency, locale)}`}
-                sx={{ color: colors[scenario.key], bgcolor: alpha(colors[scenario.key], 0.1), fontWeight: 800 }}
-              />
+          <Box
+            component="ul"
+            data-part="scenario-legend"
+            aria-label={t("panel.scenarios.title")}
+            sx={{
+              listStyle: "none",
+              m: 0,
+              p: 0,
+              display: "flex",
+              flexWrap: "wrap",
+              gap: "5px 12px",
+              mt: 1,
+              color: "text.secondary",
+              fontSize: 11,
+              fontWeight: 700,
+            }}
+          >
+            {[
+              { color: theme.palette.primary.main, label: t("panel.scenarios.realBalance") },
+              ...model.series.map((scenario) => ({
+                color: scenario.color,
+                label: labels[scenario.key],
+              })),
+            ].map((item) => (
+              <Box
+                component="li"
+                key={item.label}
+                sx={{ display: "inline-flex", alignItems: "center", gap: 0.65, minWidth: 0 }}
+              >
+                <Box
+                  component="span"
+                  aria-hidden
+                  sx={{ width: 14, height: 3, borderRadius: 99, bgcolor: item.color, flex: "0 0 auto" }}
+                />
+                <Box component="span">{item.label}</Box>
+              </Box>
             ))}
           </Box>
           <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
@@ -463,14 +792,17 @@ function ScenarioMini({
   );
 }
 
-function movementTone(type: TransactionView["type"]): string {
-  if (type === "income") return "#0d7a4c";
-  if (type === "expense") return "#b3261e";
-  return "#7c6bad";
+// panel-summary T8 (S16): income=success, expense=error, transfer=transfer
+// from the active palette — identical hexes in light mode, legible in dark.
+function movementTone(theme: Theme, type: TransactionView["type"]): string {
+  if (type === "income") return theme.palette.success.main;
+  if (type === "expense") return theme.palette.error.main;
+  return theme.palette.transfer.main;
 }
 
 function MovementsPreview({ currency, locale }: { readonly currency: string; readonly locale: string }) {
   const { t } = useTranslation();
+  const theme = useTheme();
   const transactionsQuery = useQuery({
     queryKey: ["panel", "recent-transactions", currency],
     queryFn: () => listTransactions({ currency, limit: RECENT_MOVEMENTS_LIMIT }),
@@ -516,7 +848,7 @@ function MovementsPreview({ currency, locale }: { readonly currency: string; rea
                   </Typography>
                 </Box>
                 <Box sx={{ textAlign: "right" }}>
-                  <Typography sx={{ color: movementTone(row.type), fontWeight: 850, fontSize: 13, fontVariantNumeric: "tabular-nums" }}>
+                  <Typography sx={{ color: movementTone(theme, row.type), fontWeight: 850, fontSize: 13, fontVariantNumeric: "tabular-nums" }}>
                     {sign}{formatReportAmount(row.amount, row.currency, locale)}
                   </Typography>
                   <Typography variant="caption" color="text.secondary">{typeLabel}</Typography>

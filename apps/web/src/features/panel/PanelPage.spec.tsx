@@ -10,8 +10,12 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ThemeProvider } from "@mui/material";
+import { useMemo } from "react";
+
 import i18n from "../../i18n";
-import { ThemeModeProvider } from "../../theme-mode";
+import { buildAppTheme } from "../../theme";
+import { ThemeModeProvider, useThemeMode } from "../../theme-mode";
 import type {
   DiagnosisAlert,
   DiagnosisIndicator,
@@ -85,6 +89,19 @@ vi.mock("../ledger/api", async (importOriginal) => {
   };
 });
 
+// Mirror the real composition in App.tsx: the panel renders inside the
+// app theme built from the stored/preferred mode, otherwise useTheme()
+// would fall back to MUI defaults instead of the product palette.
+function ThemedPanel() {
+  const { mode } = useThemeMode();
+  const theme = useMemo(() => buildAppTheme(mode), [mode]);
+  return (
+    <ThemeProvider theme={theme}>
+      <PanelPage />
+    </ThemeProvider>
+  );
+}
+
 function renderPage() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -92,10 +109,18 @@ function renderPage() {
   return render(
     <QueryClientProvider client={client}>
       <ThemeModeProvider>
-        <PanelPage />
+        <ThemedPanel />
       </ThemeModeProvider>
     </QueryClientProvider>,
   );
+}
+
+async function renderPageWithCurrencyScope() {
+  const result = renderPage();
+  // Wait until the workspace currency query has resolved; otherwise the
+  // first paint honestly falls back to raw decimal+currency formatting.
+  await screen.findByText(/Todas las cifras están en PEN/);
+  return result;
 }
 
 function indicator(
@@ -195,6 +220,8 @@ function viewModel(overrides: Partial<DiagnosisViewModel> = {}): DiagnosisViewMo
           key: "optimal",
           sourceBand: "p90",
           points: [
+            { date: "2026-11-21", balance: "14800.00" },
+            { date: "2026-12-02", balance: "16000.00" },
             { date: "2026-12-12", balance: "17400.00" },
           ],
           finalBalance: "17400.00",
@@ -207,6 +234,8 @@ function viewModel(overrides: Partial<DiagnosisViewModel> = {}): DiagnosisViewMo
           key: "medium",
           sourceBand: "p50",
           points: [
+            { date: "2026-11-21", balance: "14600.00" },
+            { date: "2026-12-02", balance: "15500.00" },
             { date: "2026-12-12", balance: "16550.00" },
           ],
           finalBalance: "16550.00",
@@ -219,6 +248,8 @@ function viewModel(overrides: Partial<DiagnosisViewModel> = {}): DiagnosisViewMo
           key: "bad",
           sourceBand: "p20",
           points: [
+            { date: "2026-11-21", balance: "14300.00" },
+            { date: "2026-12-02", balance: "14800.00" },
             { date: "2026-12-12", balance: "15300.00" },
           ],
           finalBalance: "15300.00",
@@ -338,6 +369,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   sessionStorage.clear();
+  localStorage.clear();
   useDiagnosisViewModelMock.mockReturnValue({
     viewModel: viewModel(),
     heroFacts: { income: "8900.00", essential: "3050.00", variable: "1200.00" },
@@ -388,16 +420,113 @@ describe("PanelPage executive summary (panel-summary)", () => {
   });
 
   it("renders the three statistical scenarios with their p-bands and honest disclaimer", async () => {
+    await renderPageWithCurrencyScope();
+
+    const panel = await screen.findByRole("region", { name: "Saldo y escenarios" });
+    // The SVG description intentionally repeats the scenario names for
+    // assistive technology; the visible legend is covered separately.
+    expect(within(panel).getAllByText(/Óptimo p90/).length).toBeGreaterThan(0);
+    expect(within(panel).getAllByText(/Medio p50/).length).toBeGreaterThan(0);
+    expect(within(panel).getAllByText(/Malo p20/).length).toBeGreaterThan(0);
+    expect(within(panel).getAllByText(/Bandas estadísticas, no certezas/).length).toBeGreaterThan(0);
+    expect(within(panel).getAllByText(/17[.,]400/).length).toBeGreaterThan(0);
+    expect(within(panel).getAllByText(/16[.,]550/).length).toBeGreaterThan(0);
+    expect(within(panel).getAllByText(/15[.,]300/).length).toBeGreaterThan(0);
+  });
+
+  it("preserves the exact optimal/medium/bad scenario order and semantic series colors", async () => {
     renderPage();
 
     const panel = await screen.findByRole("region", { name: "Saldo y escenarios" });
-    expect(within(panel).getByText(/Óptimo p90/)).toBeTruthy();
-    expect(within(panel).getByText(/Medio p50/)).toBeTruthy();
-    expect(within(panel).getByText(/Malo p20/)).toBeTruthy();
-    expect(within(panel).getByText(/Bandas estadísticas, no certezas/)).toBeTruthy();
-    expect(within(panel).getAllByText(/17400/).length).toBeGreaterThan(0);
-    expect(within(panel).getAllByText(/16550/).length).toBeGreaterThan(0);
-    expect(within(panel).getAllByText(/15300/).length).toBeGreaterThan(0);
+    const series = Array.from(panel.querySelectorAll("svg path"));
+    expect(series).toHaveLength(3);
+    expect(series.map((path) => path.getAttribute("stroke"))).toEqual([
+      "#0d7a4c",
+      "#ed6c02",
+      "#b3261e",
+    ]);
+    expect(panel.textContent).toContain("Óptimo p90");
+    expect(panel.textContent).toContain("Medio p50");
+    expect(panel.textContent).toContain("Malo p20");
+  });
+
+  it("anchors the mini chart to a labeled current balance and a differentiated projection region", async () => {
+    await renderPageWithCurrencyScope();
+
+    const panel = await screen.findByRole("region", { name: "Saldo y escenarios" });
+    const chart = within(panel).getByRole("img", { name: "Saldo y escenarios" });
+    const anchor = chart.querySelector('[data-part="current-balance-anchor"]');
+    const region = chart.querySelector('[data-part="projection-region"]');
+    const currentLabel = chart.querySelector('[data-part="current-balance-label"]');
+
+    expect(anchor).toBeTruthy();
+    expect(region).toBeTruthy();
+    expect(Number(region!.getAttribute("x"))).toBeGreaterThan(Number(anchor!.getAttribute("cx")));
+    expect(currentLabel?.textContent).toContain("Saldo real");
+    expect(currentLabel?.textContent).toMatch(/14[.,]200/);
+  });
+
+  it("starts every scenario at the current anchor and marks endpoints with nearby final-balance labels", async () => {
+    await renderPageWithCurrencyScope();
+
+    const panel = await screen.findByRole("region", { name: "Saldo y escenarios" });
+    const chart = within(panel).getByRole("img", { name: "Saldo y escenarios" });
+    const anchor = chart.querySelector('[data-part="current-balance-anchor"]');
+    const series = Array.from(chart.querySelectorAll('[data-part="scenario-series"]'));
+
+    expect(series.map((path) => path.getAttribute("data-scenario-series"))).toEqual([
+      "optimal",
+      "medium",
+      "bad",
+    ]);
+    for (const path of series) {
+      const start = /^M([\d.]+) ([\d.]+)/.exec(path.getAttribute("d") ?? "");
+      expect(start).toBeTruthy();
+      expect(Number(start![1])).toBeCloseTo(Number(anchor!.getAttribute("cx")), 1);
+      expect(Number(start![2])).toBeCloseTo(Number(anchor!.getAttribute("cy")), 1);
+    }
+
+    const endpoints = Array.from(chart.querySelectorAll('[data-part="scenario-endpoint"]'));
+    expect(endpoints).toHaveLength(3);
+    const expectedLabels: Readonly<Record<string, RegExp>> = {
+      optimal: /17[.,]4\s*mil/,
+      medium: /16[.,]6\s*mil/,
+      bad: /15[.,]3\s*mil/,
+    };
+    for (const key of ["optimal", "medium", "bad"]) {
+      const endpoint = chart.querySelector(`[data-scenario-endpoint="${key}"]`);
+      const label = chart.querySelector(`[data-scenario-final-label="${key}"]`);
+      expect(endpoint).toBeTruthy();
+      expect(label).toBeTruthy();
+      expect(label!.textContent).toMatch(expectedLabels[key]!);
+      expect(
+        Math.abs(Number(label!.getAttribute("y")) - Number(endpoint!.getAttribute("cy"))),
+      ).toBeLessThanOrEqual(10);
+    }
+  });
+
+  it("uses sparse date cues, an accessible description and a compact legend without diagnosis-only detail blocks", async () => {
+    renderPage();
+
+    const panel = await screen.findByRole("region", { name: "Saldo y escenarios" });
+    const chart = within(panel).getByRole("img", { name: "Saldo y escenarios" });
+    const cues = Array.from(chart.querySelectorAll('[data-part="scenario-date-cue"]'));
+    expect(cues).toHaveLength(3);
+    expect(cues.map((cue) => cue.textContent)).toEqual([
+      "21/11/2026",
+      "02/12/2026",
+      "12/12/2026",
+    ]);
+    expect(chart.getAttribute("aria-describedby")).toBeTruthy();
+
+    const legend = panel.querySelector('[data-part="scenario-legend"]');
+    expect(legend).toBeTruthy();
+    expect(legend!.textContent).toContain("Saldo real");
+    expect(legend!.textContent).toContain("Óptimo p90");
+    expect(legend!.textContent).toContain("Medio p50");
+    expect(legend!.textContent).toContain("Malo p20");
+    expect(panel.querySelector('[data-part="scenario-strip"]')).toBeNull();
+    expect(panel.querySelectorAll('[data-part="driver-bar"]')).toHaveLength(0);
   });
 
   it("uses horizontal bars for distribution and keeps the total visible", async () => {
@@ -645,5 +774,65 @@ describe("PanelPage executive summary (panel-summary)", () => {
     expect(
       screen.getAllByRole("button", { name: "Panel" })[0]!.getAttribute("aria-current"),
     ).toBe("page");
+  });
+});
+
+describe("PanelPage dark-mode color correction (panel-summary T8, S16/S17)", () => {
+  function renderDark() {
+    localStorage.setItem("tfm-theme-mode", "dark");
+    return renderPage();
+  }
+
+  it("uses mode-aware palette tokens for the score ring in dark mode", async () => {
+    renderDark();
+
+    const hero = await screen.findByRole("region", { name: "Tu mes en una mirada" });
+    const ring = within(hero).getByRole("img", { name: "Salud financiera" });
+    const circles = ring.querySelectorAll("circle");
+    // dark theme tokens: divider #372e52 track, primary.main #a78bfa arc,
+    // text.secondary #a79dbf for the secondary label (S16).
+    expect(circles[0]!.getAttribute("stroke")).toBe("#372e52");
+    expect(circles[1]!.getAttribute("stroke")).toBe("#a78bfa");
+    const caption = ring.querySelectorAll("text")[1];
+    expect(caption!.getAttribute("fill")).toBe("#a79dbf");
+    expect(circles[0]!.getAttribute("stroke")).not.toBe("#e6e1f4");
+    expect(circles[1]!.getAttribute("stroke")).not.toBe("#7c3aed");
+  });
+
+  it("uses dark-mode palette tokens for scenario paths instead of light-only hexes", async () => {
+    renderDark();
+
+    const panel = await screen.findByRole("region", { name: "Saldo y escenarios" });
+    const strokes = Array.from(panel.querySelectorAll("svg path")).map((path) =>
+      path.getAttribute("stroke"),
+    );
+    // optimal=success, medium=warning, bad=error in the active dark palette (S16).
+    expect(strokes).toHaveLength(3);
+    expect(strokes).toContain("#4cc38a");
+    expect(strokes).toContain("#ffa726");
+    expect(strokes).toContain("#ff8a80");
+    expect(strokes).not.toContain("#0d7a4c");
+    expect(strokes).not.toContain("#f0ab45");
+    expect(strokes).not.toContain("#b3261e");
+  });
+
+  it("keeps light-mode scenario and score-ring colors on the light theme (S17)", async () => {
+    renderPage();
+
+    const panel = await screen.findByRole("region", { name: "Saldo y escenarios" });
+    const strokes = Array.from(panel.querySelectorAll("svg path")).map((path) =>
+      path.getAttribute("stroke"),
+    );
+    expect(strokes).toHaveLength(3);
+    expect(strokes).toContain("#0d7a4c");
+    expect(strokes).toContain("#ed6c02");
+    expect(strokes).toContain("#b3261e");
+
+    const hero = screen.getByRole("region", { name: "Tu mes en una mirada" });
+    const ring = within(hero).getByRole("img", { name: "Salud financiera" });
+    const circles = ring.querySelectorAll("circle");
+    expect(circles[1]!.getAttribute("stroke")).toBe("#7c3aed");
+    const caption = ring.querySelectorAll("text")[1];
+    expect(caption!.getAttribute("fill")).toBe("#5d6472");
   });
 });
