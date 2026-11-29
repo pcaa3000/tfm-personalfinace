@@ -447,27 +447,44 @@ La cuenta corriente proyectada conserva 2.700 EUR de los 3.000 EUR de ingresos a
 
 ## Presupuestos
 
-Un presupuesto es un límite de gasto declarado por la persona para una categoría, moneda y período mensual del workspace. Es una herramienta de control prospectivo: informa cuánto del límite se ha ejecutado, no bloquea movimientos.
+El presupuesto es un **plan financiero declarado por la persona**: un conjunto de partidas proyectadas de ingreso, gasto, ahorro y deuda que describe cómo espera que fluya su dinero. Es una herramienta de planificación prospectiva e informativa: no bloquea movimientos ni penaliza desvíos.
 
-### Contenido
+### Contenido de cada partida
 
-- Categoría (o `Sin categorizar`), moneda y período.
-- Importe límite decimal.
-- Umbral de aviso configurable (por defecto 80%).
-- Versión y vigencia; cada ajuste crea una versión nueva sin reescribir históricos.
+- Tipo: `ingreso`, `gasto`, `ahorro` o `deuda`.
+- Categoría (opcional; las partidas de gasto pueden asociarse a una categoría del workspace).
+- Concepto: descripción breve de la partida.
+- Frecuencia: `mensual` o `anual`.
+- Moneda e importe proyectado.
+- Observaciones (opcional).
+
+La frecuencia `mensual` indica que el concepto se repite todos los meses; la frecuencia `anual` indica que **no** se repite todos los meses (ocurrencia anual o no mensual), y su provisión mensual se calcula como importe/12.
+
+### Proyección estadística (sugerencia revisable)
+
+El sistema puede generar una **propuesta de presupuesto** a partir del historial de transacciones confirmadas, nunca aplicada sin revisión de la persona. Reglas:
+
+| ID | Invariante |
+|---|---|
+| INV-PRB-06 | La proyección usa solo transacciones confirmadas y no anuladas sobre una ventana de meses completos (el mes en curso queda excluido); ítems `pendientes de sincronización` y borradores nunca participan |
+| INV-PRB-07 | Conceptos recurrentes que se repiten cada mes (cadencia semanal, quincenal o mensual) se proyectan como partidas `mensual`; los de ocurrencia no mensual (trimestral u otra) como partidas `anual` con total anualizado |
+| INV-PRB-08 | Cada partida sugerida declara su fuente (flujo recurrente o promedio por categoría), su confianza y su tamaño de muestra; sin historia suficiente el resultado es `datos insuficientes`, nunca cifras inventadas |
+| INV-PRB-09 | El ahorro y la deuda no se proyectan desde el historial (los movimientos de ahorro no son ingresos ni gastos); la propuesta lo declara abiertamente |
+| INV-PRB-10 | La propuesta no se persiste como partidas reales sin una acción explícita de la persona, línea por línea o en conjunto; es informativa y nunca bloqueante |
 
 ### Reglas
 
-|| ID | Invariante |
+| ID | Invariante |
 |---|---|
-|| INV-PRE-01 | El límite de presupuesto es positivo y se expresa en una única moneda |
-|| INV-PRE-02 | La ejecución solo suma transacciones confirmadas, no anuladas, de la misma categoría, moneda y período |
-|| INV-PRE-03 | Ítems `pendientes de sincronización` y borradores nunca consumen presupuesto |
-|| INV-PRE-04 | Ajustar el límite crea una versión; los reportes pasados conservan el límite vigente en ese período |
-|| INV-PRE-05 | Superar el presupuesto genera información y evidencia, nunca bloqueo ni penalización |
-|| INV-PRE-06 | Un presupuesto pertenece a un workspace y no puede reasignarse |
+| INV-PRB-01 | El importe de una partida es positivo y se expresa en una única moneda |
+| INV-PRB-02 | El resumen normaliza frecuencias (`mensual×12`, `anual/12`) y totaliza por tipo y moneda; nunca suma importes de monedas distintas |
+| INV-PRB-03 | Los cuadros de ahorro y deuda solo se muestran cuando existen partidas de ese tipo |
+| INV-PRB-04 | El presupuesto es informativo: superarlo o desviarse genera información y evidencia, nunca bloqueo ni penalización |
+| INV-PRB-05 | Una partida pertenece a un workspace y no puede reasignarse |
 
-La ejecución se calcula sobre las proyecciones de Insights; una revisión de transacción actualiza la ejecución del presupuesto afectado. Los presupuestos participan en reportes y exportaciones.
+### Evolución: capa de ejecución (post-MVP)
+
+La comparación de lo presupuestado contra la ejecución real (transacciones confirmadas, no anuladas, mismas categoría/moneda/período), las alertas de umbral y el versionado de ajustes conforman una capa evolutiva que **consume estas partidas** — en particular las de gasto por categoría, que subsumen la declaración de límites mensuales — y alimenta el indicador de disciplina presupuestaria del diagnóstico de salud financiera. Los ítems `pendientes de sincronización` y borradores nunca consumirán presupuesto.
 
 ## Gastos hormiga
 

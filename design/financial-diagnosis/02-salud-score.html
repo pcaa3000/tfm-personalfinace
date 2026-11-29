@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="es-PE">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Salud financiera · Score editorial</title>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#f2f4f6;--surface:#fff;--surface-2:#eef1f4;--ink:#1b1533;--muted:#5d6472;
+  --border:#e2e6ec;--accent:#7c3aed;--accent-dark:#4c1d95;--accent-soft:#ede9fe;
+  --income:#0d7a4c;--expense:#b3261e;--transfer:#7c6bad;--mint:#2cc795;
+  --warn:#9a6200;--warn-bg:#fff4d6;--danger-bg:#fdecea;--ok-bg:#e7f7ef;--info-bg:#eef2ff;
+  --radius:20px;--radius-sm:12px;--shadow-card:0 14px 34px -20px rgb(30 20 60/.22);
+  --shadow-soft:0 20px 50px -30px rgb(76 29 149/.28);
+  --grad:linear-gradient(135deg,#4c1d95 0%,#7c3aed 55%,#9333ea 100%);
+}
+*{box-sizing:border-box}
+body{margin:0;background:linear-gradient(180deg,#f7f5fb 0%,var(--bg) 38%,#f2f4f6 100%);color:var(--ink);font:14px/1.45 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+button{font:inherit}a{color:inherit}.skip{position:absolute;left:18px;top:-52px;background:var(--ink);color:#fff;padding:10px 14px;border-radius:10px;z-index:10}.skip:focus{top:12px}
+:focus-visible{outline:3px solid #a78bfa;outline-offset:2px}
+.page{max-width:1440px;min-height:900px;margin:0 auto;padding:0 34px 34px}
+.topnav{min-height:76px;display:flex;align-items:center;justify-content:space-between;gap:24px;border-bottom:1px solid rgb(124 58 237/.12)}
+.brand{display:flex;align-items:center;gap:11px;font-size:17px;font-weight:850;letter-spacing:-.01em}.brand-mark{width:36px;height:36px;border-radius:13px;background:var(--grad);display:grid;place-items:center;color:#fff;font-weight:900;box-shadow:0 12px 24px -14px rgb(111 45 244/.75)}
+.main-nav ul{display:flex;align-items:center;gap:4px;list-style:none;margin:0;padding:0}.main-nav a{display:block;border-radius:999px;padding:9px 13px;text-decoration:none;color:var(--muted);font-weight:700}.main-nav a[aria-current]{background:var(--accent-soft);color:var(--accent-dark)}.main-nav a:hover{background:#fff;color:var(--ink)}
+.nav-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.currency-switch{display:inline-flex;background:#fff;border:1px solid var(--border);border-radius:999px;padding:3px;gap:2px}.currency-switch button{border:0;border-radius:999px;background:transparent;color:var(--muted);font-size:12px;font-weight:850;padding:6px 10px;cursor:pointer}.currency-switch button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent-dark)}.currency-note{margin:10px 0 0;color:var(--muted);font-size:12px}.currency-note strong{color:var(--ink)}.demo-badge{display:inline-flex;align-items:center;gap:7px;border:1px solid #d9c9fb;background:#fff;color:var(--accent-dark);font-size:12px;font-weight:800;border-radius:999px;padding:7px 10px}.demo-dot{width:8px;height:8px;border-radius:50%;background:var(--mint)}
+main{min-width:0}.hero{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(360px,.92fr);gap:28px;align-items:center;margin:26px 0 18px;background:rgb(255 255 255/.88);border:1px solid var(--border);border-radius:28px;padding:32px 34px;box-shadow:var(--shadow-soft)}
+.eyebrow{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--accent);font-weight:850;margin-bottom:9px}.hero h1{font-size:42px;line-height:1.02;letter-spacing:-.035em;margin:0 0 14px;max-width:720px}.lede{font-size:16px;line-height:1.55;color:var(--muted);margin:0;max-width:690px}.lede strong{color:var(--ink)}
+.hero-facts{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}.fact{min-width:145px;border:1px solid var(--border);background:#fff;border-radius:16px;padding:12px 14px}.fact span{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em;font-weight:800}.fact strong{display:block;margin-top:4px;font-size:19px;font-variant-numeric:tabular-nums}.positive{color:var(--income)}.negative{color:var(--expense)}
+.hero-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}.primary,.ghost{border:0;border-radius:13px;padding:11px 15px;font-weight:800;cursor:pointer}.primary{background:var(--grad);color:#fff;box-shadow:0 12px 24px -14px rgb(111 45 244/.65)}.ghost{background:#fff;border:1px solid var(--border);color:var(--accent-dark)}
+.score-stage{position:relative;display:grid;justify-items:center;text-align:center;padding:10px 0 2px}.score-orbit{position:absolute;inset:8px 20px auto;height:250px;border-radius:50%;background:radial-gradient(circle,rgb(124 58 237/.09),transparent 66%);pointer-events:none}.score-svg{position:relative;width:250px;height:250px;display:block}.score-number{font-size:54px;font-weight:900;letter-spacing:-.04em;fill:var(--ink)}.score-total{font-size:14px;font-weight:800;fill:var(--muted)}.score-caption{position:relative;margin-top:-8px;max-width:310px}.score-caption strong{display:block;font-size:17px;margin-bottom:3px}.score-caption p{margin:0;color:var(--muted);font-size:13px}.score-scale{display:flex;justify-content:center;gap:8px;margin-top:13px;font-size:11px;font-weight:800}.scale-pill{border-radius:999px;padding:4px 8px;background:var(--surface-2);color:var(--muted)}.scale-pill.current{background:var(--ok-bg);color:var(--income)}
+.indicator-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:14px}.indicator-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 15px;box-shadow:var(--shadow-card)}.indicator-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:7px}.indicator-card h2{font-size:14px;margin:0}.state{font-size:11px;border-radius:999px;padding:3px 7px;font-weight:850;white-space:nowrap}.state.ok{background:var(--ok-bg);color:var(--income)}.state.warn{background:var(--warn-bg);color:var(--warn)}.state.bad{background:var(--danger-bg);color:var(--expense)}
+.indicator-value{font-size:22px;font-weight:900;font-variant-numeric:tabular-nums;margin-bottom:6px}.meter{height:7px;border-radius:999px;background:var(--surface-2);overflow:hidden}.meter span{display:block;height:100%;border-radius:inherit}.indicator-note{margin:7px 0 0;color:var(--muted);font-size:12px;line-height:1.35}
+.dashboard-layout{display:grid;grid-template-columns:minmax(330px,.88fr) minmax(0,1.12fr);gap:16px;align-items:start}.main-column,.rail-column{display:grid;gap:16px;align-content:start;min-width:0}.main-column{grid-column:2}.rail-column{grid-column:1;grid-row:1}.panel{position:relative;min-width:0;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-card);padding:19px}.panel-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:12px}.panel h2{font-size:16px;margin:0}.hint{margin:4px 0 0;color:var(--muted);font-size:12px}.panel-tag{border-radius:999px;background:var(--accent-soft);color:var(--accent-dark);font-size:11px;font-weight:850;padding:5px 8px;white-space:nowrap}.chart{width:100%;height:auto;display:block}.axis{font-size:11px;fill:var(--muted)}.bar-value{font-size:10px;fill:var(--ink);font-weight:800}.chart-scroll{overflow-x:auto;padding-bottom:2px}.mobile-chart{display:none;width:100%;height:auto}.scroll-hint{display:none;margin-top:4px;color:var(--muted);font-size:11px}.probe{cursor:pointer;outline:none}.probe circle{fill:transparent;stroke:transparent;stroke-width:2.5;pointer-events:all}.probe:hover circle,.probe:focus circle{fill:#fff;stroke:currentColor}.chart-tooltip{position:absolute;z-index:8;max-width:190px;pointer-events:none;background:#171221;color:#fff;border-radius:10px;padding:7px 9px;font-size:12px;font-weight:750;box-shadow:0 12px 24px -14px rgb(8 4 25/.55)}.legend{display:flex;flex-wrap:wrap;gap:9px 16px;margin-top:7px;color:var(--muted);font-size:12px}.key{display:inline-flex;align-items:center;gap:6px}.swatch{width:10px;height:10px;border-radius:3px;display:inline-block}
+.scenario-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}.scenario{border:1px solid var(--border);border-radius:14px;padding:10px 11px;background:#fbfafc;display:grid;gap:3px;font-size:12px}.scenario-top{display:flex;align-items:center;justify-content:space-between;gap:8px}.scenario strong{font-size:12px}.scenario .horizon{border-radius:999px;background:var(--surface-2);padding:2px 6px;color:var(--muted);font-size:10px;font-weight:850;white-space:nowrap}.scenario span{color:var(--muted)}.scenario .final{font-weight:850;color:var(--ink);font-variant-numeric:tabular-nums}.scenario.optimal{border-top:3px solid #0d7a4c}.scenario.medium{border-top:3px solid #f0ab45}.scenario.bad{border-top:3px solid #b3261e}
+.expense-bars{display:none;margin:0;padding:0;list-style:none}.expense-bars li{display:grid;gap:5px}.expense-meta{display:flex;justify-content:space-between;gap:10px;font-size:12px}.expense-meta strong{font-variant-numeric:tabular-nums}.expense-track{height:8px;border-radius:999px;background:var(--surface-2);overflow:hidden}.expense-track span{display:block;height:100%;border-radius:inherit}
+.donut-layout{display:grid;grid-template-columns:178px 1fr;align-items:center;gap:16px}.donut{width:178px;height:178px}.donut-center{font-size:21px;font-weight:900;fill:var(--ink)}.donut-caption{font-size:10px;fill:var(--muted)}.donut-legend{display:grid;gap:10px}.donut-row{display:grid;grid-template-columns:10px 1fr auto;gap:8px;align-items:center;font-size:13px}.donut-row small{color:var(--muted)}.amount{font-variant-numeric:tabular-nums;font-weight:800}
+.alert-list{display:grid;gap:10px}.alert{padding:13px;border-radius:16px;border:1px solid transparent}.alert>summary{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:11px;align-items:center;list-style:none;cursor:pointer;border-radius:8px}.alert>summary::-webkit-details-marker{display:none}.alert>summary::marker{content:""}.alert-icon{width:36px;height:36px;border-radius:13px;display:grid;place-items:center;font-weight:950}.alert strong{display:block;font-size:13px}.alert-detail{margin:8px 0 0 calc(38px + 11px);font-size:12px;color:var(--muted)}.alert .level{display:inline-block;margin-right:6px;font-size:10px;text-transform:uppercase;letter-spacing:.06em;font-weight:900}.alert-chevron{width:26px;height:26px;border-radius:999px;display:grid;place-items:center;background:rgb(255 255 255/.6);font-size:13px;font-weight:900;line-height:1;transition:transform .18s ease}.alert[open] .alert-chevron{transform:rotate(180deg)}.alert.critical{background:var(--danger-bg);border-color:#f1c8c4}.alert.critical .alert-icon{background:#f8c7c2;color:var(--expense)}.alert.critical .alert-chevron{color:var(--expense)}.alert.warning{background:var(--warn-bg);border-color:#ecd58e}.alert.warning .alert-icon{background:#f5df9d;color:var(--warn)}.alert.warning .alert-chevron{color:var(--warn)}.alert.info{background:var(--info-bg);border-color:#d5ddf8}.alert.info .alert-icon{background:#d9e1ff;color:#3855a3}.alert.info .alert-chevron{color:#3855a3}
+.action-panel{margin-top:16px}.plan{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;counter-reset:step}.step{position:relative;display:grid;grid-template-columns:38px 1fr auto;gap:12px;padding:12px;border:1px solid var(--border);border-radius:14px;background:#fbfafc;counter-increment:step}.step:before{content:counter(step);width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent-dark);font-weight:900}.step-title{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:3px}.step-title strong{font-size:13px}.impact{font-size:11px;border-radius:999px;padding:3px 7px;background:var(--ok-bg);color:var(--income);font-weight:850}.step p{margin:0;color:var(--muted);font-size:12px;max-width:610px}.when{align-self:start;border-radius:999px;background:var(--surface-2);padding:5px 8px;color:var(--muted);font-size:11px;font-weight:800;white-space:nowrap}.step button{grid-column:2;justify-self:start;margin-top:8px;border:0;border-radius:10px;background:var(--surface-2);padding:7px 10px;font-weight:800;color:var(--accent-dark)}
+@media (max-width:980px){
+  .page{padding:0 20px 26px}.topnav{min-height:auto;padding:14px 0;align-items:flex-start;flex-wrap:wrap}.main-nav{order:3;width:100%;overflow-x:auto}.main-nav ul{width:max-content}.nav-meta{margin-left:auto}.hero{grid-template-columns:1fr;padding:24px}.hero h1{font-size:34px}.indicator-grid{grid-template-columns:repeat(2,1fr)}.dashboard-layout{grid-template-columns:1fr}.main-column,.rail-column{grid-column:1;grid-row:auto}.donut-layout{grid-template-columns:170px 1fr}
+}
+@media (min-width:621px) and (max-width:980px){
+  .page{padding:0 24px 28px}
+  .hero{grid-template-columns:minmax(0,1fr) 230px;gap:22px;padding:24px;margin:20px 0 14px}.hero h1{font-size:30px}.lede{font-size:15px}.hero-facts{margin-top:16px}.fact{min-width:0;padding:10px 12px}.hero-actions{margin-top:16px}
+  .score-svg{width:190px;height:190px}.score-caption{margin-top:-4px}.score-caption strong{font-size:15px}.score-caption p{font-size:12px}.score-scale{flex-wrap:wrap;justify-content:center;gap:5px}.scale-pill{font-size:10px;padding:3px 6px}
+  .indicator-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.indicator-card{padding:13px}
+  .dashboard-layout{grid-template-columns:1fr}.rail-column{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}.panel{padding:16px}.donut-layout{grid-template-columns:145px minmax(0,1fr);gap:12px}.donut{width:145px;height:145px}.donut-row{font-size:12px}
+}
+@media (max-width:620px){
+  .page{padding:0 12px 20px}
+  .topnav{gap:10px}.brand{font-size:15px}.brand-mark{width:30px;height:30px;border-radius:10px}.main-nav a{padding:7px 10px;font-size:13px}.nav-meta{width:auto;margin-left:auto;gap:6px}.demo-badge{display:none}.currency-switch button{padding:5px 8px;font-size:11px}
+  .hero{grid-template-columns:1fr;gap:18px;border-radius:20px;padding:16px;margin:18px 0 12px}.eyebrow{font-size:10px}.hero h1{font-size:22px;line-height:1.12;margin-bottom:9px}.lede{font-size:14px;line-height:1.45}.currency-note{margin-top:7px;font-size:11px}
+  .hero-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:14px}.fact{min-width:0;padding:9px 8px;border-radius:12px}.fact span{font-size:9px;letter-spacing:.04em}.fact strong{font-size:15px}.hero-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}.primary,.ghost{padding:9px 10px;font-size:13px;border-radius:11px}
+  .score-stage{grid-template-columns:126px minmax(0,1fr);justify-items:start;align-items:center;text-align:left;gap:10px}.score-orbit{display:none}.score-svg{width:126px;height:126px}.score-caption{margin:0;max-width:none}.score-caption strong{font-size:14px}.score-caption p{font-size:11px}.score-scale{grid-column:1/-1;justify-content:flex-start;flex-wrap:wrap;gap:5px;margin-top:2px}.scale-pill{font-size:10px;padding:3px 6px}
+  .indicator-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-bottom:12px}.indicator-card{padding:11px;border-radius:16px}.indicator-top{flex-direction:column;align-items:flex-start;gap:5px}.indicator-card h2{font-size:12px}.state{font-size:10px;padding:2px 6px}.indicator-value{font-size:18px;margin-bottom:5px}.meter{height:6px}.indicator-note{margin-top:6px;font-size:11px;line-height:1.3}
+  .dashboard-layout{gap:12px}.main-column,.rail-column{gap:12px}.panel{padding:13px;border-radius:16px}.panel-head{margin-bottom:9px}.panel h2{font-size:14px}.hint{font-size:11px}.panel-tag{font-size:10px;padding:4px 6px}
+  .chart-scroll{display:none}.mobile-chart{display:block}.scroll-hint{display:none}.legend{display:grid;grid-template-columns:1fr 1fr;gap:5px 10px;font-size:11px}.legend .key{min-width:0}.legend .key:last-child{grid-column:1/-1}.scenario-strip{grid-template-columns:1fr;gap:8px;margin-top:10px}.scenario{padding:9px}.donut-layout{display:none}.expense-bars{display:grid;gap:10px}.donut{width:135px;height:135px}.donut-legend{gap:6px;width:100%;justify-self:stretch}.donut-row{display:flex;justify-content:space-between;gap:6px;font-size:11px}.donut-row span:nth-child(2){flex:1;min-width:0}.donut-row .swatch{width:8px;height:8px}.amount{font-size:11px}
+  .alert{padding:10px;border-radius:13px}.alert>summary{grid-template-columns:32px minmax(0,1fr) auto;gap:9px}.alert-icon{width:30px;height:30px;border-radius:10px}.alert-detail{margin-left:calc(32px + 9px);font-size:11px}.alert-chevron{width:24px;height:24px}.action-panel{margin-top:12px}.plan{grid-template-columns:1fr;gap:9px}.step{grid-template-columns:32px minmax(0,1fr);gap:9px;padding:10px;border-radius:12px}.step:before{width:28px;height:28px}.step p{font-size:11px}.when{grid-column:2;justify-self:start}.step button{padding:6px 8px;font-size:12px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<a class="skip" href="#contenido">Saltar al diagnóstico</a>
+<div class="page">
+  <header class="topnav">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">TF</span><span>TFM Finanzas</span></div>
+    <nav class="main-nav" aria-label="Navegación principal">
+      <ul>
+        <li><a href="#" aria-current="page">Salud financiera</a></li>
+        <li><a href="#">Movimientos</a></li>
+        <li><a href="#">Presupuestos</a></li>
+        <li><a href="#">Metas</a></li>
+        <li><a href="#">Reportes</a></li>
+      </ul>
+    </nav>
+    <div class="nav-meta"><!-- Regla UX: control segmentado para 1–2 monedas; usar combobox/select cuando existan 3 o más monedas. --><div class="currency-switch" data-currency-count="2" aria-label="Seleccionar moneda del diagnóstico"><button type="button" aria-pressed="true">PEN</button><button type="button" aria-pressed="false">USD</button></div><span class="demo-badge"><span class="demo-dot" aria-hidden="true"></span>Datos de demostración</span></div>
+  </header>
+
+  <main id="contenido">
+    <section class="hero" aria-labelledby="titulo">
+      <div>
+        <div class="eyebrow">Noviembre 2026 · Hogar · Vista en soles (PEN) · Datos de demostración</div>
+        <h1 id="titulo">Tu salud financiera mejora cuando la liquidez deja de depender del freelance</h1>
+        <p class="lede">El índice general es <strong>bueno</strong>: hay superávit mensual y la deuda está controlada. La vulnerabilidad principal es el fondo de emergencia, que cubre solo <strong>1.8 meses</strong> de gasto esencial frente a una meta de 3 meses.</p>
+        <p class="currency-note"><strong>Diagnóstico por moneda:</strong> esta vista no consolida soles ni dólares; cada moneda se evalúa por separado para evitar mezclar riesgo cambiario.</p>
+        <div class="hero-facts" aria-label="Contexto monetario de noviembre">
+          <div class="fact"><span>Ingresos</span><strong class="positive">S/ 8,900</strong></div>
+          <div class="fact"><span>Gasto esencial</span><strong>S/ 3,050</strong></div>
+          <div class="fact"><span>Gasto variable</span><strong class="negative">S/ 3,400</strong></div>
+        </div>
+        <div class="hero-actions"><button class="primary" type="button">Ver plan sugerido</button><button class="ghost" type="button">Descargar diagnóstico</button></div>
+      </div>
+      <div class="score-stage">
+        <div class="score-orbit" aria-hidden="true"></div>
+        <svg class="score-svg" viewBox="0 0 250 250" role="img" aria-labelledby="score-title score-desc">
+          <title id="score-title">Índice de salud financiera</title>
+          <desc id="score-desc">El índice es 78 de 100, clasificado como bueno. La mayor brecha está en liquidez.</desc>
+          <circle cx="125" cy="125" r="100" fill="none" stroke="#e6e1f4" stroke-width="22"/>
+          <circle cx="125" cy="125" r="100" fill="none" stroke="#7c3aed" stroke-width="22" stroke-linecap="round" stroke-dasharray="490 629" transform="rotate(-90 125 125)"/>
+          <circle cx="125" cy="125" r="76" fill="#fff" stroke="#f0ecf9"/>
+          <text x="125" y="126" text-anchor="middle" class="score-number">78</text>
+          <text x="125" y="150" text-anchor="middle" class="score-total">de 100</text>
+        </svg>
+        <div class="score-caption"><strong>Índice de salud financiera</strong><p>Evaluación ponderada de liquidez, deuda, ahorro y disciplina presupuestal.</p></div>
+        <div class="score-scale" aria-label="Escala cualitativa"><span class="scale-pill">0–49 riesgo</span><span class="scale-pill">50–69 frágil</span><span class="scale-pill current">70–84 bueno</span><span class="scale-pill">85+ sólido</span></div>
+      </div>
+    </section>
+
+    <section class="indicator-grid" aria-label="Seis indicadores de salud financiera">
+      <article class="indicator-card">
+        <div class="indicator-top"><h2>Flujo neto</h2><span class="state ok">Positivo</span></div>
+        <div class="indicator-value positive">+S/ 2,450</div>
+        <div class="meter" role="progressbar" aria-label="Flujo neto: 76 por ciento de la meta mensual" aria-valuemin="0" aria-valuemax="100" aria-valuenow="76"><span style="width:76%;background:#2cc795"></span></div>
+        <p class="indicator-note">▲ 12% vs. octubre; superávit disponible para metas.</p>
+      </article>
+      <article class="indicator-card">
+        <div class="indicator-top"><h2>Liquidez</h2><span class="state warn">Atención</span></div>
+        <div class="indicator-value">1.8 meses</div>
+        <div class="meter" role="progressbar" aria-label="Liquidez: 60 por ciento de la meta mínima" aria-valuemin="0" aria-valuemax="100" aria-valuenow="60"><span style="width:60%;background:#f0ab45"></span></div>
+        <p class="indicator-note">Meta mínima: 3 meses; faltan S/ 3,660 para el fondo esencial.</p>
+      </article>
+      <article class="indicator-card">
+        <div class="indicator-top"><h2>Gastos variables</h2><span class="state bad">Alto</span></div>
+        <div class="indicator-value negative">+24%</div>
+        <div class="meter" role="progressbar" aria-label="Gastos variables: 24 por ciento sobre el promedio" aria-valuemin="0" aria-valuemax="100" aria-valuenow="82"><span style="width:82%;background:#b3261e"></span></div>
+        <p class="indicator-note">Sobre el promedio trimestral; ocio concentra la mayor desviación.</p>
+      </article>
+      <article class="indicator-card">
+        <div class="indicator-top"><h2>Endeudamiento</h2><span class="state ok">Sano</span></div>
+        <div class="indicator-value">22%</div>
+        <div class="meter" role="progressbar" aria-label="Endeudamiento: 73 por ciento del puntaje saludable" aria-valuemin="0" aria-valuemax="100" aria-valuenow="73"><span style="width:73%;background:#2cc795"></span></div>
+        <p class="indicator-note">Cuotas por debajo del límite prudente de 30%.</p>
+      </article>
+      <article class="indicator-card">
+        <div class="indicator-top"><h2>Tasa de ahorro</h2><span class="state ok">Cerca</span></div>
+        <div class="indicator-value">18%</div>
+        <div class="meter" role="progressbar" aria-label="Tasa de ahorro: 90 por ciento de la meta" aria-valuemin="0" aria-valuemax="100" aria-valuenow="90"><span style="width:90%;background:#2cc795"></span></div>
+        <p class="indicator-note">Ahorrar S/ 180 adicionales alcanza el 20% objetivo.</p>
+      </article>
+      <article class="indicator-card">
+        <div class="indicator-top"><h2>Presupuesto cumplido</h2><span class="state warn">Vigilar</span></div>
+        <div class="indicator-value">84%</div>
+        <div class="meter" role="progressbar" aria-label="Presupuesto cumplido: 84 por ciento" aria-valuemin="0" aria-valuemax="100" aria-valuenow="84"><span style="width:84%;background:#f0ab45"></span></div>
+        <p class="indicator-note">Ocio explica la mayor desviación del mes.</p>
+      </article>
+    </section>
+
+    <div class="dashboard-layout">
+      <div class="main-column">
+        <section class="panel" aria-labelledby="ritmo-title">
+          <div class="panel-head">
+            <div><h2 id="ritmo-title">Ingresos, gastos y saldo proyectado</h2><p class="hint">Barras: ingresos vs. gastos semanales · líneas y tarjetas: saldo, ingresos y gastos proyectados</p></div>
+            <span class="panel-tag">Proyección ilustrativa</span>
+          </div>
+          <div class="chart-scroll">
+            <svg class="chart" viewBox="0 0 680 340" role="img" aria-labelledby="cashflow-title cashflow-desc">
+            <title id="cashflow-title">Ingresos y gastos semanales con proyección de saldo a 30 días</title>
+            <desc id="cashflow-desc">Las barras comparan ingresos y gastos por semana; en conjunto suman S/ 8,900 de ingresos y S/ 6,450 de gastos. La línea violeta muestra el saldo real hasta S/ 14,200. Desde hoy se proyectan tres escenarios a 30 días: óptimo S/ 17,400, medio S/ 16,550 y malo S/ 15,300.</desc>
+            <rect x="338" y="20" width="312" height="270" rx="14" fill="#f5f0ff"/>
+            <text class="axis" x="352" y="38">Proyección 30 días</text>
+            <text class="axis" x="52" y="20" font-weight="800">Saldo acumulado</text>
+            <line x1="52" y1="180" x2="650" y2="180" stroke="#dfe3ea"/>
+            <line x1="52" y1="155" x2="650" y2="155" stroke="#edf0f4"/><line x1="52" y1="130" x2="650" y2="130" stroke="#edf0f4"/><line x1="52" y1="105" x2="650" y2="105" stroke="#edf0f4"/><line x1="52" y1="80" x2="650" y2="80" stroke="#edf0f4"/><line x1="52" y1="55" x2="650" y2="55" stroke="#edf0f4"/><line x1="52" y1="30" x2="650" y2="30" stroke="#edf0f4"/>
+            <text class="axis" x="7" y="184">S/ 12k</text><text class="axis" x="7" y="159">S/ 13k</text><text class="axis" x="7" y="134">S/ 14k</text><text class="axis" x="7" y="109">S/ 15k</text><text class="axis" x="7" y="84">S/ 16k</text><text class="axis" x="7" y="59">S/ 17k</text><text class="axis" x="7" y="34">S/ 18k</text>
+            <path d="M88 170 L166 156 L244 143 L322 125" fill="none" stroke="#7c3aed" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M322 125 L426 98 L530 72 L634 45" fill="none" stroke="#0d7a4c" stroke-width="3" stroke-linecap="round" stroke-dasharray="7 6"/>
+            <path d="M322 125 L426 105 L530 85 L634 66" fill="none" stroke="#f0ab45" stroke-width="3" stroke-linecap="round" stroke-dasharray="7 6"/>
+            <path d="M322 125 L426 116 L530 107 L634 98" fill="none" stroke="#b3261e" stroke-width="3" stroke-linecap="round" stroke-dasharray="7 6"/>
+            <g fill="#7c3aed"><circle cx="88" cy="170" r="4"/><circle cx="166" cy="156" r="4"/><circle cx="244" cy="143" r="4"/><circle cx="322" cy="125" r="5"/></g>
+            <g fill="#0d7a4c"><circle cx="426" cy="98" r="3"/><circle cx="530" cy="72" r="3"/><circle cx="634" cy="45" r="4"/></g><g fill="#f0ab45"><circle cx="426" cy="105" r="3"/><circle cx="530" cy="85" r="3"/><circle cx="634" cy="66" r="4"/></g><g fill="#b3261e"><circle cx="426" cy="116" r="3"/><circle cx="530" cy="107" r="3"/><circle cx="634" cy="98" r="4"/></g>
+            <text class="bar-value" x="648" y="37" text-anchor="end">Óptimo S/ 17.4k</text>
+            <text class="bar-value" x="648" y="61" text-anchor="end">Medio S/ 16.55k</text>
+            <text class="bar-value" x="648" y="107" text-anchor="end">Malo S/ 15.3k</text>
+            <g class="probe" tabindex="0" style="color:#7c3aed" data-label="Semana 1 · saldo" data-value="S/ 12,400" aria-label="Semana 1: saldo S/ 12,400"><circle cx="88" cy="170" r="11"/></g>
+            <g class="probe" tabindex="0" style="color:#7c3aed" data-label="Semana 2 · saldo" data-value="S/ 12,950" aria-label="Semana 2: saldo S/ 12,950"><circle cx="166" cy="156" r="11"/></g>
+            <g class="probe" tabindex="0" style="color:#7c3aed" data-label="Semana 3 · saldo" data-value="S/ 13,480" aria-label="Semana 3: saldo S/ 13,480"><circle cx="244" cy="143" r="11"/></g>
+            <g class="probe" tabindex="0" style="color:#7c3aed" data-label="Semana 4 · saldo actual" data-value="S/ 14,200" aria-label="Semana 4: saldo actual S/ 14,200"><circle cx="322" cy="125" r="12"/></g>
+            <g class="probe" tabindex="0" style="color:#0d7a4c" data-label="+10 días · escenario óptimo" data-value="S/ 15,270" aria-label="A 10 días, escenario óptimo: saldo S/ 15,270"><circle cx="426" cy="98" r="11"/></g>
+            <g class="probe" tabindex="0" style="color:#0d7a4c" data-label="+20 días · escenario óptimo" data-value="S/ 16,330" aria-label="A 20 días, escenario óptimo: saldo S/ 16,330"><circle cx="530" cy="72" r="11"/></g>
+            <g class="probe" tabindex="0" style="color:#0d7a4c" data-label="+30 días · escenario óptimo" data-value="S/ 17,400" aria-label="A 30 días, escenario óptimo: saldo S/ 17,400"><circle cx="634" cy="45" r="11"/></g>
+            <g class="probe" tabindex="0" style="color:#f0ab45" data-label="+10 días · escenario medio" data-value="S/ 14,980" aria-label="A 10 días, escenario medio: saldo S/ 14,980"><circle cx="426" cy="105" r="11"/></g>
+            <g class="probe" tabindex="0" style="color:#f0ab45" data-label="+20 días · escenario medio" data-value="S/ 15,770" aria-label="A 20 días, escenario medio: saldo S/ 15,770"><circle cx="530" cy="85" r="11"/></g>
+            <g class="probe" tabindex="0" style="color:#f0ab45" data-label="+30 días · escenario medio" data-value="S/ 16,550" aria-label="A 30 días, escenario medio: saldo S/ 16,550"><circle cx="634" cy="66" r="11"/></g>
+            <g class="probe" tabindex="0" style="color:#b3261e" data-label="+10 días · escenario malo" data-value="S/ 14,570" aria-label="A 10 días, escenario malo: saldo S/ 14,570"><circle cx="426" cy="116" r="11"/></g>
+            <g class="probe" tabindex="0" style="color:#b3261e" data-label="+20 días · escenario malo" data-value="S/ 14,930" aria-label="A 20 días, escenario malo: saldo S/ 14,930"><circle cx="530" cy="107" r="11"/></g>
+            <g class="probe" tabindex="0" style="color:#b3261e" data-label="+30 días · escenario malo" data-value="S/ 15,300" aria-label="A 30 días, escenario malo: saldo S/ 15,300"><circle cx="634" cy="98" r="11"/></g>
+            <text class="axis" x="52" y="207" font-weight="800">Ingresos vs. gastos semanales</text>
+            <line x1="52" y1="278" x2="650" y2="278" stroke="#dfe3ea"/>
+            <line x1="52" y1="248" x2="650" y2="248" stroke="#edf0f4"/><line x1="52" y1="218" x2="650" y2="218" stroke="#edf0f4"/>
+            <text class="axis" x="10" y="282">S/ 0</text><text class="axis" x="4" y="252">S/ 1.5k</text><text class="axis" x="7" y="222">S/ 3k</text>
+            <g><rect x="75" y="236" width="12" height="42" rx="5" fill="#2cc795"/><rect x="90" y="248" width="12" height="30" rx="5" fill="#b3261e" opacity=".88"/><text class="bar-value" x="88" y="228" text-anchor="middle">S/ 2.1k</text></g>
+            <g><rect x="153" y="237" width="12" height="41" rx="5" fill="#2cc795"/><rect x="168" y="248" width="12" height="30" rx="5" fill="#b3261e" opacity=".88"/><text class="bar-value" x="166" y="229" text-anchor="middle">S/ 2.05k</text></g>
+            <g><rect x="231" y="235" width="12" height="43" rx="5" fill="#2cc795"/><rect x="246" y="247" width="12" height="31" rx="5" fill="#b3261e" opacity=".88"/><text class="bar-value" x="244" y="227" text-anchor="middle">S/ 2.15k</text></g>
+            <g><rect x="309" y="226" width="12" height="52" rx="5" fill="#2cc795"/><rect x="324" y="240" width="12" height="38" rx="5" fill="#b3261e" opacity=".88"/><text class="bar-value" x="322" y="218" text-anchor="middle">S/ 2.6k</text></g>
+            <text class="axis" x="88" y="304" text-anchor="middle">Semana 1</text><text class="axis" x="166" y="304" text-anchor="middle">Semana 2</text><text class="axis" x="244" y="304" text-anchor="middle">Semana 3</text><text class="axis" x="322" y="304" text-anchor="middle">Semana 4</text><text class="axis" x="426" y="304" text-anchor="middle">+10 días</text><text class="axis" x="530" y="304" text-anchor="middle">+20 días</text><text class="axis" x="634" y="304" text-anchor="middle">+30 días</text>
+            </svg>
+          </div>
+          <svg class="mobile-chart" viewBox="0 0 340 310" role="img" aria-labelledby="mobile-cashflow-title mobile-cashflow-desc">
+            <title id="mobile-cashflow-title">Resumen móvil de saldo, ingresos y gastos</title>
+            <desc id="mobile-cashflow-desc">Versión compacta sin scroll horizontal. El saldo real llega a S/ 14,200 y las proyecciones a 30 días terminan en S/ 17,400 óptimo, S/ 16,550 medio y S/ 15,300 malo. Las barras comparan ingresos y gastos de cuatro semanas.</desc>
+            <rect x="160" y="24" width="170" height="126" rx="10" fill="#f5f0ff"/>
+            <text class="axis" x="8" y="16" font-weight="800">Saldo acumulado</text><text class="axis" x="172" y="16">Proyección</text>
+            <line x1="32" y1="130" x2="326" y2="130" stroke="#dfe3ea"/><line x1="32" y1="100" x2="326" y2="100" stroke="#edf0f4"/><line x1="32" y1="70" x2="326" y2="70" stroke="#edf0f4"/><line x1="32" y1="40" x2="326" y2="40" stroke="#edf0f4"/>
+            <text class="axis" x="4" y="133">12k</text><text class="axis" x="4" y="103">14k</text><text class="axis" x="4" y="73">16k</text><text class="axis" x="4" y="43">18k</text>
+            <path d="M42 124 L78 116 L114 108 L150 97" fill="none" stroke="#7c3aed" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M150 97 L190 81 L245 65 L310 49" fill="none" stroke="#0d7a4c" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="5 5"/>
+            <path d="M150 97 L190 85 L245 73 L310 62" fill="none" stroke="#f0ab45" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="5 5"/>
+            <path d="M150 97 L190 91 L245 86 L310 80" fill="none" stroke="#b3261e" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="5 5"/>
+            <g fill="#7c3aed"><circle cx="42" cy="124" r="3"/><circle cx="78" cy="116" r="3"/><circle cx="114" cy="108" r="3"/><circle cx="150" cy="97" r="4"/></g>
+            <circle cx="310" cy="49" r="3.5" fill="#0d7a4c"/><circle cx="310" cy="62" r="3.5" fill="#f0ab45"/><circle cx="310" cy="80" r="3.5" fill="#b3261e"/>
+            <text class="bar-value" x="326" y="44" text-anchor="end">17.4k</text><text class="bar-value" x="326" y="61" text-anchor="end">16.55k</text><text class="bar-value" x="326" y="91" text-anchor="end">15.3k</text>
+            <text class="axis" x="42" y="146" text-anchor="middle">S1</text><text class="axis" x="78" y="146" text-anchor="middle">S2</text><text class="axis" x="114" y="146" text-anchor="middle">S3</text><text class="axis" x="150" y="146" text-anchor="middle">Hoy</text><text class="axis" x="190" y="146" text-anchor="middle">+10</text><text class="axis" x="245" y="146" text-anchor="middle">+20</text><text class="axis" x="310" y="146" text-anchor="middle">+30</text>
+            <text class="axis" x="8" y="170" font-weight="800">Ingresos vs. gastos semanales</text>
+            <line x1="32" y1="260" x2="326" y2="260" stroke="#dfe3ea"/><line x1="32" y1="230" x2="326" y2="230" stroke="#edf0f4"/><line x1="32" y1="200" x2="326" y2="200" stroke="#edf0f4"/>
+            <text class="axis" x="8" y="263">0</text><text class="axis" x="4" y="233">1.5k</text><text class="axis" x="7" y="203">3k</text>
+            <g><rect x="34" y="218" width="7" height="42" rx="3" fill="#2cc795"/><rect x="44" y="230" width="7" height="30" rx="3" fill="#b3261e" opacity=".88"/><text class="bar-value" x="42" y="211" text-anchor="middle">2.1k</text></g>
+            <g><rect x="70" y="219" width="7" height="41" rx="3" fill="#2cc795"/><rect x="80" y="230" width="7" height="30" rx="3" fill="#b3261e" opacity=".88"/><text class="bar-value" x="78" y="212" text-anchor="middle">2.05k</text></g>
+            <g><rect x="106" y="217" width="7" height="43" rx="3" fill="#2cc795"/><rect x="116" y="229" width="7" height="31" rx="3" fill="#b3261e" opacity=".88"/><text class="bar-value" x="114" y="210" text-anchor="middle">2.15k</text></g>
+            <g><rect x="142" y="208" width="7" height="52" rx="3" fill="#2cc795"/><rect x="152" y="222" width="7" height="38" rx="3" fill="#b3261e" opacity=".88"/><text class="bar-value" x="150" y="201" text-anchor="middle">2.6k</text></g>
+            <text class="axis" x="42" y="278" text-anchor="middle">S1</text><text class="axis" x="78" y="278" text-anchor="middle">S2</text><text class="axis" x="114" y="278" text-anchor="middle">S3</text><text class="axis" x="150" y="278" text-anchor="middle">S4</text>
+          </svg>
+          <div class="scroll-hint">Desliza horizontalmente para ver la proyección completa.</div>
+          <div class="chart-tooltip" hidden></div>
+          <div class="legend" aria-label="Leyenda de líneas"><span class="key"><strong>Líneas:</strong></span><span class="key"><span class="swatch" style="background:#7c3aed"></span>Saldo real</span><span class="key"><span class="swatch" style="background:#0d7a4c"></span>Óptimo</span><span class="key"><span class="swatch" style="background:#f0ab45"></span>Medio</span><span class="key"><span class="swatch" style="background:#b3261e"></span>Malo</span></div>
+          <div class="legend" aria-label="Leyenda de barras"><span class="key"><strong>Barras:</strong></span><span class="key"><span class="swatch" style="background:#2cc795"></span>Ingresos</span><span class="key"><span class="swatch" style="background:#b3261e"></span>Gastos</span><span class="key">El flujo neto permanece en las cards; las proyecciones son ilustrativas.</span></div>
+          <div class="scenario-strip" aria-label="Proyección de ingresos y gastos a 30 días">
+            <article class="scenario optimal"><div class="scenario-top"><strong>Óptimo</strong><span class="horizon">30 días</span></div><span>Ingresos proyectados: S/ 9,300</span><span>Gastos proyectados: S/ 6,100</span><span class="final">Flujo +S/ 3,200 · saldo S/ 17.4k</span></article>
+            <article class="scenario medium"><div class="scenario-top"><strong>Medio</strong><span class="horizon">30 días</span></div><span>Ingresos proyectados: S/ 8,800</span><span>Gastos proyectados: S/ 6,450</span><span class="final">Flujo +S/ 2,350 · saldo S/ 16.55k</span></article>
+            <article class="scenario bad"><div class="scenario-top"><strong>Malo</strong><span class="horizon">30 días</span></div><span>Ingresos proyectados: S/ 8,100</span><span>Gastos proyectados: S/ 7,000</span><span class="final">Flujo +S/ 1,100 · saldo S/ 15.3k</span></article>
+          </div>
+        </section>
+
+      </div>
+      <div class="rail-column">
+        <section class="panel" aria-labelledby="distribucion-title">
+          <div class="panel-head"><div><h2 id="distribucion-title">Distribución del gasto</h2><p class="hint">Participación por categoría del hogar</p></div></div>
+          <div class="donut-layout">
+            <svg class="donut" viewBox="0 0 180 180" role="img" aria-labelledby="donut-title donut-desc">
+              <title id="donut-title">Pastel de gastos de noviembre</title>
+              <desc id="donut-desc">Vivienda 35 por ciento, alimentación 24, transporte 13, salud 10, ocio 9 y otros 9.</desc>
+              <circle cx="90" cy="90" r="64" fill="none" stroke="#ede9fe" stroke-width="27"/>
+              <circle cx="90" cy="90" r="64" fill="none" stroke="#7c3aed" stroke-width="27" stroke-dasharray="141 261" transform="rotate(-90 90 90)"/>
+              <circle cx="90" cy="90" r="64" fill="none" stroke="#2cc795" stroke-width="27" stroke-dasharray="97 305" stroke-dashoffset="-141" transform="rotate(-90 90 90)"/>
+              <circle cx="90" cy="90" r="64" fill="none" stroke="#f0ab45" stroke-width="27" stroke-dasharray="52 350" stroke-dashoffset="-238" transform="rotate(-90 90 90)"/>
+              <circle cx="90" cy="90" r="64" fill="none" stroke="#b3261e" stroke-width="27" stroke-dasharray="40 362" stroke-dashoffset="-290" transform="rotate(-90 90 90)"/>
+              <circle cx="90" cy="90" r="64" fill="none" stroke="#7c6bad" stroke-width="27" stroke-dasharray="36 366" stroke-dashoffset="-330" transform="rotate(-90 90 90)"/>
+              <circle cx="90" cy="90" r="64" fill="none" stroke="#5b8def" stroke-width="27" stroke-dasharray="36 366" stroke-dashoffset="-366" transform="rotate(-90 90 90)"/>
+              <text x="90" y="88" text-anchor="middle" class="donut-center">S/ 6,450</text><text x="90" y="106" text-anchor="middle" class="donut-caption">gasto total</text>
+            </svg>
+            <div class="donut-legend">
+              <div class="donut-row"><span class="swatch" style="background:#7c3aed"></span><span>Vivienda <small>35%</small></span><span class="amount">S/ 2,258</span></div>
+              <div class="donut-row"><span class="swatch" style="background:#2cc795"></span><span>Alimentación <small>24%</small></span><span class="amount">S/ 1,548</span></div>
+              <div class="donut-row"><span class="swatch" style="background:#f0ab45"></span><span>Transporte <small>13%</small></span><span class="amount">S/ 839</span></div>
+              <div class="donut-row"><span class="swatch" style="background:#b3261e"></span><span>Salud <small>10%</small></span><span class="amount">S/ 645</span></div>
+              <div class="donut-row"><span class="swatch" style="background:#7c6bad"></span><span>Ocio <small>9%</small></span><span class="amount">S/ 580</span></div>
+              <div class="donut-row"><span class="swatch" style="background:#5b8def"></span><span>Otros <small>9%</small></span><span class="amount">S/ 580</span></div>
+            </div>
+          </div>
+          <ul class="expense-bars" aria-label="Distribución del gasto en barras horizontales">
+            <li><div class="expense-meta"><span>Vivienda</span><strong>35% · S/ 2,258</strong></div><div class="expense-track" aria-hidden="true"><span style="width:35%;background:#7c3aed"></span></div></li>
+            <li><div class="expense-meta"><span>Alimentación</span><strong>24% · S/ 1,548</strong></div><div class="expense-track" aria-hidden="true"><span style="width:24%;background:#2cc795"></span></div></li>
+            <li><div class="expense-meta"><span>Transporte</span><strong>13% · S/ 839</strong></div><div class="expense-track" aria-hidden="true"><span style="width:13%;background:#f0ab45"></span></div></li>
+            <li><div class="expense-meta"><span>Salud</span><strong>10% · S/ 645</strong></div><div class="expense-track" aria-hidden="true"><span style="width:10%;background:#b3261e"></span></div></li>
+            <li><div class="expense-meta"><span>Ocio</span><strong>9% · S/ 580</strong></div><div class="expense-track" aria-hidden="true"><span style="width:9%;background:#7c6bad"></span></div></li>
+            <li><div class="expense-meta"><span>Otros</span><strong>9% · S/ 580</strong></div><div class="expense-track" aria-hidden="true"><span style="width:9%;background:#5b8def"></span></div></li>
+          </ul>
+        </section>
+
+        <section class="panel" aria-labelledby="alertas-title">
+          <div class="panel-head"><div><h2 id="alertas-title">Alertas que explican el score</h2><p class="hint">Cada alerta indica severidad con texto y color; despliega para ver el detalle</p></div></div>
+          <div class="alert-list">
+            <details class="alert critical" open><summary><span class="alert-icon" aria-hidden="true">!</span><strong><span class="level">Crítica</span>Fondo de emergencia bajo</strong><span class="alert-chevron" aria-hidden="true">▾</span></summary><p class="alert-detail">Con gasto esencial de S/ 3,050 por mes, el colchón actual cubre solo 1.8 meses.</p></details>
+            <details class="alert warning"><summary><span class="alert-icon" aria-hidden="true">▲</span><strong><span class="level">Atención</span>Ocio supera el ritmo previsto</strong><span class="alert-chevron" aria-hidden="true">▾</span></summary><p class="alert-detail">Va 31% sobre el promedio trimestral; equivale a S/ 286 de desviación.</p></details>
+            <details class="alert info"><summary><span class="alert-icon" aria-hidden="true">i</span><strong><span class="level">Oportunidad</span>Freelance se vuelve recurrente</strong><span class="alert-chevron" aria-hidden="true">▾</span></summary><p class="alert-detail">Ingresos freelance aparecen cuatro meses seguidos; formalizarlos reduciría ansiedad de caja.</p></details>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <section class="panel action-panel" aria-labelledby="plan-title">
+      <div class="panel-head">
+        <div><h2 id="plan-title">Plan de acción secuenciado</h2><p class="hint">Ordenado para proteger liquidez antes de optimizar</p></div>
+        <span class="panel-tag">4 pasos</span>
+      </div>
+      <div class="plan">
+        <article class="step"><div><div class="step-title"><strong>Automatizar S/ 500 al fondo de emergencia</strong><span class="impact">Impacto alto</span></div><p>Programar la transferencia el día de pago evita competir con gastos variables.</p><button type="button">Crear automatización</button></div><span class="when">Hoy</span></article>
+        <article class="step"><div><div class="step-title"><strong>Poner pausa de 7 días al ocio</strong><span class="impact">S/ 180 estimado</span></div><p>Una pausa acotada corrige la desviación sin tocar vivienda, alimentación ni salud.</p><button type="button">Activar pausa</button></div><span class="when">Esta semana</span></article>
+        <article class="step"><div><div class="step-title"><strong>Cancelar suscripciones sin uso</strong><span class="impact">S/ 65 mensuales</span></div><p>Dos cargos repetidos desde agosto no muestran uso registrado en las cuentas.</p><button type="button">Revisar cargos</button></div><span class="when">Antes del 30 nov</span></article>
+        <article class="step"><div><div class="step-title"><strong>Separar impuestos del freelance</strong><span class="impact">Menos estrés de caja</span></div><p>Reservar un porcentaje de cada ingreso freelance evita usar el fondo para obligaciones.</p><button type="button">Definir regla</button></div><span class="when">Próximo cobro</span></article>
+      </div>
+    </section>
+
+  </main>
+</div>
+<script>
+(() => {
+  const panel = document.querySelector('[aria-labelledby="ritmo-title"]');
+  if (!panel) return;
+  const tip = panel.querySelector('.chart-tooltip');
+  const show = (event, probe) => {
+    const rect = panel.getBoundingClientRect();
+    const x = event.clientX - rect.left;
+    const y = event.clientY - rect.top;
+    tip.textContent = `${probe.dataset.label}: ${probe.dataset.value}`;
+    tip.hidden = false;
+    const width = tip.offsetWidth;
+    const height = tip.offsetHeight;
+    tip.style.left = `${Math.max(8, Math.min(x + 14, rect.width - width - 8))}px`;
+    tip.style.top = `${Math.max(8, y - height - 10)}px`;
+  };
+  const hide = () => { tip.hidden = true; };
+  panel.querySelectorAll('.probe').forEach((probe) => {
+    probe.addEventListener('pointerenter', (event) => show(event, probe));
+    probe.addEventListener('pointermove', (event) => show(event, probe));
+    probe.addEventListener('pointerleave', hide);
+    probe.addEventListener('focus', () => {
+      const rect = probe.getBoundingClientRect();
+      show({ clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 }, probe);
+    });
+    probe.addEventListener('blur', hide);
+  });
+})();
+</script>
+</body>
+</html>

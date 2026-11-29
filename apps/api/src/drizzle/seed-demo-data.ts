@@ -179,6 +179,16 @@ const LEISURE_CONCEPTS = [
   "Parque de diversiones",
 ];
 
+// financial-diagnosis T16 (S23, L61): delivery orders are real
+// delivery-shaped expenses on their own taxonomy key — never proxied
+// as restaurants.
+const DELIVERY_CONCEPTS = [
+  "PedidosYa",
+  "Rappi",
+  "Delivery pollería",
+  "Delivery pizza",
+];
+
 const SHOPPING_CONCEPTS = [
   "Ropa",
   "Zapatillas",
@@ -603,6 +613,28 @@ export function buildDemoPlan(
       accountKey: "bank",
       destinationAccountKey: "credit",
     });
+  }
+
+  // Delivery orders 2–4 per month (financial-diagnosis T16, S23 — L61):
+  // real delivery-shaped expenses on the `delivery` category so the
+  // restaurants+delivery income-ratio evidence is exerciseable. Generated
+  // AFTER every other random consumer on purpose: the deterministic PRNG
+  // stream of all pre-existing rows is untouched, so only these rows are
+  // additive to the seeded dataset.
+  for (const { year, month } of months) {
+    const range = monthRangeInWindow(year, month);
+    if (!range) continue;
+    const orders = randInt(2, 4);
+    for (let i = 0; i < orders; i += 1) {
+      seeds.push({
+        type: "expense",
+        amountMinor: randStep(2_500, 8_000, 50), // S/ 25–80
+        businessDate: randomDateBetween(range.lo, range.hi),
+        concept: pick(DELIVERY_CONCEPTS),
+        accountKey: rand() < 0.7 ? "bank" : "credit",
+        categoryKey: "delivery",
+      });
+    }
   }
 
   // Deterministic order + idempotency keys (S5): sort by business date,

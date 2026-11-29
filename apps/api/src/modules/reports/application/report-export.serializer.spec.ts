@@ -40,6 +40,7 @@ const CASH_FLOW: CashFlowReportView = {
       transfersIn: "0.00",
       transfersOut: "38.00",
       netFlow: "21.50",
+      closingBalance: "1076.50",
     },
     {
       accountId: null,
@@ -50,6 +51,7 @@ const CASH_FLOW: CashFlowReportView = {
       transfersIn: "8.00",
       transfersOut: "0.00",
       netFlow: "-7.25",
+      closingBalance: null,
     },
   ],
 };
@@ -153,6 +155,7 @@ describe("reportExportTables", () => {
       "transfersIn",
       "transfersOut",
       "netFlow",
+      "closingBalance",
     ]);
     expect(byCategory?.columns).toEqual([
       "category",
@@ -185,8 +188,9 @@ describe("reportExportTables", () => {
     const [, cashFlow] = reportExportTables(bundle());
 
     expect(cashFlow?.rows).toEqual([
-      ["Checking", "100.00", "40.50", "0.00", "38.00", "21.50"],
-      ["(unassigned)", "0.00", "15.25", "8.00", "0.00", "-7.25"],
+      ["Checking", "100.00", "40.50", "0.00", "38.00", "21.50", "1076.50"],
+      // The unassigned group exports an empty closing-balance cell.
+      ["(unassigned)", "0.00", "15.25", "8.00", "0.00", "-7.25", ""],
     ]);
   });
 
@@ -224,9 +228,9 @@ describe("serializeReportCsv", () => {
         "generatedAt,2026-10-01T12:00:00.000Z",
         "",
         "## cash-flow",
-        "account,income,expense,transfersIn,transfersOut,netFlow",
-        "Checking,100.00,40.50,0.00,38.00,21.50",
-        "(unassigned),0.00,15.25,8.00,0.00,-7.25",
+        "account,income,expense,transfersIn,transfersOut,netFlow,closingBalance",
+        "Checking,100.00,40.50,0.00,38.00,21.50,1076.50",
+        "(unassigned),0.00,15.25,8.00,0.00,-7.25,",
         "",
         "## expenses-by-category",
         "category,nature,total,percent,count",
@@ -257,6 +261,7 @@ describe("serializeReportCsv", () => {
           transfersIn: "0.00",
           transfersOut: "0.00",
           netFlow: "1.00",
+          closingBalance: "1.00",
         },
       ],
     };
@@ -264,7 +269,7 @@ describe("serializeReportCsv", () => {
     const csv = serializeReportCsv(bundle({ cashFlow: tricky }));
 
     expect(csv).toContain(
-      '"Cash ""wallet"", main\nvault",1.00,0.00,0.00,0.00,1.00',
+      '"Cash ""wallet"", main\nvault",1.00,0.00,0.00,0.00,1.00,1.00',
     );
   });
 
@@ -328,7 +333,7 @@ describe("serializeReportCsv", () => {
     );
 
     expect(csv).toContain(
-      "## cash-flow\naccount,income,expense,transfersIn,transfersOut,netFlow\n\n## expenses-by-category",
+      "## cash-flow\naccount,income,expense,transfersIn,transfersOut,netFlow,closingBalance\n\n## expenses-by-category",
     );
     expect(csv).toContain(
       "## avoidable-expenses\ngroup,kind,detectors,ops,total,average,percentOfDiscretionary,confidence\n\n## monthly-savings",

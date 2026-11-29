@@ -93,6 +93,94 @@ describe("reports navigation (reports-monthly T7)", () => {
   });
 });
 
+describe("panel and movements navigation (panel-summary T1, S8/S11)", () => {
+  afterEach(() => {
+    window.location.hash = "";
+  });
+
+  const baseProps = () => ({
+    onToggleCollapsed: vi.fn(),
+    onOpenManagement: vi.fn(),
+    onNavigateList: vi.fn(),
+  });
+
+  it("marks only Movimientos current when active='movements'", () => {
+    render(<Sidebar collapsed={false} active="movements" {...baseProps()} />);
+
+    expect(
+      screen.getByRole("button", { name: "Movimientos" }).getAttribute("aria-current"),
+    ).toBe("page");
+    expect(
+      screen.getByRole("button", { name: "Panel" }).getAttribute("aria-current"),
+    ).toBeNull();
+  });
+
+  it("navigates Panel to '#/' and Movimientos to '#/movimientos' by default", () => {
+    render(
+      <Sidebar
+        collapsed={false}
+        active="reports"
+        onToggleCollapsed={vi.fn()}
+        onOpenManagement={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Panel" }));
+    expect(window.location.hash).toBe("#/");
+
+    fireEvent.click(screen.getByRole("button", { name: "Movimientos" }));
+    expect(window.location.hash).toBe("#/movimientos");
+  });
+});
+
+describe("diagnosis navigation (financial-diagnosis T1, S12)", () => {
+  afterEach(() => {
+    window.location.hash = "";
+  });
+
+  const baseProps = () => ({
+    onToggleCollapsed: vi.fn(),
+    onOpenManagement: vi.fn(),
+    onNavigateList: vi.fn(),
+  });
+
+  it("renders the Salud item alongside the existing nav items", () => {
+    render(<Sidebar collapsed={false} {...baseProps()} />);
+
+    for (const label of ["Panel", "Movimientos", "Reportes", "Ahorro", "Salud"]) {
+      expect(screen.getByRole("button", { name: label })).toBeTruthy();
+    }
+  });
+
+  it("marks the Salud item current with aria-current when active='diagnosis'", () => {
+    render(<Sidebar collapsed={false} active="diagnosis" {...baseProps()} />);
+
+    const health = screen.getByRole("button", { name: "Salud" });
+    expect(health.getAttribute("aria-current")).toBe("page");
+    expect(
+      screen.getByRole("button", { name: "Panel" }).getAttribute("aria-current"),
+    ).toBeNull();
+  });
+
+  it("navigates to '#/salud' through the shared hash helper by default", () => {
+    render(<Sidebar collapsed={false} {...baseProps()} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Salud" }));
+    expect(window.location.hash).toBe("#/salud");
+  });
+
+  it("prefers the onNavigateDiagnosis handler when provided", () => {
+    const onNavigateDiagnosis = vi.fn();
+    render(
+      <Sidebar collapsed={false} {...baseProps()} onNavigateDiagnosis={onNavigateDiagnosis} />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Salud" }));
+    expect(onNavigateDiagnosis).toHaveBeenCalledTimes(1);
+    expect(window.location.hash).not.toBe("#/salud");
+  });
+});
+
 describe("Sidebar rail toggle", () => {
   it("offers 'expand' when collapsed and 'collapse' when expanded", () => {
     const props = {

@@ -71,6 +71,43 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("./api", () => mocks);
 
+// analytics-insights T3: the page mounts the forecast section, so its
+// insights query is stubbed too — an empty-days forecast resolves into
+// the section's empty state (no error alert, no extra assertions).
+vi.mock("../insights/api", () => ({
+  // analytics-insights T7: the page mounts the elasticity section too
+  // — an empty-categories view resolves into its empty state.
+  fetchElasticity: vi.fn(async () => ({
+    currency: "PEN",
+    window: { from: "2025-10-01", to: "2026-09-30" },
+    lookbackMonths: 12,
+    categories: [],
+  })),
+  fetchForecast: vi.fn(async () => ({
+    cached: false,
+    forecast: {
+      currency: "PEN",
+      snapshotDate: "2026-11-12",
+      horizonDays: 30,
+      seed: 42,
+      trajectories: 1000,
+      lastTxHash: "hash",
+      window: { from: "2026-11-12", to: "2026-12-12" },
+      lookbackMonths: 12,
+      startBalance: "0.00",
+      groups: [],
+      fixedProjections: [],
+      variableGroups: [],
+      days: [],
+      negativeTrajectories: 0,
+      probabilityBelowZero: "0.0000",
+    },
+  })),
+  // analytics-insights T8: the page mounts the scenario section too —
+  // it stays inert until the user evaluates (no fetch on mount).
+  evaluateScenario: vi.fn(),
+}));
+
 const PERIOD: ReportPeriod = {
   from: "2026-11-01",
   to: "2026-11-12",
@@ -92,6 +129,7 @@ const cashFlow: CashFlowReportView = {
       transfersIn: "0.00",
       transfersOut: "300.00",
       netFlow: "3500.00",
+      closingBalance: "4200.00",
     },
     {
       accountId: null,
@@ -102,6 +140,7 @@ const cashFlow: CashFlowReportView = {
       transfersIn: "0.00",
       transfersOut: "0.00",
       netFlow: "-50.00",
+      closingBalance: null,
     },
   ],
 };
@@ -841,6 +880,21 @@ describe("ReportsPage mobile layout (reports-monthly T13, S12)", () => {
     expect(within(section).getByText(/-50,00\s?PEN/)).toBeTruthy();
   });
 
+  it("shows the closing balance labeled on each stacked card, with a dash for the unassigned group (S16)", async () => {
+    mockReports();
+    renderPage();
+
+    const section = await screen.findByRole("region", {
+      name: "Flujo de caja por cuenta",
+    });
+    await within(section).findByText("BCP Soles");
+    // Every card carries the localized closing-balance label.
+    expect(within(section).getAllByText("Saldo al cierre")).toHaveLength(2);
+    expect(within(section).getByText(/4200,00\s?PEN/)).toBeTruthy();
+    // The unassigned group has no balance: a dash, never a zero.
+    expect(within(section).getByText("—")).toBeTruthy();
+  });
+
   it("stacks the category table with nature, total, share and count", async () => {
     mockReports();
     renderPage();
@@ -918,10 +972,25 @@ describe("ReportsPage mobile layout (reports-monthly T13, S12)", () => {
       section.querySelector('[data-part="report-stacked-rows"]'),
     ).toBeNull();
   });
+
+  it("renders the closing-balance column in the desktop cash-flow table (S16)", async () => {
+    mockViewportWidth(1400);
+    mockReports();
+    renderPage();
+
+    const section = await screen.findByRole("region", {
+      name: "Flujo de caja por cuenta",
+    });
+    await within(section).findByText("BCP Soles");
+    expect(within(section).getByText("Saldo al cierre")).toBeTruthy();
+    expect(within(section).getByText(/4200,00\s?PEN/)).toBeTruthy();
+    // The unassigned row shows a dash instead of a balance.
+    expect(within(section).getByText("—")).toBeTruthy();
+  });
 });
 
 describe("ReportsPage shared chrome (reports-monthly T16, S15)", () => {
-  it("navigates back to the ledger list from the mobile bottom nav", async () => {
+  it("navigates to the movements register from the mobile bottom nav", async () => {
     mockViewportWidth(390);
     mockReports();
     renderPage();
@@ -932,7 +1001,7 @@ describe("ReportsPage shared chrome (reports-monthly T16, S15)", () => {
     fireEvent.click(
       within(nav).getByRole("button", { name: "Movimientos" }),
     );
-    expect(window.location.hash).toBe("#/");
+    expect(window.location.hash).toBe("#/movimientos");
   });
 
   it("opens the shared new-movement dialog from the mobile nav FAB", async () => {
@@ -989,7 +1058,7 @@ describe("ReportsPage shared chrome (reports-monthly T16, S15)", () => {
     expect(within(dialog).getByText("Cuentas")).toBeTruthy();
   });
 
-  it("navigates back to the ledger list from the desktop sidebar", async () => {
+  it("navigates to the movements register from the desktop sidebar", async () => {
     mockViewportWidth(1400);
     mockReports();
     renderPage();
@@ -998,7 +1067,7 @@ describe("ReportsPage shared chrome (reports-monthly T16, S15)", () => {
     fireEvent.click(
       within(aside).getByRole("button", { name: "Movimientos" }),
     );
-    expect(window.location.hash).toBe("#/");
+    expect(window.location.hash).toBe("#/movimientos");
   });
 
   it("renders a single theme switcher — the shared TopBar carries it", async () => {

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const isAuthConfigured = vi.hoisted(() => vi.fn(() => true));
@@ -41,6 +41,12 @@ vi.mock("./features/ledger/offline/use-pending-sync", () => ({
   usePendingSync: () => {},
 }));
 
+// panel-summary T1: route dispatch is pinned against a light panel shell;
+// the real PanelPage composition is covered by its own integration spec.
+vi.mock("./features/panel/PanelPage", () => ({
+  PanelPage: () => <div>Panel de resumen ejecutivo</div>,
+}));
+
 // reports-monthly T7: the four report endpoints are stubbed so the
 // #/reports route can render without a network.
 vi.mock("./features/reports/api", () => {
@@ -76,6 +82,29 @@ vi.mock("./features/reports/api", () => {
   };
 });
 
+// savings-plan T5: the summary endpoint is stubbed so the '#/ahorro'
+// route can render without a network.
+vi.mock("./features/savings/api", () => ({
+  fetchSavingsSummary: vi.fn(async () => ({
+    currency: "PEN",
+    targetPercent: 10,
+    excludedAccounts: [],
+    recommendation: {
+      recommendedPercent: 10,
+      recommendedMinor: "0",
+      basis: "reference",
+      monthsWithData: 0,
+    },
+    accounts: [],
+  })),
+  patchSavingsPlan: vi.fn(),
+  distributeSavings: vi.fn(),
+  fetchGoals: vi.fn(async () => []),
+  createGoal: vi.fn(),
+  updateGoal: vi.fn(),
+  deleteGoal: vi.fn(),
+}));
+
 import { App } from "./App";
 
 afterEach(() => {
@@ -98,16 +127,88 @@ function authValue(overrides: Record<string, unknown> = {}) {
 }
 
 describe("App auth gate (T6-web)", () => {
-  it("renders LoginPage when auth is configured and there is no session", async () => {
+  // landing-page T2 (S1): '#/' is now the PUBLIC landing for an
+  // unauthenticated visitor — the login form only lives at '#/login'.
+  it("renders the public landing at '#/' when auth is configured and there is no session", async () => {
     isAuthConfigured.mockReturnValue(true);
     useAuth.mockReturnValue(authValue());
 
+    window.location.hash = "#/";
+    render(<App />);
+
+    expect(
+      await screen.findByRole("button", { name: "Entrar a la app" }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Iniciar sesión" })).toBeNull();
+    expect(screen.queryByText("Movimientos")).toBeNull();
+  });
+
+  // landing-page T2 (S2): the landing CTA routes the visitor to the
+  // existing authentication entry at '#/login'.
+  it("reaches the LoginPage from the landing CTA", async () => {
+    isAuthConfigured.mockReturnValue(true);
+    useAuth.mockReturnValue(authValue());
+
+    window.location.hash = "#/";
+    render(<App />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Entrar a la app" }),
+    );
+
+    expect(window.location.hash).toBe("#/login");
+    expect(
+      await screen.findByRole("button", { name: "Iniciar sesión" }),
+    ).toBeTruthy();
+  });
+
+  // landing-page T2 (S2): '#/login' is the public authentication entry.
+  it("renders LoginPage at '#/login' when there is no session", async () => {
+    isAuthConfigured.mockReturnValue(true);
+    useAuth.mockReturnValue(authValue());
+
+    window.location.hash = "#/login";
     render(<App />);
 
     expect(
       await screen.findByRole("button", { name: "Iniciar sesión" }),
     ).toBeTruthy();
     expect(screen.queryByText("Movimientos")).toBeNull();
+  });
+
+  // landing-page T2 (S2): private app routes stay protected — no
+  // session at '#/movimientos' still presents the login, never the app.
+  it("keeps private routes protected: '#/movimientos' without session renders LoginPage", async () => {
+    isAuthConfigured.mockReturnValue(true);
+    useAuth.mockReturnValue(authValue());
+
+    window.location.hash = "#/movimientos";
+    render(<App />);
+
+    expect(
+      await screen.findByRole("button", { name: "Iniciar sesión" }),
+    ).toBeTruthy();
+    expect(screen.queryByText("Movimientos")).toBeNull();
+  });
+
+  // landing-page T2 (S2): a signed-in user at '#/login' never sees
+  // the login form again — they land in the app.
+  it("renders the app, not the login form, for a signed-in session at '#/login'", async () => {
+    isAuthConfigured.mockReturnValue(true);
+    useAuth.mockReturnValue(
+      authValue({
+        session: {
+          access_token: "tok",
+          user: { id: "u", email: "a@b.c" },
+        },
+      }),
+    );
+
+    window.location.hash = "#/login";
+    render(<App />);
+
+    expect(await screen.findByText("Panel de resumen ejecutivo")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Iniciar sesión" })).toBeNull();
   });
 
   it("renders LedgerPage when a session exists", async () => {
@@ -121,6 +222,7 @@ describe("App auth gate (T6-web)", () => {
       }),
     );
 
+    window.location.hash = "#/movimientos";
     render(<App />);
 
     expect(
@@ -142,6 +244,7 @@ describe("App auth gate (T6-web)", () => {
       }),
     );
 
+    window.location.hash = "#/movimientos";
     render(<App />);
 
     await waitFor(() => {
@@ -156,6 +259,7 @@ describe("App auth gate (T6-web)", () => {
       authValue({ configured: false, misconfigured: false, bypassed: true }),
     );
 
+    window.location.hash = "#/movimientos";
     render(<App />);
 
     await waitFor(() => {
@@ -180,8 +284,31 @@ describe("App auth gate (T6-web)", () => {
     expect(screen.queryByText("Movimientos")).toBeNull();
   });
 
-  // reports-monthly T7 (S7): "#/reports" renders the reports page and
-  // "#/" stays on the ledger — hash routing replaces a router dep.
+  // panel-summary T1 (S11): '#/' is the executive panel while the
+  // operational ledger remains fully available at '#/movimientos'.
+  it("renders PanelPage on '#/' and LedgerPage on '#/movimientos' for a signed-in session", async () => {
+    isAuthConfigured.mockReturnValue(true);
+    useAuth.mockReturnValue(
+      authValue({
+        session: {
+          access_token: "tok",
+          user: { id: "u", email: "a@b.c" },
+        },
+      }),
+    );
+
+    window.location.hash = "#/";
+    const root = render(<App />);
+    expect(await screen.findByText("Panel de resumen ejecutivo")).toBeTruthy();
+    root.unmount();
+
+    window.location.hash = "#/movimientos";
+    render(<App />);
+    expect((await screen.findAllByText("Movimientos")).length).toBeGreaterThan(0);
+  });
+
+  // reports-monthly T7 (S7): "#/reports" renders the reports page;
+  // since panel-summary T1, "#/" is the executive panel instead.
   it("renders ReportsPage on the '#/reports' hash for a signed-in session", async () => {
     window.location.hash = "#/reports";
     isAuthConfigured.mockReturnValue(true);
@@ -200,7 +327,52 @@ describe("App auth gate (T6-web)", () => {
     expect(screen.queryByRole("button", { name: "Iniciar sesión" })).toBeNull();
   });
 
-  it("keeps LedgerPage on the default hash", async () => {
+  // savings-plan T5 (S5+S6): "#/ahorro" renders the savings page.
+  it("renders SavingsPage on the '#/ahorro' hash for a signed-in session", async () => {
+    window.location.hash = "#/ahorro";
+    isAuthConfigured.mockReturnValue(true);
+    useAuth.mockReturnValue(
+      authValue({
+        session: {
+          access_token: "tok",
+          user: { id: "u", email: "a@b.c" },
+        },
+      }),
+    );
+
+    render(<App />);
+
+    expect(
+      await screen.findByText(
+        "Distribución del ahorro en las seis cuentas",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Iniciar sesión" })).toBeNull();
+  });
+
+  // financial-diagnosis T1 (S12): "#/salud" renders the diagnosis
+  // shell through the same RoutedPage dispatch.
+  it("renders DiagnosisPage on the '#/salud' hash for a signed-in session", async () => {
+    window.location.hash = "#/salud";
+    isAuthConfigured.mockReturnValue(true);
+    useAuth.mockReturnValue(
+      authValue({
+        session: {
+          access_token: "tok",
+          user: { id: "u", email: "a@b.c" },
+        },
+      }),
+    );
+
+    render(<App />);
+
+    expect(
+      await screen.findByRole("heading", { name: "Salud financiera" }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Iniciar sesión" })).toBeNull();
+  });
+
+  it("keeps PanelPage on the default hash", async () => {
     window.location.hash = "#/";
     isAuthConfigured.mockReturnValue(true);
     useAuth.mockReturnValue(
@@ -215,7 +387,7 @@ describe("App auth gate (T6-web)", () => {
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getAllByText("Movimientos").length).toBeGreaterThan(0);
+      expect(screen.getByText("Panel de resumen ejecutivo")).toBeTruthy();
     });
     expect(screen.queryByText("Gastos evitables")).toBeNull();
   });

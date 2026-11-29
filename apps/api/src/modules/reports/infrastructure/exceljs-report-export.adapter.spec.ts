@@ -33,6 +33,7 @@ const BUNDLE: MonthlyReportBundle = {
         transfersIn: "0.00",
         transfersOut: "38.00",
         netFlow: "21.50",
+        closingBalance: "1076.50",
       },
     ],
   },
@@ -145,6 +146,7 @@ describe("ExcelJsReportExportAdapter", () => {
             transfersIn: "0.00",
             transfersOut: "38.00",
             netFlow: "21.50",
+            closingBalance: "1076.50",
           },
         ],
       },
@@ -164,8 +166,16 @@ describe("ExcelJsReportExportAdapter", () => {
     const workbook = await loadWorkbook(await adapter.serialize(BUNDLE));
 
     expect(sheetValues(workbook.getWorksheet("Cash flow")!)).toEqual([
-      ["account", "income", "expense", "transfersIn", "transfersOut", "netFlow"],
-      ["Checking", "100.00", "40.50", "0.00", "38.00", "21.50"],
+      [
+        "account",
+        "income",
+        "expense",
+        "transfersIn",
+        "transfersOut",
+        "netFlow",
+        "closingBalance",
+      ],
+      ["Checking", "100.00", "40.50", "0.00", "38.00", "21.50", "1076.50"],
     ]);
     expect(
       sheetValues(workbook.getWorksheet("Expenses by category")!),

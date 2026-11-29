@@ -182,7 +182,7 @@ describe("refreshDemoWorkspace (integration, real Postgres — T2)", () => {
       .where(eq(categories.workspaceId, workspace!.id));
     // 12 global catalog copies + 2 demo-only discretionary categories
     // (reports-monthly T11: minor_transport, subscriptions).
-    expect(categoryRows).toHaveLength(14);
+    expect(categoryRows).toHaveLength(15);
 
     const accountRows = await db
       .select()

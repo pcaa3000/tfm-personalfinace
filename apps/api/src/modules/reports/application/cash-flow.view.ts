@@ -1,6 +1,9 @@
 import { Money } from "../../shared-kernel/index.js";
 import type { ReportPeriod } from "../domain/report-period.js";
-import type { CashFlowAccountTotals } from "./ports/cash-flow-report.port.js";
+import type {
+  AccountClosingBalance,
+  CashFlowAccountTotals,
+} from "./ports/cash-flow-report.port.js";
 
 /**
  * Per-account cash flow for `GET /api/v1/reports/cash-flow`
@@ -16,6 +19,12 @@ export interface CashFlowAccountView {
   readonly transfersIn: string;
   readonly transfersOut: string;
   readonly netFlow: string;
+  /**
+   * S16: initial balance plus every confirmed movement through the
+   * period end, as a decimal string. Null only for the unassigned
+   * group, which is not an account and has no balance.
+   */
+  readonly closingBalance: string | null;
 }
 
 export interface CashFlowReportView {
@@ -39,6 +48,7 @@ function toDecimal(minorUnits: bigint, currency: string): string {
 export function toCashFlowReportView(
   period: ReportPeriod,
   rows: readonly CashFlowAccountTotals[],
+  closingBalances: readonly AccountClosingBalance[] = [],
 ): CashFlowReportView {
   const sorted = [...rows].sort((a, b) => {
     if (a.accountId === null) return 1;
@@ -46,6 +56,9 @@ export function toCashFlowReportView(
     const byName = (a.accountName ?? "").localeCompare(b.accountName ?? "");
     return byName !== 0 ? byName : a.accountId.localeCompare(b.accountId);
   });
+  const balanceByAccount = new Map(
+    closingBalances.map((entry) => [entry.accountId, entry.closingBalanceMinor]),
+  );
   return {
     period,
     accounts: sorted.map((row) => {
@@ -54,6 +67,8 @@ export function toCashFlowReportView(
         row.expenseMinor +
         row.transfersInMinor -
         row.transfersOutMinor;
+      const closingMinor =
+        row.accountId === null ? undefined : balanceByAccount.get(row.accountId);
       return {
         accountId: row.accountId,
         name: row.accountName,
@@ -63,6 +78,10 @@ export function toCashFlowReportView(
         transfersIn: toDecimal(row.transfersInMinor, period.currency),
         transfersOut: toDecimal(row.transfersOutMinor, period.currency),
         netFlow: toDecimal(netFlowMinor, period.currency),
+        closingBalance:
+          closingMinor === undefined
+            ? null
+            : toDecimal(closingMinor, period.currency),
       };
     }),
   };

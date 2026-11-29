@@ -7,6 +7,14 @@ import {
 } from "@mui/material";
 import { useTranslation } from "react-i18next";
 
+import { HealthIcon } from "../diagnosis/icons";
+import {
+  navigateToBudgets,
+  navigateToDiagnosis,
+  navigateToMovements,
+  navigateToPanel,
+  navigateToSavings,
+} from "../reports/route";
 import { BrandMark } from "./BrandMark";
 import { RailToggle, type ManagementSection } from "./TopBar";
 import {
@@ -60,11 +68,39 @@ interface Props {
    * the management dialogs live on the ledger page.
    */
   onOpenManagement?: (section: ManagementSection) => void;
-  onNavigateList: () => void;
+  /**
+   * Operational movements target. Kept under the historical prop name
+   * because existing pages already wire it; when omitted the shared
+   * '#/movimientos' helper is used (panel-summary T1, S11).
+   */
+  onNavigateList?: () => void;
   /** reports-monthly T7: navigates to the '#/reports' route. */
   onNavigateReports?: () => void;
+  /**
+   * savings-plan T5: navigates to '#/ahorro'. Optional — when omitted
+   * the item still routes through the shared hash helper so pages that
+   * predate the savings nav keep a working link.
+   */
+  onNavigateSavings?: () => void;
+  /**
+   * annual-budget T6: navigates to '#/presupuesto'. Optional — same
+   * shared-hash-helper fallback as the savings item.
+   */
+  onNavigateBudgets?: () => void;
+  /**
+   * financial-diagnosis T1 (S12): navigates to '#/salud'. Optional —
+   * when omitted the item routes through the shared hash helper, same
+   * fallback pattern as the savings item.
+   */
+  onNavigateDiagnosis?: () => void;
   /** Nav item rendered as current; defaults to the ledger panel. */
-  active?: "panel" | "reports";
+  active?:
+    | "panel"
+    | "movements"
+    | "reports"
+    | "savings"
+    | "budgets"
+    | "diagnosis";
 }
 
 interface NavItem {
@@ -88,6 +124,9 @@ export function Sidebar({
   onOpenManagement,
   onNavigateList,
   onNavigateReports,
+  onNavigateSavings,
+  onNavigateBudgets,
+  onNavigateDiagnosis,
   active = "panel",
 }: Props) {
   const { t } = useTranslation();
@@ -98,13 +137,14 @@ export function Sidebar({
       icon: <HomeIcon fontSize="small" />,
       label: t("nav.panel"),
       current: active === "panel",
-      onClick: onNavigateList,
+      onClick: navigateToPanel,
     },
     {
       key: "movements",
       icon: <ListIcon fontSize="small" />,
       label: t("nav.movements"),
-      onClick: onNavigateList,
+      current: active === "movements",
+      onClick: onNavigateList ?? navigateToMovements,
     },
     {
       key: "reports",
@@ -112,6 +152,27 @@ export function Sidebar({
       label: t("nav.reports"),
       current: active === "reports",
       onClick: onNavigateReports,
+    },
+    {
+      key: "savings",
+      icon: <CoinIcon fontSize="small" />,
+      label: t("nav.savings"),
+      current: active === "savings",
+      onClick: onNavigateSavings ?? navigateToSavings,
+    },
+    {
+      key: "budgets",
+      icon: <WalletIcon fontSize="small" />,
+      label: t("nav.budget"),
+      current: active === "budgets",
+      onClick: onNavigateBudgets ?? navigateToBudgets,
+    },
+    {
+      key: "diagnosis",
+      icon: <HealthIcon fontSize="small" />,
+      label: t("nav.health"),
+      current: active === "diagnosis",
+      onClick: onNavigateDiagnosis ?? navigateToDiagnosis,
     },
   ];
 

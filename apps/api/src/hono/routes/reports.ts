@@ -6,7 +6,9 @@ import type {
   GetAvoidableExpensesUseCase,
   GetCashFlowReportUseCase,
   GetExpensesByCategoryUseCase,
+  GetMonthlyBalanceChangeUseCase,
   GetMonthlySavingsUseCase,
+  GetWeeklyCashFlowUseCase,
 } from "../../modules/reports/index.js";
 import { DomainError } from "../../modules/shared-kernel/index.js";
 import {
@@ -26,6 +28,15 @@ const reportPeriodQuerySchema = z.object({
   currency: z.string().length(3),
   year: z.coerce.number().int().min(1).max(9999),
   month: z.coerce.number().int().min(1).max(12),
+});
+
+/**
+ * financial-diagnosis T17 (S24): the balance-change endpoint derives
+ * the previous complete month server-side — the only accepted input is
+ * the currency, never a client-supplied period.
+ */
+const balanceChangeQuerySchema = z.object({
+  currency: z.string().length(3),
 });
 
 /** T10 (S9): the export endpoint adds a required `format` discriminator. */
@@ -52,6 +63,11 @@ export interface ReportsRouteDeps extends AuthDeps {
     "execute"
   >;
   readonly monthlySavings?: Pick<GetMonthlySavingsUseCase, "execute">;
+  readonly weeklyCashFlow?: Pick<GetWeeklyCashFlowUseCase, "execute">;
+  readonly monthlyBalanceChange?: Pick<
+    GetMonthlyBalanceChangeUseCase,
+    "execute"
+  >;
   readonly exportReport?: Pick<ExportMonthlyReportUseCase, "execute">;
 }
 
@@ -59,6 +75,20 @@ function parsePeriodQuery(c: {
   req: { query: () => Record<string, string | undefined> };
 }) {
   const parsed = reportPeriodQuerySchema.safeParse(c.req.query());
+  if (!parsed.success) {
+    throw new HttpError(400, {
+      code: "INVALID_QUERY",
+      message: "Invalid report filters",
+      details: sanitizeZodIssues(parsed.error.issues),
+    });
+  }
+  return parsed.data;
+}
+
+function parseBalanceChangeQuery(c: {
+  req: { query: () => Record<string, string | undefined> };
+}) {
+  const parsed = balanceChangeQuerySchema.safeParse(c.req.query());
   if (!parsed.success) {
     throw new HttpError(400, {
       code: "INVALID_QUERY",
@@ -175,6 +205,50 @@ export function registerReportsRoutes(
     }
     return c.json(result.value);
   });
+
+  // financial-diagnosis T12 (S18): GET /weekly-cash-flow buckets
+  // income/expense into Monday–Sunday weeks over the same shared
+  // period resolution. Same optional-dep policy as /export — a shell
+  // wired without it answers 404 here (fail-closed).
+  const weeklyCashFlow = deps.weeklyCashFlow;
+  if (weeklyCashFlow) {
+    app.get("/api/v1/reports/weekly-cash-flow", auth, async (c) => {
+      const query = parsePeriodQuery(c);
+      const { workspace } = authContext(c);
+      const result = await weeklyCashFlow.execute({
+        workspaceId: workspace.workspaceId,
+        currency: query.currency,
+        year: query.year,
+        month: query.month,
+        timezone: workspace.timezone,
+      });
+      if (!result.ok) {
+        throw toHttpError(result.error);
+      }
+      return c.json(result.value);
+    });
+  }
+
+  // financial-diagnosis T17 (S24): GET /monthly-balance-change exposes
+  // the opening/closing balance evidence of the previous complete
+  // calendar month. Same optional-dep policy as /weekly-cash-flow — a
+  // shell wired without it answers 404 here (fail-closed).
+  const monthlyBalanceChange = deps.monthlyBalanceChange;
+  if (monthlyBalanceChange) {
+    app.get("/api/v1/reports/monthly-balance-change", auth, async (c) => {
+      const query = parseBalanceChangeQuery(c);
+      const { workspace } = authContext(c);
+      const result = await monthlyBalanceChange.execute({
+        workspaceId: workspace.workspaceId,
+        currency: query.currency,
+        timezone: workspace.timezone,
+      });
+      if (!result.ok) {
+        throw toHttpError(result.error);
+      }
+      return c.json(result.value);
+    });
+  }
 
   // T10 (S9): GET /export streams the four sections as one attachment.
   // The dep stays optional — a shell wired without it keeps the read

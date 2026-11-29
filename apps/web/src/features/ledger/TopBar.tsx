@@ -46,8 +46,13 @@ interface Props {
   crumbKey?: string;
   pendingCount: number;
   desktop: boolean;
-  onNewMovement: () => void;
-  onOpenManagement: (section: ManagementSection) => void;
+  /**
+   * Operational actions are optional because summary surfaces such as
+   * the executive Panel intentionally delegate operation to Movimientos
+   * (panel-summary T1, S14). Account, theme and language controls stay.
+   */
+  onNewMovement?: () => void;
+  onOpenManagement?: (section: ManagementSection) => void;
 }
 
 /**
@@ -73,7 +78,7 @@ export function TopBar({
 
   const openManagement = (section: ManagementSection) => () => {
     setMenuAnchor(null);
-    onOpenManagement(section);
+    onOpenManagement?.(section);
   };
 
   return (
@@ -138,33 +143,53 @@ export function TopBar({
             label={t("pending.badge", { count: pendingCount })}
           />
         ) : null}
-        <Button
-          variant="contained"
-          onClick={onNewMovement}
-          startIcon={<PlusIcon sx={{ fontSize: 15 }} />}
-          sx={{
-            background:
-              "linear-gradient(135deg, #4c1d95 0%, #7c3aed 55%, #9333ea 100%)",
-            color: "#fff",
-            boxShadow: "0 10px 22px -10px rgb(111 45 244 / 0.55)",
-            "& .btn-txt": { display: { xs: "none", md: "inline" } },
-          }}
-          aria-label={t("topbar.newMovement")}
-        >
-          <Box component="span" className="btn-txt">
-            {t("topbar.newMovement")}
-          </Box>
-        </Button>
-        <Button
-          variant="outlined"
-          onClick={(event) => setMenuAnchor(event.currentTarget)}
-          endIcon={<ChevronDownIcon sx={{ fontSize: 12 }} />}
-          aria-haspopup="menu"
-          aria-expanded={menuAnchor !== null}
-        >
-          {t("topbar.management")}
-        </Button>
-        <Menu
+        {onNewMovement ? (
+          <Button
+            variant="contained"
+            onClick={onNewMovement}
+            startIcon={<PlusIcon sx={{ fontSize: 15 }} />}
+            sx={{
+              background:
+                "linear-gradient(135deg, #4c1d95 0%, #7c3aed 55%, #9333ea 100%)",
+              color: "#fff",
+              boxShadow: "0 10px 22px -10px rgb(111 45 244 / 0.55)",
+              "& .btn-txt": { display: { xs: "none", md: "inline" } },
+            }}
+            aria-label={t("topbar.newMovement")}
+          >
+            <Box component="span" className="btn-txt">
+              {t("topbar.newMovement")}
+            </Box>
+          </Button>
+        ) : null}
+        {/* ledger-ux-improvements T6 (S16): on mobile the full-width
+            Gestión button crowds the topbar and clips the language/theme
+            controls, so it compacts to an icon-only button that keeps the
+            accessible name and opens the same menu. */}
+        {onOpenManagement ? (
+          desktop ? (
+            <Button
+              variant="outlined"
+              onClick={(event) => setMenuAnchor(event.currentTarget)}
+              endIcon={<ChevronDownIcon sx={{ fontSize: 12 }} />}
+              aria-haspopup="menu"
+              aria-expanded={menuAnchor !== null}
+            >
+              {t("topbar.management")}
+            </Button>
+          ) : (
+            <IconButton
+              onClick={(event) => setMenuAnchor(event.currentTarget)}
+              aria-label={t("topbar.management")}
+              aria-haspopup="menu"
+              aria-expanded={menuAnchor !== null}
+              sx={{ border: "1px solid", borderColor: "divider" }}
+            >
+              <GearIcon sx={{ fontSize: 19 }} />
+            </IconButton>
+          )
+        ) : null}
+        {onOpenManagement ? <Menu
           anchorEl={menuAnchor}
           open={menuAnchor !== null}
           onClose={() => setMenuAnchor(null)}
@@ -193,7 +218,7 @@ export function TopBar({
             <GearIcon fontSize="small" sx={{ mr: 1.25 }} />
             {t("management.preferences")}
           </MenuItem>
-        </Menu>
+        </Menu> : null}
         {session ? (
           <>
             <IconButton

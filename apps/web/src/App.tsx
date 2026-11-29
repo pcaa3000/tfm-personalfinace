@@ -5,9 +5,14 @@ import { useTranslation } from "react-i18next";
 
 import { AuthProvider, useAuth } from "./features/auth/auth";
 import { LoginPage } from "./features/auth/LoginPage";
+import { LandingPage } from "./features/landing/LandingPage";
+import { BudgetsPage } from "./features/budgets/BudgetsPage";
+import { DiagnosisPage } from "./features/diagnosis/DiagnosisPage";
 import { LedgerPage } from "./features/ledger/LedgerPage";
+import { PanelPage } from "./features/panel/PanelPage";
 import { ReportsPage } from "./features/reports/ReportsPage";
 import { useAppRoute } from "./features/reports/route";
+import { SavingsPage } from "./features/savings/SavingsPage";
 import { buildAppTheme } from "./theme";
 import { queryClient } from "./query-client";
 import { ThemeModeProvider, useThemeMode } from "./theme-mode";
@@ -24,12 +29,38 @@ function ThemedApp() {
 }
 
 /**
- * reports-monthly T7 (S7): two top-level views behind a hash route —
- * '#/reports' renders the reports page, anything else the ledger.
- * The app has no router dependency; the hash keeps deep-linking free.
+ * reports-monthly T7 (S7) + savings-plan T5: top-level views behind a
+ * hash route — '#/reports' renders reports, '#/ahorro' the savings
+ * plan, anything else the ledger. The app has no router dependency;
+ * the hash keeps deep-linking free.
  */
 function RoutedPage() {
-  return useAppRoute() === "reports" ? <ReportsPage /> : <LedgerPage />;
+  const route = useAppRoute();
+  if (route === "reports") return <ReportsPage />;
+  if (route === "savings") return <SavingsPage />;
+  // annual-budget T6: '#/presupuesto' renders the planning budget.
+  if (route === "budgets") return <BudgetsPage />;
+  // financial-diagnosis T1 (S12): '#/salud' renders the health
+  // dashboard shell.
+  if (route === "diagnosis") return <DiagnosisPage />;
+  // panel-summary T1 (S11): the operational ledger keeps its full
+  // behavior behind '#/movimientos'; '#/' is the executive summary.
+  if (route === "movements") return <LedgerPage />;
+  // landing-page T2 (S2): a signed-in user at '#/login' (or any
+  // unmatched hash) lands in the app — the login form is anonymous-only.
+  return <PanelPage />;
+}
+
+/**
+ * landing-page T2 (S1–S2): an anonymous visitor at '#/' gets the
+ * public landing; '#/login' renders the existing LoginPage the landing
+ * CTA points to; private app routes stay protected — without a session
+ * they present the login instead of any app data.
+ */
+function AnonymousGate() {
+  const route = useAppRoute();
+  if (route === "panel") return <LandingPage />;
+  return <LoginPage />;
 }
 
 /**
@@ -103,7 +134,7 @@ function AuthGate() {
       </Box>
     );
   }
-  return <LoginPage />;
+  return <AnonymousGate />;
 }
 
 export function App() {

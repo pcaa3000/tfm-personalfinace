@@ -12,11 +12,87 @@ export const en: TranslationShape = {
     panel: "Dashboard",
     movements: "Transactions",
     reports: "Reports",
+    savings: "Savings",
+    budget: "Budget",
+    health: "Health",
     ledger: "Ledger",
     management: "Manage",
     mainNav: "Main navigation",
     collapseSidebar: "Collapse sidebar",
     expandSidebar: "Expand sidebar",
+  },
+  panel: {
+    title: "Summary dashboard",
+    subtitle: "Your month at a glance",
+    skipLink: "Skip to dashboard",
+    loading: "Loading summary dashboard",
+    errorBanner: "Some real dashboard data could not be loaded.",
+    currencySelectorLabel: "Panel currency",
+    currencyDefaultBadge: "default",
+    hero: {
+      eyebrow: "Executive month summary",
+      title: "Your month at a glance",
+      lede:
+        "An executive read of your financial health using real current-month data.",
+      insufficientTitle: "There is not enough data to summarize your month.",
+      insufficientBody:
+        "When enough confirmed movements exist, this dashboard will show score, liquidity, alerts and scenarios without inventing figures.",
+      scoreCaption: "Financial health",
+      scoreUnavailable: "Score unavailable",
+      netFlow: "Monthly net flow",
+      liquidity: "Liquidity",
+      liquidityUnit: "months",
+      alertsActive: "Active alerts",
+      unavailable: "Unavailable",
+      currencyScope: "All figures are in {{currency}} · No currency conversion",
+    },
+    attention: {
+      title: "Attention zone",
+      hint: "Prioritized by impact; each one proposes a clear action",
+      emptyTitle: "No active alerts.",
+      emptyBody: "There are no prioritized financial alerts from the available evidence.",
+      reviewHealth: "Review in Health",
+      critical: "Critical",
+      attention: "Attention",
+      opportunity: "Opportunity",
+    },
+    scenarios: {
+      title: "Balance and scenarios",
+      hint: "Current-month actuals plus three statistical 30-day scenarios",
+      tag: "p20–p90",
+      realBalance: "Actual balance",
+      optimal: "Optimal p90",
+      medium: "Medium p50",
+      bad: "Bad p20",
+      disclaimer: "Statistical bands, not certainties.",
+      unavailableTitle: "Projection unavailable.",
+      unavailableBody:
+        "The three complete statistical bands or the current balance are missing; no partial scenarios or invented figures are shown.",
+    },
+    movements: {
+      title: "Latest movements",
+      hint: "A short sample of the most recent ones — the full register lives in Transactions",
+      previewTag: "Preview",
+      empty: "There are no confirmed movements for this currency yet.",
+      error: "The latest movements could not be loaded.",
+      note: "Filtering, editing and recording movements happens in the operational section.",
+      viewAll: "View all movements",
+      income: "Income",
+      expense: "Expense",
+      transfer: "Transfer",
+      uncategorized: "Uncategorized",
+      unknownAccount: "Account unavailable",
+    },
+    plan: {
+      title: "Suggested plan",
+      hint: "Actions ordered by estimated impact this month",
+    },
+    cta: {
+      title: "Want to understand the why behind every figure?",
+      body:
+        "Health is the deep analysis: score by dimension, budget compliance, p20/p50/p90 statistical bands, explained alerts and the complete action plan.",
+      action: "View full diagnosis",
+    },
   },
   topbar: {
     newMovement: "New transaction",
@@ -414,6 +490,47 @@ export const en: TranslationShape = {
     misconfigBody:
       "Missing environment variables VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY. Set them to enable sign-in; in development you can also set VITE_AUTH_BYPASS=true to open the ledger without login.",
   },
+  landing: {
+    title: "Take control of your money",
+    lede:
+      "Track income and expenses, scan receipts with OCR, dictate movements by voice and follow your budgets, savings and financial health — even offline.",
+    cta: "Enter the app",
+    featuresTitle: "Everything you can do",
+    features: {
+      ledger: {
+        title: "Income & expense ledger",
+        body: "Record and review movements across accounts, currencies and categories.",
+      },
+      receipt: {
+        title: "Receipt scanning",
+        body: "Snap a voucher or receipt and confirm the draft the OCR proposes.",
+      },
+      voice: {
+        title: "Voice movements",
+        body: "Dictate a short expense or income and review the draft before confirming.",
+      },
+      offline: {
+        title: "Works offline",
+        body: "The PWA stores your movements offline and syncs them when the connection returns.",
+      },
+      budgets: {
+        title: "Budgets",
+        body: "Plan income and expense entries and compare them with your real month.",
+      },
+      savings: {
+        title: "Savings & goals",
+        body: "Distribute your savings across the six accounts and track your goals.",
+      },
+      reports: {
+        title: "Reports & financial health",
+        body: "Cash flow, expenses by category, insights, scenarios and diagnosis.",
+      },
+      demo: {
+        title: "Demo with sample data",
+        body: "Explore the app with María's data; nothing you change persists.",
+      },
+    },
+  },
   account: {
     menuAria: "Account menu",
     signedInAs: "Signed in as",
@@ -464,6 +581,7 @@ export const en: TranslationShape = {
       transfersIn: "Transfers in",
       transfersOut: "Transfers out",
       netFlow: "Net flow",
+      closingBalance: "Closing balance",
       empty: "No confirmed movements in the period.",
     },
     categories: {
@@ -523,6 +641,590 @@ export const en: TranslationShape = {
       accounts_other: "{{count}} accounts",
       categories_one: "{{count}} category",
       categories_other: "{{count}} categories",
+    },
+  },
+  insights: {
+    forecast: {
+      title: "Balance forecast",
+      horizon: "Horizon",
+      horizonOption: "{{days}} days",
+      probability: "Probability of negative balance",
+      negativeTrajectories:
+        "{{negative}} of {{total}} trajectories touched a negative balance",
+      summaryProbability: "neg. balance prob.",
+      textSummary:
+        "P50 on day {{day}}: {{amount}} · probability of negative balance: {{probability}}",
+      cached: "cached",
+      band: "P20-P90 band",
+      p50: "Median (P50)",
+      chartAria:
+        "Balance forecast chart: P20-P90 band with the median line",
+      empty: "No forecast available for this currency.",
+      table: {
+        date: "Date",
+      },
+    },
+    elasticity: {
+      title: "Category elasticity",
+      summary_one: "{{count}} category · up to {{amount}}/month cut",
+      summary_other: "{{count}} categories · up to {{amount}}/month cut",
+      empty: "No category spending history for this currency.",
+      classification: {
+        rigid: "Rigid",
+        semi_flexible: "Semi-flexible",
+        flexible: "Flexible",
+      },
+      confidence: {
+        degraded: "partial evidence",
+        insufficient: "no evidence",
+      },
+      table: {
+        category: "Category",
+        elasticity: "Elasticity",
+        flexibility: "Flexibility",
+        typical: "Typical month",
+        min: "Minimum month",
+        cut: "Suggested cut",
+        months: "Months",
+      },
+    },
+    // analytics-insights T8 (S8): counterfactual scenario simulator.
+    scenario: {
+      title: "Scenario simulator",
+      intro:
+        "What if…? Project an installment purchase and/or expense cuts against your history.",
+      hint: "Define installments and/or cuts and evaluate the month-by-month impact.",
+      evaluate: "Evaluate scenario",
+      evaluating: "Evaluating…",
+      horizon: "Horizon",
+      horizonOption: "{{months}} months",
+      viable: "Viable",
+      breachSummary: "Breaks the emergency floor in {{month}}",
+      baseline: "Monthly net {{net}} · floor {{floor}}",
+      clamped:
+        "{{label}}: asked −{{requested}} → applied −{{applied}} (ceiling {{ceiling}})",
+      empty: "No projected months.",
+      status: {
+        viable: "Viable",
+        belowFloor: "Below the floor",
+        belowZero: "Negative balance",
+      },
+      plan: {
+        label: "Label",
+        amount: "Amount",
+        installments: "Installments",
+        startMonth: "Start month",
+        defaultLabel: "Purchase",
+      },
+      cut: {
+        category: "Category",
+        percent: "Cut %",
+        months: "Cut months",
+        add: "Add cut",
+        none: "No category",
+        ceilingHint: "suggested ceiling {{amount}}/month",
+        entry: "{{label}} −{{percent}}% × {{months}} months",
+      },
+      table: {
+        month: "Month",
+        balance: "Balance",
+        delta: "Δ",
+        status: "Status",
+        attribution: "Attribution",
+      },
+    },
+  },
+  savings: {
+    title: "Savings plan",
+    subtitle: "Savings distribution across the six accounts",
+    loading: "Loading savings plan…",
+    loadError: "The savings plan could not be loaded.",
+    retry: "Retry",
+    empty: "No savings accounts configured yet.",
+    excluded: "Not covered by the plan's currency: {{names}}.",
+    recommendation: {
+      title: "This month's recommendation",
+      basisReference: "Based on your target %",
+      basisAverage: "Average of the previous {{months}} months",
+    },
+    table: {
+      account: "Account",
+      balance: "Current balance",
+      percent: "Configured %",
+      suggested: "Suggested this month",
+      transferred: "Transferred this month",
+      actions: "Actions",
+    },
+    distribute: {
+      action: "Bulk transfer",
+      title: "Distribute savings",
+      source: "Source account",
+      amount: "Amount",
+      noSources: "No accounts available as source.",
+      amountInvalid: "Enter an amount greater than zero.",
+      cancel: "Cancel",
+      confirm: "Distribute",
+      confirming: "Distributing…",
+    },
+    transfer: {
+      action: "Transfer",
+      title: "Transfer to {{account}}",
+      source: "Source account",
+      amount: "Amount",
+      noSources: "No source accounts available in {{currency}}.",
+      amountInvalid: "Enter an amount greater than zero.",
+      cancel: "Cancel",
+      confirm: "Transfer",
+      confirming: "Transferring…",
+    },
+    config: {
+      action: "Configure",
+      title: "Configure savings plan",
+      targetPercent: "Savings target %",
+      percentInvalid: "Percentages must be numbers between 0 and 100.",
+      sumInvalid:
+        "Percentages must sum 100%. They currently sum {{sum}}%.",
+      cancel: "Cancel",
+      save: "Save",
+      saving: "Saving…",
+    },
+    transferConcept: "Savings — {{account}}",
+    goals: {
+      title: "Savings goals",
+      new: "New goal",
+      empty: "No goals yet. Create one linked to a savings account.",
+      loadError: "The goals could not be loaded.",
+      deadlineLabel: "Deadline: {{date}}",
+      reached: "Goal reached!",
+      edit: "Edit",
+      editNamed: "Edit goal {{name}}",
+      delete: "Delete",
+      deleteNamed: "Delete goal {{name}}",
+      dialog: {
+        titleNew: "New goal",
+        titleEdit: "Edit goal",
+        name: "Name",
+        account: "Savings account",
+        target: "Target amount",
+        deadline: "Deadline (optional)",
+        invalid: "Check the name, account and target amount.",
+        cancel: "Cancel",
+        save: "Save",
+        saving: "Saving…",
+      },
+    },
+  },
+  budgets: {
+    title: "Annual budget",
+    subtitle: "Income, expense, saving and debt planning",
+    loading: "Loading budget…",
+    loadError: "The budget could not be loaded.",
+    retry: "Retry",
+    newEntry: "New entry",
+    empty: "There are no budget entries yet.",
+    summary: {
+      title: "Executive summary",
+      monthly: "Monthly",
+      annual: "Annual",
+      net: "Net flow",
+      deficitWarning:
+        "In {{currency}}, the planned outflow (expenses + saving + debt) exceeds monthly income. This is informational only — you can review the entries whenever you like.",
+    },
+    sections: {
+      income: "Income",
+      expense: "Expenses",
+      saving: "Saving",
+      debt: "Debt",
+      empty: "No entries of this type yet.",
+      subtotal: "Subtotal {{currency}}",
+    },
+    type: {
+      income: "Income",
+      expense: "Expense",
+      saving: "Saving",
+      debt: "Debt",
+    },
+    frequency: {
+      monthly: "Monthly",
+      annual: "Annual",
+    },
+    table: {
+      concept: "Concept",
+      category: "Category",
+      frequency: "Frequency",
+      currency: "Currency",
+      amount: "Amount",
+      notes: "Notes",
+      actions: "Actions",
+    },
+    actions: {
+      edit: "Edit",
+      editNamed: "Edit entry {{concept}}",
+      delete: "Delete",
+      deleteNamed: "Delete entry {{concept}}",
+    },
+    dialog: {
+      titleNew: "New entry",
+      titleEdit: "Edit entry",
+      type: "Type",
+      category: "Category",
+      noCategory: "No category",
+      concept: "Concept",
+      frequency: "Frequency",
+      currency: "Currency",
+      amount: "Amount",
+      notes: "Notes (optional)",
+      invalid: "Check the concept, the currency and the amount.",
+      cancel: "Cancel",
+      save: "Save",
+      saving: "Saving…",
+    },
+    delete: {
+      title: "Delete entry",
+      body: "Delete the entry “{{concept}}”? This action cannot be undone.",
+      cancel: "Cancel",
+      confirm: "Delete",
+      confirming: "Deleting…",
+    },
+    projection: {
+      action: "Generate projection",
+      title: "Review the proposed projection",
+      intro:
+        "Statistical proposal based on your confirmed history of the last {{months}} months in {{currency}}. Review it, adjust the amounts and choose which entries to apply: nothing is created without your confirmation.",
+      loading: "Computing the projection…",
+      loadError: "The projection could not be generated.",
+      retry: "Retry",
+      insufficientData:
+        "There is not enough data yet to propose entries in {{currency}}. As you record and confirm movements over a few months, the projection will be able to compute.",
+      emptyEntries:
+        "No entries were proposed for this window. You can add entries manually whenever you like.",
+      savingsDebtNote:
+        "Saving and debt are not projected: saving movements are transfers between accounts and debt installments are not always detectable. You can add those entries manually.",
+      uncategorizedWarning:
+        "{{ratio}}% of the expenses in the window are uncategorized, so the per-category estimates may be less precise.",
+      shortHistory:
+        "The data window is short, so the confidence of the estimates is low.",
+      groupIncome: "Proposed income",
+      groupExpense: "Proposed expenses",
+      sourceLabel: "Source",
+      confidence: {
+        low: "Low confidence",
+        medium: "Medium confidence",
+        high: "High confidence",
+      },
+      source: {
+        recurring: "Recurring flow",
+        category_average: "Category average",
+      },
+      samples_one: "{{count}} sample",
+      samples_other: "{{count}} samples",
+      overlap:
+        "An entry with this concept already exists: review it to avoid duplicates.",
+      acceptLine: "Include entry {{concept}}",
+      amountLabel: "Amount of {{concept}}",
+      invalidAmount:
+        "Check the amounts of the selected entries: they must be positive numbers.",
+      cancel: "Cancel",
+      apply: "Apply selection",
+      applying: "Applying…",
+    },
+  },
+  diagnosis: {
+    title: "Financial health",
+    subtitle: "Diagnosis, indicators and action plan",
+    skipLink: "Skip to the diagnosis",
+    loading: "Loading diagnosis…",
+    errorBanner:
+      "Some diagnosis data could not be loaded. The view shows only the available information, without inventing figures.",
+    hero: {
+      eyebrow: "Financial diagnosis",
+      narrative: {
+        insufficient: {
+          headline:
+            "There is not enough data yet to diagnose your financial health",
+          lede:
+            "Record and confirm movements in this currency so the score can be computed; in the meantime, this view shows only what is available, without inventing figures.",
+        },
+        risk: {
+          headline:
+            "Your financial health is at risk and calls for immediate action",
+          lede:
+            "The overall score sits in the risk band. The indicators and the action plan show where to act first to protect your liquidity.",
+        },
+        fragile: {
+          headline:
+            "Your financial health is fragile: there is a base, but also gaps",
+          lede:
+            "The overall score sits in the fragile band. Attend to the indicators under watch and follow the action plan to consolidate what already works.",
+        },
+        good: {
+          headline:
+            "Your financial health is good, with room to keep improving",
+          lede:
+            "The overall score sits in the good band. The indicators show what is healthy and what would close the gap toward a solid score.",
+        },
+        solid: {
+          headline: "Your financial health is solid",
+          lede:
+            "The overall score sits in the solid band. Keep the discipline that brought you here and review the opportunities in the action plan.",
+        },
+      },
+      scoreCaption: "Financial health score",
+      scoreNote:
+        "Weighted assessment of liquidity, debt, savings and budget discipline.",
+      scoreTotal: "out of 100",
+      scaleAriaLabel: "Qualitative scale",
+      bands: {
+        risk: "risk",
+        fragile: "fragile",
+        good: "good",
+        solid: "solid",
+      },
+      insufficientScore: "Not enough data to compute the score.",
+      partialScoreNote:
+        "Partial assessment: data is missing for some indicators.",
+      currencyNoteLead: "Per-currency diagnosis:",
+      currencyNoteBody:
+        "this view does not consolidate soles or dollars; each currency is evaluated separately to avoid mixing exchange-rate risk.",
+      currencyControlAriaLabel: "Select the diagnosis currency",
+      factsAriaLabel: "Monetary context of the month",
+      facts: {
+        income: "Income",
+        essential: "Essential spending",
+        variable: "Variable spending",
+      },
+    },
+    indicators: {
+      sectionAriaLabel: "Six financial health indicators",
+      titles: {
+        netFlow: "Net flow",
+        liquidity: "Liquidity",
+        variableExpenses: "Variable expenses",
+        debt: "Indebtedness",
+        savingsRate: "Savings rate",
+        budgetDiscipline: "Budget adherence",
+      },
+      status: {
+        ok: "Healthy",
+        warn: "Watch",
+        bad: "High",
+        unknown: "No data",
+      },
+      notes: {
+        netFlow: "Surplus or deficit of the current month.",
+        liquidity: "Minimum target: 3 months of essential spending covered.",
+        variableExpenses: "Discretionary share of confirmed monthly spending.",
+        debt: "Monthly installments against the prudent limit of 30% of income.",
+        savingsRate: "Observed rate against the 20% target.",
+        budgetDiscipline: "Monthly budget adherence.",
+      },
+      insufficientValue: "—",
+      insufficientNote:
+        "There is not enough data yet to evaluate this indicator.",
+    },
+    projection: {
+      title: "Income, expenses and projected balance",
+      hint: "Bars: weekly income vs. expenses · lines and cards: projected balance, income and expenses",
+      tag: "Illustrative projection",
+      statisticalNote:
+        "Optimal=p90, Medium=p50 and Bad=p20: statistical bands, not certainties.",
+      loadingLabel: "Loading projection…",
+      errorTitle: "The projection could not be loaded.",
+      emptyTitle: "Not enough movements to project the balance.",
+      emptyBody:
+        "When enough confirmed data exists, this view will show the balance and its scenarios.",
+      insufficientScenariosTitle: "Balance projection unavailable",
+      insufficientScenariosBody:
+        "The three complete statistical bands or the current balance are missing; no partial scenarios or invented figures are shown.",
+      insufficientDrivers:
+        "Weekly income and expense series unavailable; no bars are shown to avoid inventing data.",
+      chartAriaLabel:
+        "Weekly income and expenses with a 30-day balance projection",
+      currentBalanceLabel: "Current balance",
+      projectionLabel: "30-day projection",
+      driverChartLabel: "Weekly income vs. expenses",
+      linesLegendLabel: "Lines legend",
+      barsLegendLabel: "Bars legend",
+      realBalanceLabel: "Real balance",
+      incomeLabel: "Income",
+      expenseLabel: "Expenses",
+      netFlowNote:
+        "Net flow stays in the cards; projections are illustrative.",
+      scenarioCardsAriaLabel: "30-day income and expense projection",
+      projectedIncomeLabel: "Projected income",
+      projectedExpenseLabel: "Projected expenses",
+      unavailableLabel: "Unavailable",
+      netFlowLabel: "Flow",
+      finalBalanceLabel: "final balance",
+      statisticalBandNoun: "statistical band",
+      scenarioNames: {
+        optimal: "Optimal",
+        medium: "Medium",
+        bad: "Bad",
+      },
+      horizonLabel: "{{days}} days",
+      chartDescDrivers: "The bars compare weekly income and expenses.",
+      chartDescNoDrivers:
+        "There is no sufficient weekly income and expense series.",
+      chartDescScenarios:
+        "The line starts at the current real balance {{currentBalance}}. From today, three scenarios are projected over 30 days: optimal {{optimal}}, medium {{medium}} and bad {{bad}}.",
+      mobileChartDescPrefix: "Compact version without horizontal scrolling.",
+      currentProbeLabel: "Current balance: {{balance}}",
+      scenarioProbeLabel:
+        "{{date}}, {{scenarioLabel}} scenario ({{sourceBand}}): balance {{balance}}",
+      driverBarLabel: "{{weekLabel}}: {{kindLabel}} {{amount}}",
+      driverBarPartialLabel: "{{weekLabel}} (partial week): {{kindLabel}} {{amount}}",
+    },
+    distribution: {
+      title: "Expense distribution",
+      hint: "Household share by category",
+      emptyTitle: "No expenses recorded in the period.",
+      emptyBody:
+        "When confirmed expenses exist, this view will show how they are split by category.",
+      insufficientTitle: "The expense distribution could not be computed.",
+      insufficientBody:
+        "Real expense-by-category data is missing; no invented percentages or amounts are shown.",
+      totalCaption: "total expenses",
+      barsAriaLabel: "Expense distribution in horizontal bars",
+    },
+    alerts: {
+      title: "Alerts that explain the score",
+      hint: "Each alert shows severity with text and color; expand it to see the detail",
+      emptyTitle: "No alerts in this period.",
+      emptyBody:
+        "No anomalies or at-risk indicators were detected with the available confirmed data.",
+      severity: {
+        critical: "Critical",
+        attention: "Warning",
+        opportunity: "Opportunity",
+      },
+      indicatorLabels: {
+        net_flow_deficit: "Net flow",
+        liquidity_below_safe_floor: "Liquidity",
+        month_closed_worse: "The month closed worse than it started",
+        projected_zero_balance: "Balance projected toward zero",
+      },
+      detail: {
+        default:
+          "Review this movement to understand its impact on your financial health.",
+        net_flow_deficit:
+          "The month's net flow is negative: confirmed expenses exceed income.",
+        liquidity_below_safe_floor:
+          "The liquidity cushion covers less than the target months of essential spending.",
+        spending_spike:
+          "An unusually high expense was detected compared to your usual pace.",
+        duplicate_charge:
+          "Repeated, very similar charges were detected that could be duplicates.",
+        subscription_price_increase:
+          "The amount of this recurring charge increased compared to previous charges.",
+        restaurant_delivery_income_ratio:
+          "Restaurant or delivery spending represents a high share of the period's income.",
+        vehicle_installment_income_ratio:
+          "The vehicle installment represents a high share of income.",
+        month_closed_worse:
+          "The previous complete month closed with a lower balance than it started with.",
+        projected_zero_balance:
+          "The central projection (p50) reaches zero within the projected horizon.",
+      },
+      detailCategory: "Category: {{category}}.",
+      detailRich: {
+        duplicate_charge:
+          "{{occurrences}} identical charges of {{amount}} at {{label}}: the first on {{firstDate}} and the most recent on {{lastDate}}.",
+        duplicate_charge_consolidated:
+          "{{occurrences}} repeated charges at {{label}} grouped into {{clusterCount}} patterns by amount and date.",
+        duplicate_charge_cluster_line_one:
+          "{{amount}}: {{occurrences}} charge between {{firstDate}} and {{lastDate}}.",
+        duplicate_charge_cluster_line_other:
+          "{{amount}}: {{occurrences}} charges between {{firstDate}} and {{lastDate}}.",
+        price_increase_subscription:
+          "Possible subscription: the {{label}} charge rose from {{baseline}} to {{amount}} ({{deltaPercent}} more).",
+        price_increase_recurring_charge:
+          "The recurring charge {{label}} rose from {{baseline}} to {{amount}} ({{deltaPercent}} more).",
+        price_increase_recurring_category_spend:
+          "Recurring spending in the {{category}} category rose from {{baseline}} to {{amount}} ({{deltaPercent}} more).",
+        spending_spike:
+          "An expense of {{amount}} at {{label}} was detected, well above your usual pace of {{baseline}}.",
+        restaurant_delivery_income_ratio:
+          "Spending on {{label}} reached {{combinedTotal}} between {{periodFrom}} and {{periodTo}}: {{ratioPercent}} of the income of {{income}}, above the prudent limit of {{thresholdPercent}}.",
+        restaurant_delivery_category_line_one:
+          "{{label}}: {{total}} in {{occurrences}} charge.",
+        restaurant_delivery_category_line_other:
+          "{{label}}: {{total}} in {{occurrences}} charges.",
+        vehicle_installment_over_attention:
+          "The monthly installment of {{debtName}} ({{installment}}) represents {{ratioPercent}} of the average monthly income of the evaluated period ({{periodFrom}} to {{periodTo}}, total income {{income}}): it exceeds {{attentionThresholdPercent}} of income, the attention limit for a vehicle installment.",
+        vehicle_installment_over_high:
+          "The monthly installment of {{debtName}} ({{installment}}) represents {{ratioPercent}} of the average monthly income of the evaluated period ({{periodFrom}} to {{periodTo}}, total income {{income}}): it exceeds {{highThresholdPercent}} of income, a high-risk level for a vehicle installment.",
+        month_closed_worse:
+          "In the previous complete month, from {{periodFrom}} to {{periodTo}}, the balance moved from {{openingBalance}} to {{closingBalance}}: a difference of {{difference}}. Unlike the current month's net flow, this alert evaluates a month that already closed.",
+        projected_zero_balance_today:
+          "The central projection (p50) already starts from a balance at or below zero on {{date}}. This is the statistical projection basis, not a certainty that your real balance has reached zero.",
+        projected_zero_balance_one:
+          "According to the central projection (p50), the balance would reach zero or below on {{date}}, in {{daysAhead}} day. This is a statistical projection: it does not mean your real balance has reached zero.",
+        projected_zero_balance_other:
+          "According to the central projection (p50), the balance would reach zero or below on {{date}}, in {{daysAhead}} days. This is a statistical projection: it does not mean your real balance has reached zero.",
+      },
+      detailAmount: "Amount: {{amount}}.",
+      detailDate: "Date: {{date}}.",
+    },
+    criticalBanner: {
+      ariaLabel: "Priority critical alert",
+      multipleCount: "{{count}} critical alerts",
+      ctaLabel: "Review alerts",
+    },
+    plan: {
+      title: "Sequenced action plan",
+      hint: "Ordered by highest estimated monthly savings",
+      emptyTitle: "No action plan available.",
+      emptyBody:
+        "There are no specific actions with an estimable monthly saving from the available evidence; the panel stays empty without generic advice.",
+      listAriaLabel: "Action plan steps",
+      stepCountOne: "1 step",
+      stepCountOther: "{{count}} steps",
+      impact: {
+        monthlySavings: "Estimated savings · {{amount}}/month",
+        debtInterest: "Interest avoided · {{amount}} this month",
+      },
+      horizon: {
+        today: "Today",
+        this_week: "This week",
+        this_month: "This month",
+      },
+      cadence: {
+        weekly: "weekly",
+        biweekly: "biweekly",
+        monthly: "monthly",
+        quarterly: "quarterly",
+      },
+      steps: {
+        debtInterest: {
+          title: "Advance {{payment}} toward {{object}}",
+          explanation:
+            "The prioritized extra payment avoids approximately {{amount}} in interest this month; declared annual rate {{rate}}.",
+          actionLabel: "Review debt",
+        },
+        avoidableExpense: {
+          title: "Reduce spending on {{object}}",
+          explanation_one:
+            "The monthly report detected {{total}} in {{count}} discretionary charge for {{object}}. Review which charges you can reduce without touching essential needs.",
+          explanation_other:
+            "The monthly report detected {{total}} in {{count}} discretionary charges for {{object}}. Review which charges you can reduce without touching essential needs.",
+          actionLabel: "Review expenses",
+        },
+        recurringFixedCharge: {
+          title: "Review or cancel {{object}}",
+          explanation:
+            "The typical fixed charge is {{typical}} with {{cadence}} cadence; normalized it equals {{amount}}/month. The evidence only proves recurring charges: review, cancel or renegotiate if appropriate.",
+          actionLabel: "Review charge",
+        },
+        restaurantDeliveryRatio: {
+          title: "Reduce {{object}} back to {{thresholdPercent}} of income",
+          explanation_one:
+            "Combined spending was {{combined}} against income of {{income}} over {{count}} month ({{ratioPercent}}). To return to the threshold, the estimated reduction is {{amount}}/month.",
+          explanation_other:
+            "Combined spending was {{combined}} against income of {{income}} over {{count}} months ({{ratioPercent}}). To return to the threshold, the estimated reduction is {{amount}}/month.",
+          actionLabel: "Review expenses",
+        },
+      },
     },
   },
   errors: {
@@ -591,5 +1293,18 @@ export const en: TranslationShape = {
       "The audio was not processed because voice consent was revoked.",
     WORKSPACE_NO_CHANGES: "There are no changes to save.",
     WORKSPACE_ID_INVALID: "Internal workspace error.",
+    GOAL_NOT_FOUND: "The goal does not exist.",
+    GOAL_ACCOUNT_NOT_FOUND: "The goal's account does not exist.",
+    GOAL_ACCOUNT_NOT_SAVINGS:
+      "The goal must be linked to a savings account.",
+    GOAL_NAME_INVALID: "The goal name is not valid.",
+    GOAL_TARGET_NOT_POSITIVE: "The target amount must be greater than zero.",
+    GOAL_NO_CHANGES: "There are no changes to save.",
+    BUDGET_ENTRY_NOT_FOUND: "The budget entry does not exist.",
+    BUDGET_CONCEPT_INVALID: "The entry concept is not valid.",
+    BUDGET_AMOUNT_NOT_POSITIVE: "The entry amount must be greater than zero.",
+    BUDGET_TYPE_INVALID: "The entry type is not valid.",
+    BUDGET_FREQUENCY_INVALID: "The entry frequency is not valid.",
+    BUDGET_NO_CHANGES: "There are no changes to save.",
   },
 };

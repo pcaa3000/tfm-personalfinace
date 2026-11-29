@@ -1,6 +1,6 @@
 # Requisitos del producto
 
-Este documento define un MVP internacional de finanzas personales —aplicación web y PWA móvil— que convierte entradas manuales, tickets y dictados en transacciones confirmadas y recomendaciones explicables, sin conectarse a entidades bancarias ni mover dinero. La PWA permite registrar movimientos y capturar medios sin conexión mediante una cola local que se sincroniza de forma idempotente al recuperar red.
+Este documento define un MVP internacional de finanzas personales —aplicación web y PWA móvil— que convierte entradas manuales, tickets y dictados en transacciones confirmadas y recomendaciones explicables, sin conectarse a entidades bancarias ni mover dinero. La PWA permite registrar movimientos manuales sin conexión mediante una cola local que se sincroniza de forma idempotente al recuperar red; la captura offline de medios (imagen/audio) queda planificada post-MVP — en la implementación actual la captura exige conexión.
 
 ## Resumen ejecutivo
 
@@ -24,13 +24,13 @@ El flujo central es único: **capturar, proponer, revisar, confirmar y analizar*
 
 ### Incluido en el MVP
 
-- Registro y autenticación mediante un proveedor de identidad, con usuario y contraseña, proveedores sociales (Google, Facebook u otros configurados) y passkeys.
+- Registro y autenticación mediante un proveedor de identidad, con usuario y contraseña y proveedores sociales (Google, Facebook u otros configurados). Las passkeys quedan planificadas para post-MVP.
 - Un workspace financiero personal por usuario registrado.
 - Preferencias de idioma, zona horaria y moneda en el workspace.
 - Ingresos y gastos manuales.
 - Tickets capturados con cámara o seleccionados desde almacenamiento.
 - Dictados cortos desde micrófono.
-- Cola local de la PWA para registrar movimientos manuales y capturar imágenes o audios sin conexión, con sincronización idempotente al recuperar red.
+- Cola local de la PWA para registrar movimientos manuales sin conexión, con sincronización idempotente al recuperar red; la captura offline de imágenes o audios queda planificada post-MVP.
 - Procesamiento asíncrono de OCR y voz.
 - Conservación de tickets y audios con un máximo fijo de 30 días desde la captura y borrado anticipado por la persona.
 - Revisión obligatoria de datos inferidos.
@@ -52,7 +52,7 @@ El flujo central es único: **capturar, proponer, revisar, confirmar y analizar*
 - Crédito, inversión, compraventa de activos o cálculo fiscal.
 - Presupuestos familiares compartidos y permisos multiusuario.
 - Múltiples workspaces por usuario, membresías, invitaciones o transferencia de propiedad.
-- Procesamiento de medios demo mediante Azure o cualquier proveedor de pago.
+- Procesamiento de medios demo mediante un proveedor real de OCR/voz.
 - Reinicio manual del dataset dentro de una sesión demo vigente.
 - Persistencia de cambios del modo demo fuera de la sesión activa.
 - Edición o anulación de transacciones existentes mientras no hay conexión; la cola local solo admite nuevos registros y capturas.
@@ -71,7 +71,7 @@ El flujo central es único: **capturar, proponer, revisar, confirmar y analizar*
 | Aplicación web | Captura entradas, presenta estados, solicita confirmación y muestra reportes accesibles |
 | API de negocio | Ejecuta casos de uso, aplica autorización y conserva el estado canónico |
 | Worker | Procesa de forma asíncrona archivos, OCR, voz, trabajos encolados y agregados |
-| Proveedor de identidad | Autentica, recupera cuentas y ofrece segundo factor o passkeys |
+| Proveedor de identidad | Autentica, recupera cuentas y ofrece segundo factor; las passkeys son una capacidad planificada post-MVP |
 | Proveedor OCR | Extrae campos y confianza de imágenes o documentos de tickets |
 | Proveedor de voz | Convierte audio en texto y, cuando exista, informa idioma y confianza |
 | Operación técnica | Observa salud, costes y errores sin acceso ordinario al contenido financiero |
@@ -141,7 +141,7 @@ Si la PWA está sin conexión, el registro confirmado por la persona entra en la
 
 1. La persona toma una fotografía o selecciona un archivo.
 2. La aplicación valida tamaño, formato y permiso de uso.
-3. El activo se almacena en cuarentena y se crea un trabajo trazable. Sin conexión, la imagen queda en la cola local y los pasos 3 a 7 se ejecutan al sincronizar.
+3. El activo se almacena en cuarentena y se crea un trabajo trazable. La captura exige conexión en la implementación actual; el encolado offline de la imagen —con los pasos 3 a 7 ejecutándose al sincronizar— queda planificado post-MVP.
 4. El worker solicita la extracción OCR y normaliza su respuesta.
 5. La web muestra comercio, fecha, moneda, total, impuestos, partidas y confianza cuando existan.
 6. La persona corrige o completa los campos y confirma.
@@ -179,11 +179,11 @@ Si la PWA está sin conexión, el registro confirmado por la persona entra en la
 
 | ID | Requisito |
 |---|---|
-| RF-001 | La persona debe poder registrarse, autenticarse, cerrar sesión y recuperar acceso mediante OpenID Connect, incluyendo usuario y contraseña, proveedores sociales (Google, Facebook u otros habilitados) y passkeys |
+| RF-001 | La persona debe poder registrarse, autenticarse, cerrar sesión y recuperar acceso mediante OpenID Connect, incluyendo usuario y contraseña y proveedores sociales (Google, Facebook u otros habilitados); las passkeys quedan planificadas post-MVP |
 | RF-002 | La API debe restringir cada operación al workspace resuelto desde la identidad o sesión autenticada |
 | RF-003 | El workspace debe conservar idioma, zona horaria y moneda predeterminada de nuevas transacciones |
 | RF-004 | La persona debe poder cambiar las preferencias de su workspace sin alterar moneda, zona ni fecha histórica de transacciones existentes |
-| RF-005 | La gestión de credenciales, segundo factor y passkeys debe pertenecer al proveedor de identidad, no a la aplicación de negocio |
+| RF-005 | La gestión de credenciales y segundo factor debe pertenecer al proveedor de identidad, no a la aplicación de negocio; si se incorporan passkeys post-MVP también serán responsabilidad del proveedor |
 | RF-006 | El primer acceso de una identidad personal debe crear exactamente un workspace personal y los accesos siguientes deben recuperar el mismo |
 | RF-007 | Todo recurso financiero o derivado debe pertenecer a un workspace explícito e inmutable |
 | RF-008 | El contexto de workspace debe ser construido por la API; un identificador enviado por cliente no concede pertenencia ni acceso |
@@ -294,7 +294,7 @@ Si la PWA está sin conexión, el registro confirmado por la persona entra en la
 | RF-083 | Las modificaciones realizadas durante la sesión demo no deben persistir: se descartan al cerrar sesión, cerrar la aplicación/pestaña o tras 10 minutos de inactividad |
 | RF-084 | Logout, cierre de la aplicación o expiración por inactividad deben revocar el workspace inmediatamente e iniciar limpieza idempotente; el siguiente login debe cargar la semilla original en otro workspace |
 | RF-085 | Dos sesiones demo concurrentes con el mismo `subject` deben mantener datos, objetos, cachés, jobs y proyecciones separados |
-| RF-086 | Cámara, archivos y micrófono demo deben permanecer en el navegador; el backend solo recibe un escenario sintético y no llama a Azure |
+| RF-086 | Cámara, archivos y micrófono demo deben permanecer en el navegador; el backend solo recibe un escenario sintético y no llama a un proveedor real de OCR/voz |
 | RF-087 | Toda extracción, error o confianza demo debe marcarse como simulada y nunca atribuirse al contenido real capturado |
 | RF-088 | En modo demo, la cola local y el almacenamiento offline deben vaciarse al terminar la sesión y nunca conservar cambios de una sesión anterior |
 
@@ -302,11 +302,11 @@ Si la PWA está sin conexión, el registro confirmado por la persona entra en la
 
 | ID | Requisito |
 |---|---|
-| RF-090 | La persona debe poder declarar un presupuesto de gasto por categoría, moneda y período (mensual del workspace) |
-| RF-091 | El presupuesto debe mostrar importe asignado, gasto ejecutado confirmado, porcentaje consumido y restante disponible |
-| RF-092 | La persona debe poder ajustar o eliminar un presupuesto; cada cambio crea una versión y no altera el histórico ya informado |
-| RF-093 | El sistema debe señalar cuando la ejecución supera un umbral configurable (por ejemplo 80%) o el 100% del presupuesto, con lenguaje informativo y sin culpabilizar |
-| RF-094 | Los presupuestos deben incluirse en reportes y exportaciones, y una revisión de transacción debe actualizar la ejecución afectada |
+| RF-090 | La persona debe poder declarar partidas de presupuesto anual de planificación con tipo (ingreso/gasto/ahorro/deuda), categoría opcional, concepto, frecuencia (mensual/anual), moneda, monto y observaciones |
+| RF-091 | El presupuesto debe mostrarse en cuadros agrupados por tipo; los cuadros de ahorro y deuda no se muestran cuando no tienen partidas |
+| RF-092 | El sistema debe presentar un resumen de ingresos/gastos/ahorro/deuda normalizado a frecuencia mensual y anual, totalizado por moneda sin mezclar monedas distintas |
+| RF-093 | (Post-MVP) La capa de ejecución debe comparar lo presupuestado contra transacciones confirmadas y señalar umbrales con lenguaje informativo y sin culpabilizar |
+| RF-094 | (Post-MVP) La ejecución presupuestaria debe incluirse en reportes/exportaciones y alimentar el indicador de disciplina presupuestaria del diagnóstico; una revisión de transacción debe actualizar la ejecución afectada |
 
 ### Monedas del workspace
 
@@ -327,12 +327,14 @@ Si la PWA está sin conexión, el registro confirmado por la persona entra en la
 
 | ID | Requisito |
 |---|---|
-| RF-100 | La PWA debe permitir crear registros manuales y capturar imágenes o audios sin conexión, conservándolos en una cola local visible para la persona |
+| RF-100 | La PWA debe permitir crear registros manuales sin conexión, conservándolos en una cola local visible para la persona; la captura offline de imágenes o audios queda planificada post-MVP (en la implementación actual el upload exige conexión) |
 | RF-101 | Cada ítem encolado debe portar una clave de idempotencia generada en el cliente para impedir duplicados ante reintentos o reconexiones |
 | RF-102 | Al recuperar conexión, la cola debe sincronizarse en orden de captura con reintentos acotados; un ítem sincronizado abandona la cola local |
-| RF-103 | Las capturas encoladas inician su procesamiento de OCR o voz solo después de sincronizarse y siguen el mismo flujo de revisión que una captura en línea |
+| RF-103 | Las capturas encoladas inician su procesamiento de OCR o voz solo después de sincronizarse y siguen el mismo flujo de revisión que una captura en línea; aplica al encolado offline de medios planificado post-MVP |
 | RF-104 | Los ítems `pendientes de sincronización` deben ser visibles como tales y no participar en reportes, presupuestos ni recomendaciones hasta su confirmación en servidor |
 | RF-105 | El almacenamiento local debe vaciarse al cerrar sesión y, en modo demo, al terminar la sesión por cualquier vía |
+
+> Nota de estado: el encolado offline de registros manuales está implementado; el encolado offline de capturas de imagen/audio es un objetivo planificado post-MVP — en la implementación actual la captura exige conexión (ver `docs/06-roadmap-validacion.md`, fases 2 y 3).
 
 ## Reglas de negocio transversales
 
@@ -414,12 +416,12 @@ Si la PWA está sin conexión, el registro confirmado por la persona entra en la
 | CA-016 | Un medio capturado conserva su expiración de 30 días; la persona puede eliminarlo antes sin perder la transacción confirmada |
 | CA-017 | Dos logins demo concurrentes con las mismas credenciales reciben workspaces y modificaciones independientes |
 | CA-018 | Recargar conserva la sesión demo; logout, cierre de la aplicación o 10 minutos de inactividad descartan los cambios y el siguiente login restaura la semilla original |
-| CA-019 | Cámara/micrófono demo no generan una subida real ni llamada Azure y todo resultado se muestra como simulado |
+| CA-019 | Cámara/micrófono demo no generan una subida real ni llamada a un proveedor real de OCR/voz, y todo resultado se muestra como simulado |
 | CA-020 | Un gasto registrado sin conexión queda `pendiente de sincronización`, no altera reportes y, al recuperar red, se confirma una sola vez aunque la sincronización se reintente |
-| CA-021 | Una imagen o audio capturado sin conexión permanece en la cola local y al sincronizar sigue el flujo normal de procesamiento y revisión |
+| CA-021 | Una imagen o audio capturado sin conexión permanece en la cola local y al sincronizar sigue el flujo normal de procesamiento y revisión; el encolado offline de medios queda como criterio planificado post-MVP — hoy la captura exige conexión |
 | CA-022 | La exportación produce archivos `.csv` y `.xlsx` con monedas, zonas horarias y estados inequívocos |
 | CA-023 | Un presupuesto por categoría muestra ejecución confirmada, alerta al superar el umbral configurado y admite ajuste versionado sin reescribir el histórico |
-| CA-024 | La autenticación admite usuario/contraseña, al menos un proveedor social (Google o Facebook) y passkey, resolviendo siempre el mismo workspace personal |
+| CA-024 | La autenticación admite usuario/contraseña y al menos un proveedor social (Google o Facebook), resolviendo siempre el mismo workspace personal; passkey queda como criterio planificado post-MVP |
 | CA-025 | Una transferencia entre dos cuentas de la misma moneda se registra una sola vez, descuenta el saldo de origen, aumenta el de destino y no altera los ingresos ni los gastos del balance general de la moneda |
 | CA-026 | Una moneda en uso por una cuenta o transacción, la moneda por defecto o la última activa no puede archivarse; una cuenta nueva solo admite monedas activas del workspace y un código inexistente en la tabla ISO se rechaza al crearla |
 

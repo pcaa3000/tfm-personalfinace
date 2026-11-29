@@ -97,7 +97,7 @@ Entregar el núcleo financiero sin depender de OCR o voz.
 
 ### Unidades de trabajo
 
-1. Integrar OIDC mediante Supabase Auth: usuario/contraseña, al menos un proveedor social (Google o Facebook) y passkey; validación de tokens y aprovisionamiento por issuer–subject.
+1. Integrar OIDC mediante Supabase Auth: usuario/contraseña y al menos un proveedor social (Google o Facebook); validación de tokens y aprovisionamiento por issuer–subject. La integración de passkey queda planificada post-MVP.
 2. Crear workspace con idioma, zona horaria y moneda predeterminada.
 3. Crear el catálogo inicial de categorías (Hogar, Comida, Transporte, Salud, Sueldo, etc.) y categorías personalizadas.
 4. Registrar ingresos y gastos manuales con dinero exacto y fecha de negocio.
@@ -125,7 +125,7 @@ Entregar el núcleo financiero sin depender de OCR o voz.
 - Integración real con PostgreSQL.
 - Contratos HTTP y cliente web.
 - Pruebas de dos workspaces intentando acceder al mismo ID.
-- Login por usuario/contraseña, proveedor social y passkey resolviendo el mismo workspace.
+- Login por usuario/contraseña y proveedor social resolviendo el mismo workspace; la validación de login con passkey queda planificada post-MVP.
 - Registro manual creado sin conexión, encolado y sincronizado una sola vez.
 - Navegación completa por teclado y lector de pantalla en alta manual.
 - Casos con EUR, USD, JPY y BHD para escala y presentación.
@@ -486,7 +486,7 @@ Las credenciales y cuotas son distintas por entorno. Nunca se restaura producci�
 | CA-021 | 2 y 3 | Medio encolado offline procesado al sincronizar |
 | CA-022 | 6 | Archivos `.csv` y `.xlsx` verificados |
 | CA-023 | 4 | Presupuesto con ejecución, umbral y ajuste versionado |
-| CA-024 | 1 | Login por contraseña, social y passkey al mismo workspace |
+| CA-024 | 1 | Login por contraseña y social al mismo workspace; passkey planificada post-MVP |
 
 ## Puertas de publicación
 

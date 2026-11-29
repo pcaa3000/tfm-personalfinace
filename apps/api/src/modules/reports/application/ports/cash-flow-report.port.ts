@@ -17,6 +17,18 @@ export interface CashFlowAccountTotals {
 }
 
 /**
+ * Closing balance of one account at the end of the resolved report
+ * period (reports-monthly T17, S16): the account's initial balance
+ * plus every confirmed, non-voided movement through `to` inclusive —
+ * income − expense + transfers in − transfers out, with no lower date
+ * bound so pre-period movements participate.
+ */
+export interface AccountClosingBalance {
+  readonly accountId: string;
+  readonly closingBalanceMinor: bigint;
+}
+
+/**
  * Read port for the cash-flow report: confirmed, non-voided ledger rows
  * in `currency` whose `businessDate` lies inside the inclusive
  * [from, to] window, grouped by account. Transfers contribute only to
@@ -30,6 +42,16 @@ export interface CashFlowReportQueryPort {
     from: string,
     to: string,
   ): Promise<CashFlowAccountTotals[]>;
+  /**
+   * Per-account closing balances through `to` inclusive (S16). Covers
+   * only real accounts of the workspace in `currency` — the unassigned
+   * group never appears here.
+   */
+  closingBalancesPerAccount(
+    workspaceId: WorkspaceId,
+    currency: string,
+    to: string,
+  ): Promise<AccountClosingBalance[]>;
 }
 
 export const CASH_FLOW_REPORT_QUERY = Symbol("CASH_FLOW_REPORT_QUERY");

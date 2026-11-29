@@ -56,12 +56,34 @@ import { DrizzleCashFlowReportAdapter } from "../modules/reports/infrastructure/
 import { DrizzleExpensesByCategoryReportAdapter } from "../modules/reports/infrastructure/drizzle-expenses-by-category-report.adapter.js";
 import { DrizzleAvoidableExpensesReportAdapter } from "../modules/reports/infrastructure/drizzle-avoidable-expenses-report.adapter.js";
 import { DrizzleMonthlySavingsReportAdapter } from "../modules/reports/infrastructure/drizzle-monthly-savings-report.adapter.js";
+import { DrizzleWeeklyCashFlowReportAdapter } from "../modules/reports/infrastructure/drizzle-weekly-cash-flow-report.adapter.js";
+import { DrizzleRecurringFlowsQueryAdapter } from "../modules/insights/infrastructure/drizzle-recurring-flows-query.adapter.js";
+import { DrizzleForecastSnapshotRepository } from "../modules/insights/infrastructure/drizzle-forecast-snapshot.repository.js";
+import { DrizzleLedgerHeadAdapter } from "../modules/insights/infrastructure/drizzle-ledger-head.adapter.js";
+import { GetRecurringFlowsUseCase } from "../modules/insights/application/get-recurring-flows.use-case.js";
+import { GetForecastUseCase } from "../modules/insights/application/get-forecast.use-case.js";
+import { GetAnomaliesUseCase } from "../modules/insights/application/get-anomalies.use-case.js";
+import { GetForecastExplanationUseCase } from "../modules/insights/application/get-forecast-explanation.use-case.js";
+import { CreateDebtUseCase } from "../modules/insights/application/create-debt.use-case.js";
+import { UpdateDebtUseCase } from "../modules/insights/application/update-debt.use-case.js";
+import { ListDebtsUseCase } from "../modules/insights/application/list-debts.use-case.js";
+import { DeleteDebtUseCase } from "../modules/insights/application/delete-debt.use-case.js";
+import { GetOptimizationUseCase } from "../modules/insights/application/get-optimization.use-case.js";
+import { GetElasticityUseCase } from "../modules/insights/application/get-elasticity.use-case.js";
+import { EvaluateScenarioUseCase } from "../modules/insights/application/evaluate-scenario.use-case.js";
+import { DrizzleCategoryMonthlyTotalsAdapter } from "../modules/insights/infrastructure/drizzle-category-monthly-totals.adapter.js";
+import { DrizzleDebtRepository } from "../modules/insights/infrastructure/drizzle-debt.repository.js";
+import { GeminiInsightNarratorAdapter } from "../modules/insights/infrastructure/gemini-insight-narrator.adapter.js";
+import type { InsightNarratorPort } from "../modules/insights/application/ports/insight-narrator.port.js";
 import { ClosePeriodUseCase } from "../modules/reports/application/close-period.use-case.js";
 import { ListPeriodClosesUseCase } from "../modules/reports/application/list-period-closes.use-case.js";
 import { GetCashFlowReportUseCase } from "../modules/reports/application/get-cash-flow-report.use-case.js";
 import { GetExpensesByCategoryUseCase } from "../modules/reports/application/get-expenses-by-category.use-case.js";
 import { GetAvoidableExpensesUseCase } from "../modules/reports/application/get-avoidable-expenses.use-case.js";
 import { GetMonthlySavingsUseCase } from "../modules/reports/application/get-monthly-savings.use-case.js";
+import { GetWeeklyCashFlowUseCase } from "../modules/reports/application/get-weekly-cash-flow.use-case.js";
+import { GetMonthlyBalanceChangeUseCase } from "../modules/reports/application/get-monthly-balance-change.use-case.js";
+import { DrizzleMonthlyBalanceChangeReportAdapter } from "../modules/reports/infrastructure/drizzle-monthly-balance-change-report.adapter.js";
 import { ExportMonthlyReportUseCase } from "../modules/reports/application/export-monthly-report.use-case.js";
 import { ExcelJsReportExportAdapter } from "../modules/reports/infrastructure/exceljs-report-export.adapter.js";
 import { DrizzleReceiptScanRepository } from "../modules/receipts/infrastructure/drizzle-receipt-scan.repository.js";
@@ -108,6 +130,35 @@ import {
   handleVoiceDraft,
   type VoiceDraftJobDeps,
 } from "../jobs/voice-draft.js";
+import { DrizzleSavingsPlanRepository } from "../modules/savings/infrastructure/drizzle-savings-plan.repository.js";
+import { DrizzleSavingsActivityAdapter } from "../modules/savings/infrastructure/drizzle-savings-activity.adapter.js";
+import { DrizzleGoalRepository } from "../modules/savings/infrastructure/drizzle-goal.repository.js";
+import { EnsureSavingsPlanUseCase } from "../modules/savings/application/ensure-savings-plan.use-case.js";
+import { GetSavingsSummaryUseCase } from "../modules/savings/application/get-savings-summary.use-case.js";
+import { UpdateSavingsPlanUseCase } from "../modules/savings/application/update-savings-plan.use-case.js";
+import { DistributeSavingsUseCase } from "../modules/savings/application/distribute-savings.use-case.js";
+import { CreateGoalUseCase } from "../modules/savings/application/create-goal.use-case.js";
+import { ListGoalsUseCase } from "../modules/savings/application/list-goals.use-case.js";
+import { UpdateGoalUseCase } from "../modules/savings/application/update-goal.use-case.js";
+import { DeleteGoalUseCase } from "../modules/savings/application/delete-goal.use-case.js";
+import { DrizzleBudgetEntryRepository } from "../modules/budgets/infrastructure/drizzle-budget-entry.repository.js";
+import { CreateBudgetEntryUseCase } from "../modules/budgets/application/create-entry.use-case.js";
+import { ListBudgetEntriesUseCase } from "../modules/budgets/application/list-entries.use-case.js";
+import { UpdateBudgetEntryUseCase } from "../modules/budgets/application/update-entry.use-case.js";
+import { DeleteBudgetEntryUseCase } from "../modules/budgets/application/delete-entry.use-case.js";
+import { GetBudgetSummaryUseCase } from "../modules/budgets/application/get-summary.use-case.js";
+import { GetBudgetProjectionUseCase } from "../modules/budgets/application/get-projection.use-case.js";
+import type { SavingsTransferRunnerPort } from "../modules/savings/application/ports/savings-transfer-runner.port.js";
+import {
+  DomainError,
+  err,
+  ok,
+  type Result,
+} from "../modules/shared-kernel/index.js";
+import type {
+  RecordManualTransactionCommand,
+  TransactionView,
+} from "../modules/ledger/index.js";
 import { UploadVoiceNoteUseCase } from "../modules/voices/application/upload-voice-note.use-case.js";
 import { GetVoiceNoteUseCase } from "../modules/voices/application/get-voice-note.use-case.js";
 import { GetVoiceFileUseCase } from "../modules/voices/application/get-voice-file.use-case.js";
@@ -211,6 +262,25 @@ export interface AppEnv {
     readonly maxBytes: number;
     readonly draftDispatcher: VoiceDraftDispatcherEnv;
   };
+  /**
+   * analytics-insights T5 (S5): the forecast explanation layer. Unlike
+   * the voice/receipt pipelines the LLM is OPTIONAL here — without
+   * GEMINI_API_KEY the endpoint still answers via the deterministic
+   * template fallback, so no env var is ever required for this.
+   */
+  readonly insights?: {
+    /** Present when GEMINI_API_KEY is set — enables the LLM narrator. */
+    readonly gemini?: {
+      readonly apiKey: string;
+      readonly model: string;
+    };
+    /**
+     * Test seam: specs inject a fake InsightNarratorPort instead of
+     * the real Gemini adapter. Unset → Gemini adapter when `gemini`
+     * config exists, otherwise the template-only path.
+     */
+    readonly narrator?: InsightNarratorPort;
+  };
 }
 
 export interface BuiltApp {
@@ -305,6 +375,99 @@ export function buildApp(env: AppEnv): BuiltApp {
   );
   const createCategory = new CreateCategoryUseCase(categories, ids);
 
+  // analytics-insights T2+T4+T5: shared instances — the forecast use
+  // case (S2+S3) feeds the explanation orchestrator verbatim, the
+  // anomalies use case (S4) enriches the narrative input, and the
+  // narrator port (S5) is the Gemini adapter when a key exists,
+  // otherwise the use case's template fallback carries the endpoint.
+  const forecast = new GetForecastUseCase(
+    new DrizzleRecurringFlowsQueryAdapter(db),
+    new DrizzleBalanceAdapter(db),
+    new DrizzleLedgerHeadAdapter(db),
+    new DrizzleForecastSnapshotRepository(db),
+    fileHasher,
+    clock,
+  );
+  // analytics-insights T6 (S6): the declared-debt registry — hoisted
+  // above the anomaly surface because financial-diagnosis T16 (S23)
+  // feeds it to the vehicle-installment burden detector.
+  const debtsRepository = new DrizzleDebtRepository(db);
+  const anomalies = new GetAnomaliesUseCase(
+    new DrizzleRecurringFlowsQueryAdapter(db),
+    clock,
+    debtsRepository,
+  );
+  // analytics-insights T1 (S1): shared with the T6 optimizer (the
+  // radar's fixed-expense groups feed the emergency-floor target).
+  const recurringFlows = new GetRecurringFlowsUseCase(
+    new DrizzleRecurringFlowsQueryAdapter(db),
+    clock,
+  );
+  const insightNarrator: InsightNarratorPort | null =
+    env.insights?.narrator ??
+    (env.insights?.gemini
+      ? new GeminiInsightNarratorAdapter(env.insights.gemini)
+      : null);
+
+  // savings-plan-accounts T1–T4 (S1–S6): plan persistence + activity
+  // reads + the three use cases. The distribution runner executes the
+  // real RecordManualTransactionUseCase inside ONE db transaction
+  // (tx-scoped repositories) so the N transfer legs commit or roll
+  // back together — every ledger invariant is reused, none re-implemented.
+  const savingsPlans = new DrizzleSavingsPlanRepository(db);
+  const savingsActivity = new DrizzleSavingsActivityAdapter(db);
+  const savingsGoals = new DrizzleGoalRepository(db);
+  // annual-budget T5 (S1/S6): planning budget entries persistence.
+  const budgetEntries = new DrizzleBudgetEntryRepository(db);
+  // analytics-insights T7+T8 (S7+S8): the elasticity use case is
+  // shared between the read endpoint and the scenario engine's
+  // cut-ceiling clamp.
+  const elasticityUseCase = new GetElasticityUseCase(
+    new DrizzleCategoryMonthlyTotalsAdapter(db),
+    clock,
+  );
+  const listAccounts = new ListAccountsUseCase(accounts);
+  const createAccount = new CreateAccountUseCase(accounts, currencies, ids);
+  const ensureSavingsPlan = new EnsureSavingsPlanUseCase(
+    savingsPlans,
+    listAccounts,
+    createAccount,
+    ids,
+  );
+  const savingsTransferRunner: SavingsTransferRunnerPort = {
+    async run(
+      commands: readonly RecordManualTransactionCommand[],
+    ): Promise<Result<TransactionView[], DomainError>> {
+      try {
+        return await db.transaction(async (tx) => {
+          const recordInTx = new RecordManualTransactionUseCase(
+            new DrizzleTransactionRepository(tx),
+            new DrizzleAccountRepository(tx),
+            new DrizzleCategoryValidationAdapter(tx),
+            clock,
+            ids,
+          );
+          const views: TransactionView[] = [];
+          for (const command of commands) {
+            const result = await recordInTx.execute(command);
+            if (!result.ok) {
+              // Throwing inside the tx rolls back every leg already
+              // saved — atomic distribution (S6).
+              throw result.error;
+            }
+            views.push(result.value);
+          }
+          return ok(views);
+        });
+      } catch (error) {
+        if (error instanceof DomainError) {
+          return err(error);
+        }
+        throw error;
+      }
+    },
+  };
+
   // reports-monthly T3–T6 (S1–S4): one instance per report use case,
   // shared by the JSON endpoints and the T10 export orchestrator.
   const cashFlowReport = new GetCashFlowReportUseCase(
@@ -325,6 +488,21 @@ export function buildApp(env: AppEnv): BuiltApp {
   const monthlySavings = new GetMonthlySavingsUseCase(
     periodCloses,
     new DrizzleMonthlySavingsReportAdapter(db),
+    clock,
+  );
+  // financial-diagnosis T12 (S18): weekly cash flow over the same
+  // shared period resolution and confirmed-transaction universe.
+  const weeklyCashFlow = new GetWeeklyCashFlowUseCase(
+    periodCloses,
+    new DrizzleWeeklyCashFlowReportAdapter(db),
+    clock,
+  );
+  // financial-diagnosis T17 (S24): opening/closing balance evidence of
+  // the previous complete month over the same shared period resolution
+  // and the authoritative balance semantics.
+  const monthlyBalanceChange = new GetMonthlyBalanceChangeUseCase(
+    periodCloses,
+    new DrizzleMonthlyBalanceChangeReportAdapter(db),
     clock,
   );
 
@@ -374,8 +552,8 @@ export function buildApp(env: AppEnv): BuiltApp {
     // balance aggregate (GET /api/v1/balance)
     getBalance: new GetWorkspaceBalanceUseCase(new DrizzleBalanceAdapter(db)),
     // accounts
-    createAccount: new CreateAccountUseCase(accounts, currencies, ids),
-    listAccounts: new ListAccountsUseCase(accounts),
+    createAccount,
+    listAccounts,
     reviseAccount: new ReviseAccountUseCase(accounts),
     archiveAccount: new ArchiveAccountUseCase(accounts),
     // categories
@@ -409,6 +587,118 @@ export function buildApp(env: AppEnv): BuiltApp {
     // period resolution.
     avoidableExpenses,
     monthlySavings,
+    weeklyCashFlow,
+    monthlyBalanceChange,
+    // savings-plan-accounts T2–T4 (S3–S6): summary, plan update and
+    // the atomic mass distribution.
+    getSavingsSummary: new GetSavingsSummaryUseCase(
+      ensureSavingsPlan,
+      savingsActivity,
+      clock,
+    ),
+    updateSavingsPlan: new UpdateSavingsPlanUseCase(
+      ensureSavingsPlan,
+      savingsPlans,
+    ),
+    distributeSavings: new DistributeSavingsUseCase(
+      ensureSavingsPlan,
+      listAccounts,
+      savingsTransferRunner,
+      clock,
+      ids,
+    ),
+    // analytics-insights T9 (S6): goal CRUD anchored to the savings
+    // accounts — the same lister port enforces the kind="savings"
+    // invariant on every mutation path, the shared activity adapter
+    // projects progress = account balance vs target.
+    listGoals: new ListGoalsUseCase(
+      savingsGoals,
+      listAccounts,
+      savingsActivity,
+    ),
+    createGoal: new CreateGoalUseCase(
+      savingsGoals,
+      listAccounts,
+      savingsActivity,
+      ids,
+    ),
+    updateGoal: new UpdateGoalUseCase(
+      savingsGoals,
+      listAccounts,
+      savingsActivity,
+    ),
+    deleteGoal: new DeleteGoalUseCase(savingsGoals),
+    // annual-budget T5 (S1/S3/S6): planning budget entries CRUD + the
+    // per-currency normalized summary — workspace-scoped like every
+    // read (INV-PRB-05), decimal strings on the wire (INV-DIN-03).
+    listBudgetEntries: new ListBudgetEntriesUseCase(budgetEntries),
+    createBudgetEntry: new CreateBudgetEntryUseCase(budgetEntries, ids),
+    updateBudgetEntry: new UpdateBudgetEntryUseCase(budgetEntries),
+    deleteBudgetEntry: new DeleteBudgetEntryUseCase(budgetEntries),
+    getBudgetSummary: new GetBudgetSummaryUseCase(budgetEntries),
+    // projected-budget T3 (S2/S7): statistical projection proposal —
+    // composes the insights detection machinery through the narrow
+    // budgets ports, satisfied here by the same drizzle adapters the
+    // insights module uses (read-only, split-aware where it matters).
+    getBudgetProjection: new GetBudgetProjectionUseCase(
+      new DrizzleRecurringFlowsQueryAdapter(db),
+      new DrizzleCategoryMonthlyTotalsAdapter(db),
+      clock,
+    ),
+    // analytics-insights T1 (S1+S3): liquidity radar + the on-demand
+    // forecast snapshot cache (no worker dependency).
+    recurringFlows,
+    forecastSnapshots: new DrizzleForecastSnapshotRepository(db),
+    // analytics-insights T2 (S2+S3): Monte Carlo forecast + the
+    // ledger-head-keyed snapshot cache (recompute synchronously on a
+    // miss — still no worker dependency).
+    forecast,
+    // analytics-insights T4 (S4): anomaly detection over the same T1
+    // confirmed-flow universe — flagged, never removed.
+    anomalies,
+    // analytics-insights T7 (S7): category elasticity — rigid vs
+    // flexible classification from the last complete months; a
+    // split-aware grouped query (INV-TRX-SPLIT-01), read-only.
+    elasticity: elasticityUseCase,
+    // analytics-insights T8 (S8): counterfactual scenario engine —
+    // deterministic month-by-month viability over the T1 flows, cuts
+    // clamped to the T7 elasticity ceilings, mandatory debt minimums
+    // from the T6 registry. Read-only, per-currency.
+    evaluateScenario: new EvaluateScenarioUseCase(
+      new DrizzleRecurringFlowsQueryAdapter(db),
+      elasticityUseCase,
+      new DrizzleBalanceAdapter(db),
+      debtsRepository,
+      clock,
+    ),
+    // analytics-insights T5 (S5): forecast explanation — the LLM only
+    // narrates verified figures; the template fallback keeps the
+    // endpoint working with no key and on provider errors.
+    forecastExplanation: new GetForecastExplanationUseCase(
+      forecast,
+      anomalies,
+      insightNarrator,
+    ),
+    // analytics-insights T6 (S6): declared-debt registry CRUD — the
+    // same account lister enforces the loan/credit_card link invariant
+    // on every mutation path (goal-anchor policy, mirrored).
+    listDebts: new ListDebtsUseCase(debtsRepository, listAccounts),
+    createDebt: new CreateDebtUseCase(debtsRepository, listAccounts, ids),
+    updateDebt: new UpdateDebtUseCase(debtsRepository, listAccounts),
+    deleteDebt: new DeleteDebtUseCase(debtsRepository),
+    // analytics-insights T6 (S6): LP surplus allocation — recovered
+    // savings (avoidable-expenses report) across the emergency floor
+    // (radar fixed expenses net of savings balances) plus debts or,
+    // without debts, the anchored goals.
+    getOptimization: new GetOptimizationUseCase(
+      avoidableExpenses,
+      recurringFlows,
+      debtsRepository,
+      savingsGoals,
+      listAccounts,
+      savingsActivity,
+      clock,
+    ),
     // reports-monthly T10 (S9): the export orchestrates the four
     // reports; exceljs stays behind the XLSX serializer port.
     exportReport: new ExportMonthlyReportUseCase(
@@ -637,6 +927,7 @@ export function envFromProcess(): AppEnv {
       security,
       receipts,
       voices,
+      insights: insightsFromProcess(),
       ...(process.env.DEMO_SUBJECT
         ? { demoSubject: process.env.DEMO_SUBJECT }
         : {}),
@@ -659,6 +950,7 @@ export function envFromProcess(): AppEnv {
       security,
       receipts,
       voices,
+      insights: insightsFromProcess(),
       demoSubject: process.env.DEMO_SUBJECT || "demo-maria",
     };
   }
@@ -811,6 +1103,25 @@ export function createReceiptStorage(
  * `RECEIPT_STORAGE_DIR` and the `S3_*`/`RECEIPT_S3_BUCKET` credentials
  * already cover both modules.
  */
+/**
+ * Insights narrator env (analytics-insights T5, S5): GEMINI_API_KEY
+ * enables the Gemini narration adapter; its ABSENCE is the supported
+ * template-fallback mode, not a boot error — unlike the voice/receipt
+ * inline dispatchers this key is never required.
+ */
+function insightsFromProcess(): NonNullable<AppEnv["insights"]> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    return {};
+  }
+  return {
+    gemini: {
+      apiKey,
+      model: process.env.GEMINI_MODEL ?? GEMINI_DEFAULT_MODEL,
+    },
+  };
+}
+
 function voicesFromProcess(): AppEnv["voices"] {
   return {
     maxBytes: parsePositiveInt(

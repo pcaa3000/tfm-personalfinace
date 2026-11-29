@@ -8,11 +8,88 @@ export const es = {
     panel: "Panel",
     movements: "Movimientos",
     reports: "Reportes",
+    savings: "Ahorro",
+    budget: "Presupuesto",
+    health: "Salud",
     ledger: "Libro",
     management: "Gestión",
     mainNav: "Navegación principal",
     collapseSidebar: "Colapsar menú lateral",
     expandSidebar: "Expandir menú lateral",
+  },
+  panel: {
+    title: "Panel de resumen",
+    subtitle: "Tu mes en una mirada",
+    skipLink: "Saltar al panel",
+    loading: "Cargando panel de resumen",
+    errorBanner: "No se pudieron cargar algunos datos reales del panel.",
+    currencySelectorLabel: "Moneda del panel",
+    currencyDefaultBadge: "predeterminada",
+    hero: {
+      eyebrow: "Resumen ejecutivo del mes",
+      title: "Tu mes en una mirada",
+      lede:
+        "Una lectura ejecutiva de tu salud financiera con datos reales del mes en curso.",
+      insufficientTitle: "No hay datos suficientes para resumir tu mes.",
+      insufficientBody:
+        "Cuando existan movimientos confirmados suficientes, este panel mostrará score, liquidez, alertas y escenarios sin inventar cifras.",
+      scoreCaption: "Salud financiera",
+      scoreUnavailable: "Score no disponible",
+      netFlow: "Flujo neto del mes",
+      liquidity: "Liquidez",
+      liquidityUnit: "meses",
+      alertsActive: "Alertas activas",
+      unavailable: "No disponible",
+      currencyScope: "Todas las cifras están en {{currency}} · Sin conversión entre monedas",
+    },
+    attention: {
+      title: "Zona de atención",
+      hint: "Priorizadas por impacto; cada una propone una acción clara",
+      emptyTitle: "Sin alertas activas.",
+      emptyBody: "No hay alertas financieras priorizadas con la evidencia disponible.",
+      reviewHealth: "Revisar en Salud",
+      critical: "Crítica",
+      attention: "Atención",
+      opportunity: "Oportunidad",
+    },
+    scenarios: {
+      title: "Saldo y escenarios",
+      hint: "Real del mes + tres escenarios estadísticos a 30 días",
+      tag: "p20–p90",
+      realBalance: "Saldo real",
+      optimal: "Óptimo p90",
+      medium: "Medio p50",
+      bad: "Malo p20",
+      disclaimer: "Bandas estadísticas, no certezas.",
+      unavailableTitle: "Proyección no disponible.",
+      unavailableBody:
+        "No existen las tres bandas estadísticas completas o falta el saldo actual; no se muestran escenarios parciales ni cifras inventadas.",
+    },
+    movements: {
+      title: "Últimos movimientos",
+      hint: "Muestra breve de los más recientes — el registro completo vive en Movimientos",
+      previewTag: "Vista previa",
+      empty: "Todavía no hay movimientos confirmados para esta moneda.",
+      error: "No se pudieron cargar los últimos movimientos.",
+      note:
+        "Filtrar, editar y registrar movimientos se hace en la sección operativa.",
+      viewAll: "Ver todos los movimientos",
+      income: "Ingreso",
+      expense: "Gasto",
+      transfer: "Transferencia",
+      uncategorized: "Sin categorizar",
+      unknownAccount: "Cuenta no disponible",
+    },
+    plan: {
+      title: "Plan sugerido",
+      hint: "Acciones ordenadas por impacto estimado este mes",
+    },
+    cta: {
+      title: "¿Quieres entender el porqué detrás de cada cifra?",
+      body:
+        "Salud es el análisis profundo: score por dimensión, cumplimiento del presupuesto, bandas estadísticas p20/p50/p90, alertas explicadas y plan completo de acción.",
+      action: "Ver diagnóstico completo",
+    },
   },
   topbar: {
     newMovement: "Nuevo movimiento",
@@ -410,6 +487,47 @@ export const es = {
     misconfigBody:
       "Faltan las variables de entorno VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY. Configuralas para habilitar el inicio de sesión; en desarrollo también podés definir VITE_AUTH_BYPASS=true para entrar al libro sin login.",
   },
+  landing: {
+    title: "Tené el control de tu dinero",
+    lede:
+      "Registrá ingresos y gastos, escaneá tickets con OCR, dictá movimientos por voz y seguí tus presupuestos, ahorros y salud financiera — incluso sin conexión.",
+    cta: "Entrar a la app",
+    featuresTitle: "Todo lo que podés hacer",
+    features: {
+      ledger: {
+        title: "Libro de ingresos y gastos",
+        body: "Registrá y revisá movimientos en varias cuentas, monedas y categorías.",
+      },
+      receipt: {
+        title: "Escaneo de tickets",
+        body: "Fotografiá un voucher o ticket y confirmá el borrador que propone el OCR.",
+      },
+      voice: {
+        title: "Movimientos por voz",
+        body: "Dictá un gasto o ingreso corto y revisá el borrador antes de confirmarlo.",
+      },
+      offline: {
+        title: "Funciona sin conexión",
+        body: "La PWA guarda tus movimientos offline y los sincroniza cuando vuelve la conexión.",
+      },
+      budgets: {
+        title: "Presupuestos",
+        body: "Planificá partidas de ingreso y gasto y comparalas con tu mes real.",
+      },
+      savings: {
+        title: "Ahorro y metas",
+        body: "Distribuí tu ahorro en las seis cuentas y seguí el avance de tus metas.",
+      },
+      reports: {
+        title: "Reportes y salud financiera",
+        body: "Flujo de caja, gastos por categoría, insights, escenarios y diagnóstico.",
+      },
+      demo: {
+        title: "Demo con datos de ejemplo",
+        body: "Explorá la app con los datos de María; nada de lo que cambies persiste.",
+      },
+    },
+  },
   account: {
     menuAria: "Menú de cuenta",
     signedInAs: "Sesión iniciada como",
@@ -460,6 +578,7 @@ export const es = {
       transfersIn: "Transf. entrantes",
       transfersOut: "Transf. salientes",
       netFlow: "Flujo neto",
+      closingBalance: "Saldo al cierre",
       empty: "Sin movimientos confirmados en el período.",
     },
     categories: {
@@ -519,6 +638,592 @@ export const es = {
       accounts_other: "{{count}} cuentas",
       categories_one: "{{count}} categoría",
       categories_other: "{{count}} categorías",
+    },
+  },
+  insights: {
+    forecast: {
+      title: "Proyección del saldo",
+      horizon: "Horizonte",
+      horizonOption: "{{days}} días",
+      probability: "Probabilidad de saldo negativo",
+      negativeTrajectories:
+        "{{negative}} de {{total}} trayectorias tocaron saldo negativo",
+      summaryProbability: "prob. saldo negativo",
+      textSummary:
+        "P50 al día {{day}}: {{amount}} · probabilidad de saldo negativo: {{probability}}",
+      cached: "en caché",
+      band: "Banda P20-P90",
+      p50: "Mediana (P50)",
+      chartAria:
+        "Gráfico de la proyección del saldo: banda P20-P90 con la mediana",
+      empty: "No hay proyección disponible para esta moneda.",
+      table: {
+        date: "Fecha",
+      },
+    },
+    elasticity: {
+      title: "Elasticidad de categorías",
+      summary_one: "{{count}} categoría · corte hasta {{amount}}/mes",
+      summary_other: "{{count}} categorías · corte hasta {{amount}}/mes",
+      empty: "Sin historial de gasto por categoría en esta moneda.",
+      classification: {
+        rigid: "Rígida",
+        semi_flexible: "Semi flexible",
+        flexible: "Flexible",
+      },
+      confidence: {
+        degraded: "evidencia parcial",
+        insufficient: "sin evidencia",
+      },
+      table: {
+        category: "Categoría",
+        elasticity: "Elasticidad",
+        flexibility: "Flexibilidad",
+        typical: "Mes típico",
+        min: "Mes mínimo",
+        cut: "Corte sugerido",
+        months: "Meses",
+      },
+    },
+    // analytics-insights T8 (S8): counterfactual scenario simulator.
+    scenario: {
+      title: "Simulador de escenarios",
+      intro:
+        "¿Qué pasaría si…? Proyectá una compra en cuotas y/o cortes de gasto contra tu histórico.",
+      hint: "Definí cuotas y/o cortes y evaluá el impacto mes a mes.",
+      evaluate: "Evaluar escenario",
+      evaluating: "Evaluando…",
+      horizon: "Horizonte",
+      horizonOption: "{{months}} meses",
+      viable: "Viable",
+      breachSummary: "Rompe el fondo de emergencia en {{month}}",
+      baseline: "Neto mensual {{net}} · fondo {{floor}}",
+      clamped:
+        "{{label}}: pedido −{{requested}} → aplicado −{{applied}} (techo {{ceiling}})",
+      empty: "Sin meses proyectados.",
+      status: {
+        viable: "Viable",
+        belowFloor: "Bajo el fondo",
+        belowZero: "Saldo negativo",
+      },
+      plan: {
+        label: "Concepto",
+        amount: "Importe",
+        installments: "Cuotas",
+        startMonth: "Mes de inicio",
+        defaultLabel: "Compra",
+      },
+      cut: {
+        category: "Categoría",
+        percent: "Corte %",
+        months: "Meses de corte",
+        add: "Añadir corte",
+        none: "Sin categoría",
+        ceilingHint: "techo sugerido {{amount}}/mes",
+        entry: "{{label}} −{{percent}}% × {{months}} meses",
+      },
+      table: {
+        month: "Mes",
+        balance: "Saldo",
+        delta: "Δ",
+        status: "Estado",
+        attribution: "Atribución",
+      },
+    },
+  },
+  savings: {
+    title: "Plan de ahorro",
+    subtitle: "Distribución del ahorro en las seis cuentas",
+    loading: "Cargando plan de ahorro…",
+    loadError: "No se pudo cargar el plan de ahorro.",
+    retry: "Reintentar",
+    empty: "Todavía no hay cuentas de ahorro configuradas.",
+    excluded:
+      "No incluidas en esta moneda del plan: {{names}}.",
+    recommendation: {
+      title: "Recomendación del mes",
+      basisReference: "Según tu % objetivo",
+      basisAverage: "Promedio de {{months}} meses anteriores",
+    },
+    table: {
+      account: "Cuenta",
+      balance: "Saldo actual",
+      percent: "% configurado",
+      suggested: "Sugerido del mes",
+      transferred: "Transferido del mes",
+      actions: "Acciones",
+    },
+    distribute: {
+      action: "Transferencia masiva",
+      title: "Distribuir ahorro",
+      source: "Cuenta origen",
+      amount: "Monto",
+      noSources: "No hay cuentas disponibles como origen.",
+      amountInvalid: "Ingresá un monto mayor a cero.",
+      cancel: "Cancelar",
+      confirm: "Distribuir",
+      confirming: "Distribuyendo…",
+    },
+    transfer: {
+      action: "Transferir",
+      title: "Transferir a {{account}}",
+      source: "Cuenta origen",
+      amount: "Monto",
+      noSources: "No hay cuentas origen disponibles en {{currency}}.",
+      amountInvalid: "Ingresá un monto mayor a cero.",
+      cancel: "Cancelar",
+      confirm: "Transferir",
+      confirming: "Transfiriendo…",
+    },
+    config: {
+      action: "Configurar",
+      title: "Configurar plan de ahorro",
+      targetPercent: "% objetivo de ahorro",
+      percentInvalid: "Los porcentajes deben ser números entre 0 y 100.",
+      sumInvalid:
+        "Los porcentajes deben sumar 100%. Ahora suman {{sum}}%.",
+      cancel: "Cancelar",
+      save: "Guardar",
+      saving: "Guardando…",
+    },
+    transferConcept: "Ahorro — {{account}}",
+    goals: {
+      title: "Metas de ahorro",
+      new: "Nueva meta",
+      empty:
+        "Todavía no hay metas. Creá una vinculada a una cuenta de ahorro.",
+      loadError: "No se pudieron cargar las metas.",
+      deadlineLabel: "Fecha límite: {{date}}",
+      reached: "¡Meta alcanzada!",
+      edit: "Editar",
+      editNamed: "Editar meta {{name}}",
+      delete: "Eliminar",
+      deleteNamed: "Eliminar meta {{name}}",
+      dialog: {
+        titleNew: "Nueva meta",
+        titleEdit: "Editar meta",
+        name: "Nombre",
+        account: "Cuenta de ahorro",
+        target: "Monto objetivo",
+        deadline: "Fecha límite (opcional)",
+        invalid: "Revisá el nombre, la cuenta y el monto objetivo.",
+        cancel: "Cancelar",
+        save: "Guardar",
+        saving: "Guardando…",
+      },
+    },
+  },
+  budgets: {
+    title: "Presupuesto anual",
+    subtitle: "Planificación de ingresos, gastos, ahorro y deuda",
+    loading: "Cargando presupuesto…",
+    loadError: "No se pudo cargar el presupuesto.",
+    retry: "Reintentar",
+    newEntry: "Nueva partida",
+    empty: "Todavía no hay partidas de presupuesto.",
+    summary: {
+      title: "Resumen ejecutivo",
+      monthly: "Mensual",
+      annual: "Anual",
+      net: "Flujo neto",
+      deficitWarning:
+        "En {{currency}}, las salidas planificadas (gastos + ahorro + deuda) superan los ingresos mensuales. Es una información de tu planificación, sin bloqueos: podés revisar las partidas cuando quieras.",
+    },
+    sections: {
+      income: "Ingresos",
+      expense: "Gastos",
+      saving: "Ahorro",
+      debt: "Deuda",
+      empty: "Sin partidas de este tipo todavía.",
+      subtotal: "Subtotal {{currency}}",
+    },
+    type: {
+      income: "Ingreso",
+      expense: "Gasto",
+      saving: "Ahorro",
+      debt: "Deuda",
+    },
+    frequency: {
+      monthly: "Mensual",
+      annual: "Anual",
+    },
+    table: {
+      concept: "Concepto",
+      category: "Categoría",
+      frequency: "Frecuencia",
+      currency: "Moneda",
+      amount: "Monto",
+      notes: "Observaciones",
+      actions: "Acciones",
+    },
+    actions: {
+      edit: "Editar",
+      editNamed: "Editar partida {{concept}}",
+      delete: "Eliminar",
+      deleteNamed: "Eliminar partida {{concept}}",
+    },
+    dialog: {
+      titleNew: "Nueva partida",
+      titleEdit: "Editar partida",
+      type: "Tipo",
+      category: "Categoría",
+      noCategory: "Sin categoría",
+      concept: "Concepto",
+      frequency: "Frecuencia",
+      currency: "Moneda",
+      amount: "Monto",
+      notes: "Observaciones (opcional)",
+      invalid: "Revisá el concepto, la moneda y el monto.",
+      cancel: "Cancelar",
+      save: "Guardar",
+      saving: "Guardando…",
+    },
+    delete: {
+      title: "Eliminar partida",
+      body: "¿Eliminar la partida «{{concept}}»? Esta acción no se puede deshacer.",
+      cancel: "Cancelar",
+      confirm: "Eliminar",
+      confirming: "Eliminando…",
+    },
+    projection: {
+      action: "Generar proyección",
+      title: "Revisar proyección propuesta",
+      intro:
+        "Propuesta estadística basada en tu historial confirmado de los últimos {{months}} meses en {{currency}}. Revisala, ajustá los montos y elegí qué partidas aplicar: nada se crea sin tu confirmación.",
+      loading: "Calculando la proyección…",
+      loadError: "No se pudo generar la proyección.",
+      retry: "Reintentar",
+      insufficientData:
+        "Todavía no hay datos suficientes para proponer partidas en {{currency}}. A medida que registres y confirmes movimientos durante algunos meses, la proyección va a poder calcularse.",
+      emptyEntries:
+        "No se propusieron partidas para esta ventana. Podés cargar las partidas a mano cuando quieras.",
+      savingsDebtNote:
+        "El ahorro y la deuda no se proyectan: los movimientos de ahorro son transferencias entre cuentas y las cuotas de deuda no siempre son detectables. Podés cargar esas partidas a mano.",
+      uncategorizedWarning:
+        "El {{ratio}}% de los gastos de la ventana está sin categoría, así que las estimaciones por categoría pueden ser menos precisas.",
+      shortHistory:
+        "La ventana de datos es corta, así que la confianza de las estimaciones es baja.",
+      groupIncome: "Ingresos propuestos",
+      groupExpense: "Gastos propuestos",
+      sourceLabel: "Origen",
+      confidence: {
+        low: "Confianza baja",
+        medium: "Confianza media",
+        high: "Confianza alta",
+      },
+      source: {
+        recurring: "Flujo recurrente",
+        category_average: "Promedio por categoría",
+      },
+      samples_one: "{{count}} muestra",
+      samples_other: "{{count}} muestras",
+      overlap:
+        "Ya existe una partida con este concepto: revisala para evitar duplicados.",
+      acceptLine: "Incluir partida {{concept}}",
+      amountLabel: "Monto de {{concept}}",
+      invalidAmount:
+        "Revisá los montos de las partidas seleccionadas: deben ser números positivos.",
+      cancel: "Cancelar",
+      apply: "Aplicar selección",
+      applying: "Aplicando…",
+    },
+  },
+  diagnosis: {
+    title: "Salud financiera",
+    subtitle: "Diagnóstico, indicadores y plan de acción",
+    skipLink: "Saltar al diagnóstico",
+    loading: "Cargando diagnóstico…",
+    errorBanner:
+      "No se pudieron cargar algunos datos del diagnóstico. La vista muestra solo la información disponible, sin inventar cifras.",
+    hero: {
+      eyebrow: "Diagnóstico financiero",
+      narrative: {
+        insufficient: {
+          headline:
+            "Todavía no hay datos suficientes para diagnosticar tu salud financiera",
+          lede:
+            "Registra y confirma movimientos en esta moneda para que el índice pueda calcularse; mientras tanto, esta vista muestra solo lo disponible, sin inventar cifras.",
+        },
+        risk: {
+          headline:
+            "Tu salud financiera está en riesgo y pide acción inmediata",
+          lede:
+            "El índice general se ubica en la banda de riesgo. Los indicadores y el plan de acción muestran dónde actuar primero para proteger tu liquidez.",
+        },
+        fragile: {
+          headline:
+            "Tu salud financiera es frágil: hay una base, pero también brechas",
+          lede:
+            "El índice general se ubica en la banda frágil. Atiende los indicadores en vigilancia y sigue el plan de acción para consolidar lo que ya funciona.",
+        },
+        good: {
+          headline:
+            "Tu salud financiera es buena, con margen para seguir mejorando",
+          lede:
+            "El índice general se ubica en la banda buena. Los indicadores muestran qué está sano y qué cerraría la brecha hacia un índice sólido.",
+        },
+        solid: {
+          headline: "Tu salud financiera es sólida",
+          lede:
+            "El índice general se ubica en la banda sólida. Mantén la disciplina que te trajo hasta aquí y revisa las oportunidades del plan de acción.",
+        },
+      },
+      scoreCaption: "Índice de salud financiera",
+      scoreNote:
+        "Evaluación ponderada de liquidez, deuda, ahorro y disciplina presupuestal.",
+      scoreTotal: "de 100",
+      scaleAriaLabel: "Escala cualitativa",
+      bands: {
+        risk: "riesgo",
+        fragile: "frágil",
+        good: "bueno",
+        solid: "sólido",
+      },
+      insufficientScore: "Datos insuficientes para calcular el índice.",
+      partialScoreNote:
+        "Evaluación parcial: faltan datos de algunos indicadores.",
+      currencyNoteLead: "Diagnóstico por moneda:",
+      currencyNoteBody:
+        "esta vista no consolida soles ni dólares; cada moneda se evalúa por separado para evitar mezclar riesgo cambiario.",
+      currencyControlAriaLabel: "Seleccionar moneda del diagnóstico",
+      factsAriaLabel: "Contexto monetario del mes",
+      facts: {
+        income: "Ingresos",
+        essential: "Gasto esencial",
+        variable: "Gasto variable",
+      },
+    },
+    indicators: {
+      sectionAriaLabel: "Seis indicadores de salud financiera",
+      titles: {
+        netFlow: "Flujo neto",
+        liquidity: "Liquidez",
+        variableExpenses: "Gastos variables",
+        debt: "Endeudamiento",
+        savingsRate: "Tasa de ahorro",
+        budgetDiscipline: "Presupuesto cumplido",
+      },
+      status: {
+        ok: "Sano",
+        warn: "Atención",
+        bad: "Alto",
+        unknown: "Sin datos",
+      },
+      notes: {
+        netFlow: "Superávit o déficit del mes en curso.",
+        liquidity: "Meta mínima: 3 meses de gasto esencial cubierto.",
+        variableExpenses: "Parte discrecional del gasto mensual confirmado.",
+        debt: "Cuotas mensuales frente al límite prudente de 30% del ingreso.",
+        savingsRate: "Tasa observada frente al 20% objetivo.",
+        budgetDiscipline: "Cumplimiento del presupuesto mensual.",
+      },
+      insufficientValue: "—",
+      insufficientNote:
+        "Aún no hay datos suficientes para evaluar este indicador.",
+    },
+    projection: {
+      title: "Ingresos, gastos y saldo proyectado",
+      hint: "Barras: ingresos vs. gastos semanales · líneas y tarjetas: saldo, ingresos y gastos proyectados",
+      tag: "Proyección ilustrativa",
+      statisticalNote:
+        "Óptimo=p90, Medio=p50 y Malo=p20: bandas estadísticas, no certezas.",
+      loadingLabel: "Cargando proyección…",
+      errorTitle: "No se pudo cargar la proyección.",
+      emptyTitle: "No hay movimientos suficientes para proyectar el saldo.",
+      emptyBody:
+        "Cuando existan datos confirmados suficientes, esta vista mostrará el saldo y sus escenarios.",
+      insufficientScenariosTitle: "Proyección de saldo no disponible",
+      insufficientScenariosBody:
+        "No existen las tres bandas estadísticas completas o falta el saldo actual; no se muestran escenarios parciales ni cifras inventadas.",
+      insufficientDrivers:
+        "Serie semanal de ingresos y gastos no disponible; no se muestran barras para evitar inventar datos.",
+      chartAriaLabel:
+        "Ingresos y gastos semanales con proyección de saldo a 30 días",
+      currentBalanceLabel: "Saldo actual",
+      projectionLabel: "Proyección 30 días",
+      driverChartLabel: "Ingresos vs. gastos semanales",
+      linesLegendLabel: "Leyenda de líneas",
+      barsLegendLabel: "Leyenda de barras",
+      realBalanceLabel: "Saldo real",
+      incomeLabel: "Ingresos",
+      expenseLabel: "Gastos",
+      netFlowNote:
+        "El flujo neto permanece en las cards; las proyecciones son ilustrativas.",
+      scenarioCardsAriaLabel: "Proyección de ingresos y gastos a 30 días",
+      projectedIncomeLabel: "Ingresos proyectados",
+      projectedExpenseLabel: "Gastos proyectados",
+      unavailableLabel: "No disponible",
+      netFlowLabel: "Flujo",
+      finalBalanceLabel: "saldo final",
+      statisticalBandNoun: "banda estadística",
+      scenarioNames: {
+        optimal: "Óptimo",
+        medium: "Medio",
+        bad: "Malo",
+      },
+      horizonLabel: "{{days}} días",
+      chartDescDrivers: "Las barras comparan ingresos y gastos por semana.",
+      chartDescNoDrivers:
+        "No hay serie semanal suficiente de ingresos y gastos.",
+      chartDescScenarios:
+        "La línea parte del saldo real actual {{currentBalance}}. Desde hoy se proyectan tres escenarios a 30 días: óptimo {{optimal}}, medio {{medium}} y malo {{bad}}.",
+      mobileChartDescPrefix: "Versión compacta sin scroll horizontal.",
+      currentProbeLabel: "Saldo actual: {{balance}}",
+      scenarioProbeLabel:
+        "{{date}}, escenario {{scenarioLabel}} ({{sourceBand}}): saldo {{balance}}",
+      driverBarLabel: "{{weekLabel}}: {{kindLabel}} {{amount}}",
+      driverBarPartialLabel: "{{weekLabel}} (semana parcial): {{kindLabel}} {{amount}}",
+    },
+    distribution: {
+      title: "Distribución del gasto",
+      hint: "Participación por categoría del hogar",
+      emptyTitle: "Sin gastos registrados en el período.",
+      emptyBody:
+        "Cuando existan gastos confirmados, esta vista mostrará cómo se reparten por categoría.",
+      insufficientTitle: "No se pudo calcular la distribución del gasto.",
+      insufficientBody:
+        "Faltan datos reales de gastos por categoría; no se muestran porcentajes ni montos inventados.",
+      totalCaption: "gasto total",
+      barsAriaLabel: "Distribución del gasto en barras horizontales",
+    },
+    alerts: {
+      title: "Alertas que explican el score",
+      hint: "Cada alerta indica severidad con texto y color; despliega para ver el detalle",
+      emptyTitle: "Sin alertas en este período.",
+      emptyBody:
+        "No se detectaron anomalías ni indicadores en zona de riesgo con los datos confirmados disponibles.",
+      severity: {
+        critical: "Crítica",
+        attention: "Atención",
+        opportunity: "Oportunidad",
+      },
+      indicatorLabels: {
+        net_flow_deficit: "Flujo neto",
+        liquidity_below_safe_floor: "Liquidez",
+        month_closed_worse: "El mes cerró peor de lo que empezó",
+        projected_zero_balance: "Saldo proyectado hacia cero",
+      },
+      detail: {
+        default:
+          "Revisa este movimiento para entender su impacto en tu salud financiera.",
+        net_flow_deficit:
+          "El flujo neto del mes es negativo: los gastos confirmados superan los ingresos.",
+        liquidity_below_safe_floor:
+          "El colchón de liquidez cubre menos de la meta de meses de gasto esencial.",
+        spending_spike:
+          "Se detectó un gasto inusualmente alto frente a tu ritmo habitual.",
+        duplicate_charge:
+          "Se detectaron cargos repetidos muy similares que podrían ser duplicados.",
+        subscription_price_increase:
+          "El monto de este cargo recurrente aumentó frente a cobros anteriores.",
+        restaurant_delivery_income_ratio:
+          "El gasto en restaurantes o delivery representa un porcentaje alto del ingreso del período.",
+        vehicle_installment_income_ratio:
+          "La cuota del vehículo representa un porcentaje alto del ingreso.",
+        month_closed_worse:
+          "El mes completo anterior cerró con un saldo menor al que tenía al empezar.",
+        projected_zero_balance:
+          "La proyección central (p50) llega a cero dentro del horizonte proyectado.",
+      },
+      detailCategory: "Categoría: {{category}}.",
+      detailRich: {
+        duplicate_charge:
+          "{{occurrences}} cargos idénticos de {{amount}} en {{label}}: el primero el {{firstDate}} y el más reciente el {{lastDate}}.",
+        duplicate_charge_consolidated:
+          "{{occurrences}} cargos repetidos en {{label}} agrupados en {{clusterCount}} patrones por monto y fecha.",
+        duplicate_charge_cluster_line_one:
+          "{{amount}}: {{occurrences}} cargo entre el {{firstDate}} y el {{lastDate}}.",
+        duplicate_charge_cluster_line_other:
+          "{{amount}}: {{occurrences}} cargos entre el {{firstDate}} y el {{lastDate}}.",
+        price_increase_subscription:
+          "Posible suscripción: el cobro de {{label}} subió de {{baseline}} a {{amount}} ({{deltaPercent}} más).",
+        price_increase_recurring_charge:
+          "El cargo recurrente {{label}} subió de {{baseline}} a {{amount}} ({{deltaPercent}} más).",
+        price_increase_recurring_category_spend:
+          "El gasto recurrente de la categoría {{category}} subió de {{baseline}} a {{amount}} ({{deltaPercent}} más).",
+        spending_spike:
+          "Se detectó un gasto de {{amount}} en {{label}}, muy por encima de tu ritmo habitual de {{baseline}}.",
+        restaurant_delivery_income_ratio:
+          "El gasto en {{label}} llegó a {{combinedTotal}} entre el {{periodFrom}} y el {{periodTo}}: el {{ratioPercent}} del ingreso de {{income}}, por encima del límite prudente del {{thresholdPercent}}.",
+        restaurant_delivery_category_line_one:
+          "{{label}}: {{total}} en {{occurrences}} cargo.",
+        restaurant_delivery_category_line_other:
+          "{{label}}: {{total}} en {{occurrences}} cargos.",
+        vehicle_installment_over_attention:
+          "La cuota mensual de {{debtName}} ({{installment}}) representa el {{ratioPercent}} del ingreso promedio mensual del período evaluado ({{periodFrom}} a {{periodTo}}, ingreso total {{income}}): supera el {{attentionThresholdPercent}} del ingreso, el límite de atención para una cuota vehicular.",
+        vehicle_installment_over_high:
+          "La cuota mensual de {{debtName}} ({{installment}}) representa el {{ratioPercent}} del ingreso promedio mensual del período evaluado ({{periodFrom}} a {{periodTo}}, ingreso total {{income}}): supera el {{highThresholdPercent}} del ingreso, un nivel de riesgo alto para una cuota vehicular.",
+        month_closed_worse:
+          "En el mes completo anterior, del {{periodFrom}} al {{periodTo}}, el saldo pasó de {{openingBalance}} a {{closingBalance}}: una diferencia de {{difference}}. A diferencia del flujo neto del mes en curso, esta alerta evalúa un mes ya cerrado.",
+        projected_zero_balance_today:
+          "La proyección central (p50) ya parte de un saldo en cero o por debajo al {{date}}. Es la base de la proyección estadística, no la certeza de que tu saldo real haya llegado a cero.",
+        projected_zero_balance_one:
+          "Según la proyección central (p50), el saldo llegaría a cero o menos el {{date}}, en {{daysAhead}} día. Es una proyección estadística: no significa que tu saldo real haya llegado a cero.",
+        projected_zero_balance_other:
+          "Según la proyección central (p50), el saldo llegaría a cero o menos el {{date}}, en {{daysAhead}} días. Es una proyección estadística: no significa que tu saldo real haya llegado a cero.",
+      },
+      detailAmount: "Monto: {{amount}}.",
+      detailDate: "Fecha: {{date}}.",
+    },
+    criticalBanner: {
+      ariaLabel: "Alerta crítica prioritaria",
+      multipleCount: "{{count}} alertas críticas",
+      ctaLabel: "Revisar alertas",
+    },
+    plan: {
+      title: "Plan de acción secuenciado",
+      hint: "Ordenado por mayor ahorro mensual estimado",
+      emptyTitle: "Sin plan de acción disponible.",
+      emptyBody:
+        "No hay acciones específicas con ahorro mensual estimable a partir de la evidencia disponible; el panel queda vacío sin consejos genéricos.",
+      listAriaLabel: "Pasos del plan de acción",
+      stepCountOne: "1 paso",
+      stepCountOther: "{{count}} pasos",
+      impact: {
+        monthlySavings: "Ahorro estimado · {{amount}}/mes",
+        debtInterest: "Intereses evitados · {{amount}} este mes",
+      },
+      horizon: {
+        today: "Hoy",
+        this_week: "Esta semana",
+        this_month: "Este mes",
+      },
+      cadence: {
+        weekly: "semanal",
+        biweekly: "quincenal",
+        monthly: "mensual",
+        quarterly: "trimestral",
+      },
+      steps: {
+        debtInterest: {
+          title: "Adelantar {{payment}} a {{object}}",
+          explanation:
+            "El pago extra priorizado evita aproximadamente {{amount}} de intereses este mes; tasa anual declarada del {{rate}}.",
+          actionLabel: "Revisar deuda",
+        },
+        avoidableExpense: {
+          title: "Reducir gasto en {{object}}",
+          explanation_one:
+            "El reporte mensual detectó {{total}} en {{count}} cargo discrecional de {{object}}. Revisa cuáles puedes reducir sin tocar necesidades esenciales.",
+          explanation_other:
+            "El reporte mensual detectó {{total}} en {{count}} cargos discrecionales de {{object}}. Revisa cuáles puedes reducir sin tocar necesidades esenciales.",
+          actionLabel: "Revisar gastos",
+        },
+        recurringFixedCharge: {
+          title: "Revisar o cancelar {{object}}",
+          explanation:
+            "El cargo fijo típico es {{typical}} con cadencia {{cadence}}; normalizado equivale a {{amount}}/mes. La evidencia solo prueba cargos recurrentes: revisa, cancela o renegocia si corresponde.",
+          actionLabel: "Revisar cargo",
+        },
+        restaurantDeliveryRatio: {
+          title: "Reducir {{object}} hasta el {{thresholdPercent}} del ingreso",
+          explanation_one:
+            "El gasto combinado fue {{combined}} frente a ingresos de {{income}} en {{count}} mes ({{ratioPercent}}). Para volver al umbral, la reducción estimada es {{amount}}/mes.",
+          explanation_other:
+            "El gasto combinado fue {{combined}} frente a ingresos de {{income}} en {{count}} meses ({{ratioPercent}}). Para volver al umbral, la reducción estimada es {{amount}}/mes.",
+          actionLabel: "Revisar gastos",
+        },
+      },
     },
   },
   errors: {
@@ -586,5 +1291,18 @@ export const es = {
       "El audio no se procesó porque se revocó el consentimiento de voz.",
     WORKSPACE_NO_CHANGES: "No hay cambios para guardar.",
     WORKSPACE_ID_INVALID: "Error interno de espacio de trabajo.",
+    GOAL_NOT_FOUND: "La meta no existe.",
+    GOAL_ACCOUNT_NOT_FOUND: "La cuenta de la meta no existe.",
+    GOAL_ACCOUNT_NOT_SAVINGS:
+      "La meta debe vincularse a una cuenta de ahorro.",
+    GOAL_NAME_INVALID: "El nombre de la meta no es válido.",
+    GOAL_TARGET_NOT_POSITIVE: "El monto objetivo debe ser mayor a cero.",
+    GOAL_NO_CHANGES: "No hay cambios para guardar.",
+    BUDGET_ENTRY_NOT_FOUND: "La partida de presupuesto no existe.",
+    BUDGET_CONCEPT_INVALID: "El concepto de la partida no es válido.",
+    BUDGET_AMOUNT_NOT_POSITIVE: "El monto de la partida debe ser mayor a cero.",
+    BUDGET_TYPE_INVALID: "El tipo de partida no es válido.",
+    BUDGET_FREQUENCY_INVALID: "La frecuencia de la partida no es válida.",
+    BUDGET_NO_CHANGES: "No hay cambios para guardar.",
   },
 };

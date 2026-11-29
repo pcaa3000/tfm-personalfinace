@@ -413,6 +413,222 @@ export const periodCloses = pgTable(
   ],
 );
 
+/**
+ * Per-workspace savings plan (savings-plan-accounts T1, S1–S4): one row
+ * per workspace holds the recommendation target percent. Percents are
+ * exact integer units with 0.01 resolution — 10 000 units = 100.00%
+ * (docs/04 "Porcentaje"); the default target is 1 000 = 10%.
+ */
+export const savingsPlans = pgTable(
+  "savings_plans",
+  {
+    id: text("id").primaryKey(),
+    workspaceId: text("workspaceId").notNull(),
+    targetPercentUnits: integer("targetPercentUnits")
+      .notNull()
+      .default(1000),
+    createdAt: timestamp("createdAt", { mode: "date", precision: 3 })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updatedAt", { mode: "date", precision: 3 })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("savings_plans_workspaceId_key").on(table.workspaceId),
+  ],
+);
+
+/**
+ * Allocation of the plan's 100.00% across the real `kind="savings"`
+ * accounts (S2/S4). `percentUnits` uses the same 0.01-unit scale; the
+ * domain enforces that the rows of a plan sum exactly 10 000.
+ * `position` keeps the template order stable for views and the
+ * deterministic distribution residue.
+ */
+export const savingsPlanAllocations = pgTable(
+  "savings_plan_allocations",
+  {
+    id: text("id").primaryKey(),
+    planId: text("planId").notNull(),
+    accountId: text("accountId").notNull(),
+    percentUnits: integer("percentUnits").notNull(),
+    position: integer("position").notNull(),
+    createdAt: timestamp("createdAt", { mode: "date", precision: 3 })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("savings_plan_allocations_planId_accountId_key").on(
+      table.planId,
+      table.accountId,
+    ),
+    uniqueIndex("savings_plan_allocations_planId_position_key").on(
+      table.planId,
+      table.position,
+    ),
+    foreignKey({
+      name: "savings_plan_allocations_planId_fkey",
+      columns: [table.planId],
+      foreignColumns: [savingsPlans.id],
+    }).onDelete("cascade").onUpdate("cascade"),
+    foreignKey({
+      name: "savings_plan_allocations_accountId_fkey",
+      columns: [table.accountId],
+      foreignColumns: [accounts.id],
+    }).onDelete("cascade").onUpdate("cascade"),
+  ],
+);
+
+/**
+ * Savings goals (analytics-insights T9, S6 — L5): a named target amount
+ * anchored to one real `kind="savings"` account — the anchor invariant
+ * is enforced by the use cases on every mutation path, the FK keeps the
+ * row attached to the account. `targetAmountMinor` is integer minor
+ * units of `currency` (INV-DIN-02/03); `deadline` is the ISO day of the
+ * optional BusinessDate. The LP no-debt fallback reads this table to
+ * weight goal progress.
+ */
+export const savingsGoals = pgTable(
+  "savings_goals",
+  {
+    id: text("id").primaryKey(),
+    workspaceId: text("workspaceId").notNull(),
+    name: text("name").notNull(),
+    accountId: text("accountId").notNull(),
+    targetAmountMinor: bigint("targetAmountMinor", {
+      mode: "bigint",
+    }).notNull(),
+    currency: text("currency").notNull(),
+    deadline: date("deadline", { mode: "string" }),
+    createdAt: timestamp("createdAt", { mode: "date", precision: 3 })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updatedAt", { mode: "date", precision: 3 })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("savings_goals_workspaceId_idx").on(table.workspaceId),
+    foreignKey({
+      name: "savings_goals_accountId_fkey",
+      columns: [table.accountId],
+      foreignColumns: [accounts.id],
+    }).onDelete("cascade").onUpdate("cascade"),
+  ],
+);
+
+/**
+ * On-demand forecast cache (analytics-insights T1, S3): the forecast
+ * payload keyed by (workspaceId, currency, snapshotDate, lastTxHash) —
+ * a new confirmed/voided transaction changes the ledger-head hash and
+ * implicitly invalidates earlier keys, so no explicit eviction exists.
+ * `payload` is the verified structured output (decimal strings, never
+ * floats). No worker dependency: a miss recomputes synchronously.
+ */
+export const forecastSnapshots = pgTable(
+  "insights_forecast_snapshots",
+  {
+    id: text("id").primaryKey(),
+    workspaceId: text("workspaceId").notNull(),
+    currency: text("currency").notNull(),
+    snapshotDate: date("snapshotDate", { mode: "date" }).notNull(),
+    lastTxHash: text("lastTxHash").notNull(),
+    payload: jsonb("payload").notNull(),
+    createdAt: timestamp("createdAt", { mode: "date", precision: 3 })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("insights_forecast_snapshots_workspaceId_idx").on(table.workspaceId),
+    uniqueIndex("insights_forecast_snapshots_key").on(
+      table.workspaceId,
+      table.currency,
+      table.snapshotDate,
+      table.lastTxHash,
+    ),
+  ],
+);
+
+/**
+ * Declared debt registry (analytics-insights T6, S6 — L3): the user's
+ * own declared balance/rate/minimum-installment profile — no full
+ * amortization entity in MVP. `kind` follows the L3 taxonomy
+ * (credit_card, mortgage, education, auto, business, personal, travel,
+ * other) and drives labels only; the LP treats all kinds uniformly.
+ * `balanceMinor`/`minInstallmentMinor` are integer minor units of
+ * `currency` (INV-DIN-02/03); `annualRatePercentUnits` uses the shared
+ * 0.01-unit scale (10 000 = 100.00%). `linkedAccountId` optionally
+ * anchors the profile to a real `loan`/`credit_card` account — the
+ * workspace/kind invariant lives in the use cases; ON DELETE SET NULL
+ * keeps the declared profile when the account is removed.
+ */
+export const insightsDebts = pgTable(
+  "insights_debts",
+  {
+    id: text("id").primaryKey(),
+    workspaceId: text("workspaceId").notNull(),
+    kind: text("kind").notNull(),
+    name: text("name").notNull(),
+    balanceMinor: bigint("balanceMinor", { mode: "bigint" }).notNull(),
+    annualRatePercentUnits: integer("annualRatePercentUnits").notNull(),
+    minInstallmentMinor: bigint("minInstallmentMinor", {
+      mode: "bigint",
+    }).notNull(),
+    currency: text("currency").notNull(),
+    linkedAccountId: text("linkedAccountId"),
+    createdAt: timestamp("createdAt", { mode: "date", precision: 3 })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updatedAt", { mode: "date", precision: 3 })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("insights_debts_workspaceId_idx").on(table.workspaceId),
+    foreignKey({
+      name: "insights_debts_linkedAccountId_fkey",
+      columns: [table.linkedAccountId],
+      foreignColumns: [accounts.id],
+    }).onDelete("set null").onUpdate("cascade"),
+  ],
+);
+
+/**
+ * Annual planning budget entries (annual-budget T2, S1/S6 — docs/04
+ * "Presupuestos"): typed projected entries (`income|expense|saving|debt`)
+ * with `monthly|annual` frequency. `amountMinor` is integer minor units
+ * of `currency` (INV-DIN-02/03, INV-PRB-01 positive enforced by the
+ * domain). `categoryId` is an OPTIONAL soft reference with no FK — the
+ * same policy as `ledger_transactions.categoryId`: a category is an
+ * informational tag of the workspace, never a lifecycle dependency, so
+ * category cleanup must never be blocked by budget rows. INV-PRB-05:
+ * entries are workspace-scoped on every read/write path.
+ */
+export const budgetEntries = pgTable(
+  "budget_entries",
+  {
+    id: text("id").primaryKey(),
+    workspaceId: text("workspaceId").notNull(),
+    type: text("type").notNull(),
+    categoryId: text("categoryId"),
+    concept: text("concept").notNull(),
+    frequency: text("frequency").notNull(),
+    currency: text("currency").notNull(),
+    amountMinor: bigint("amountMinor", { mode: "bigint" }).notNull(),
+    notes: text("notes"),
+    createdAt: timestamp("createdAt", { mode: "date", precision: 3 })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updatedAt", { mode: "date", precision: 3 })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("budget_entries_workspaceId_idx").on(table.workspaceId),
+  ],
+);
+
 /** Consumer output of the ledger-events queue (S2/S3). */
 export const notifications = pgTable(
   "notifications_notifications",

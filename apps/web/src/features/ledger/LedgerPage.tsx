@@ -45,6 +45,7 @@ import { CurrenciesDialog } from "./CurrenciesDialog";
 import { EditTransactionDialog } from "./EditTransactionDialog";
 import { errorMessage } from "./errors";
 import { currencyExponentResolver, formatBusinessDate } from "./format";
+import { MOBILE_FAB_BOTTOM_CLEARANCE } from "./mobile-chrome";
 import { MobileNav } from "./MobileNav";
 import { NewMovementDialog } from "./NewMovementDialog";
 import { createTransactionOrQueue, toPendingView } from "./offline/create-or-queue";
@@ -339,7 +340,8 @@ export function LedgerPage() {
       sx={{
         px: { xs: 1.75, md: 2.75 },
         pt: { xs: 1.75, md: 2.25 },
-        pb: { xs: "calc(58px + env(safe-area-inset-bottom, 0px) + 110px)", md: 7.5 },
+        // ledger-ux-improvements T7 (S17): shared FAB bottom clearance.
+        pb: { xs: MOBILE_FAB_BOTTOM_CLEARANCE, md: 7.5 },
       }}
     >
       {transactionsQuery.isLoading ? (
@@ -416,6 +418,7 @@ export function LedgerPage() {
           onOpenManagement={setManagement}
           onNavigateList={scrollToList}
           onNavigateReports={navigateToReports}
+          active="movements"
         />
       ) : null}
 
@@ -428,6 +431,7 @@ export function LedgerPage() {
         }}
       >
         <TopBar
+          crumbKey="nav.movements"
           pendingCount={pendingRows.length}
           desktop={desktop}
           onNewMovement={() => setMovementOpen(true)}
@@ -541,6 +545,7 @@ export function LedgerPage() {
           onNavigateList={scrollToList}
           onNavigateReports={navigateToReports}
           onNewMovement={() => setMovementOpen(true)}
+          active="movements"
         />
       )}
 

@@ -100,6 +100,7 @@ const GLOBAL_CATEGORIES = [
   { key: "education", label: "Educación", nature: "essential" },
   { key: "leisure", label: "Ocio", nature: "discretionary" },
   { key: "restaurants", label: "Restaurantes y cafés", nature: "discretionary" },
+  { key: "delivery", label: "Delivery", nature: "discretionary" },
   { key: "shopping", label: "Compras", nature: "discretionary" },
   { key: "taxes", label: "Impuestos y obligaciones", nature: "obligation" },
 ] as const;

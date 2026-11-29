@@ -10,7 +10,7 @@ La propuesta utiliza TypeScript en web y API, PostgreSQL como fuente de verdad y
 - **Persistencia:** PostgreSQL gestionado por Supabase; Drizzle ORM solo dentro de adaptadores.
 - **Asincronía:** pg-boss sobre el mismo PostgreSQL — el job se encola en la misma transacción del caso de uso (outbox sin relay ni Redis).
 - **Archivos:** Supabase Storage (API compatible con S3, privado, ciclo de vida ≤30 días).
-- **Identidad:** OpenID Connect mediante Supabase Auth (usuario/contraseña, Google, Facebook, passkeys); la pareja issuer–subject aísla al proveedor.
+- **Identidad:** OpenID Connect mediante Supabase Auth (usuario/contraseña, Google y Facebook en la implementación actual; passkeys planificadas post-MVP); la pareja issuer–subject aísla al proveedor.
 - **Aislamiento:** un workspace financiero personal por identidad y uno efímero por sesión demo.
 - **Demo:** misma API/casos de uso con semilla y adaptadores mock; medios reales permanecen en el navegador; los cambios no persisten al terminar la sesión.
 - **OCR y voz:** Gemini (extracción + categorización + transcripción en una llamada, free tier ~500 RPD) como adaptador inicial implementado — **desviación documentada** de la decisión original Azure F0 (`odd/tasks/receipt-scan-drafts.md` D1, `odd/tasks/voice-drafts.md` D1); Azure sigue como adaptador alterno detrás de los mismos puertos.
@@ -53,7 +53,7 @@ Se recomienda un monorepo con espacios de trabajo técnicos de `pnpm`. Este uso 
 
 - Entidades de dominio entre web y API.
 - Tipos de esquema de Drizzle fuera del adaptador de persistencia.
-- Modelos de respuesta de Azure, Supabase o S3 fuera de sus adaptadores.
+- Modelos de respuesta del proveedor de OCR/voz, Supabase o S3 fuera de sus adaptadores.
 - Acceso de un módulo a tablas, repositorios o servicios internos de otro módulo.
 
 No se incorpora Nx inicialmente. Los espacios de trabajo técnicos y reglas de importación son suficientes para el TFM; un orquestador de monorepo se justificará cuando el grafo de builds o el tiempo de CI lo requieran.
@@ -65,14 +65,14 @@ El workspace financiero es una entidad de dominio y aislamiento, no una carpeta 
 | Pieza | Responsabilidad |
 |---|---|
 | PostgreSQL (Supabase) | Estado canónico de workspace, expiración de medios, sesión demo y versión de semilla |
-| Supabase Auth (OIDC) | Identidad personal, proveedores sociales, passkeys, rol demo, sesiones concurrentes y logout |
+| Supabase Auth (OIDC) | Identidad personal, proveedores sociales, rol demo, sesiones concurrentes y logout; passkeys planificadas post-MVP |
 | API | Resolver el workspace desde identidad/sesión y construir un contexto no controlado por cliente |
 | Worker | Expiración de medios a 30 días y limpieza idempotente de workspaces demo terminados |
 | Web (PWA) | Mostrar workspace actual, política y marca demo; mantener preview demo únicamente en memoria local; vaciar cola local al terminar la sesión |
 | Seeder | Materializar datos sintéticos versionados una sola vez por sesión demo |
-| Adaptadores mock | Simular OCR/voz y errores sin acceder a Azure ni interpretar el medio local |
+| Adaptadores mock | Simular OCR/voz y errores sin acceder al proveedor real ni interpretar el medio local |
 
-Para usuarios personales, `(issuer, subject)` resuelve el único workspace persistente, sin importar si el acceso fue por usuario/contraseña, proveedor social o passkey. Para demo, la identidad compartida se combina con `sid` o con un identificador servidor ligado a la sesión validada. La misma sesión recupera el mismo workspace; una sesión nueva obtiene otro. La sesión demo expira por logout, cierre de la aplicación o **10 minutos de inactividad**, y las modificaciones realizadas nunca persisten.
+Para usuarios personales, `(issuer, subject)` resuelve el único workspace persistente, sin importar si el acceso fue por usuario/contraseña o proveedor social. Las passkeys quedan planificadas post-MVP y resolverían la misma pareja issuer–subject al incorporarse. Para demo, la identidad compartida se combina con `sid` o con un identificador servidor ligado a la sesión validada. La misma sesión recupera el mismo workspace; una sesión nueva obtiene otro. La sesión demo expira por logout, cierre de la aplicación o **10 minutos de inactividad**, y las modificaciones realizadas nunca persisten.
 
 ## Frontend
 
@@ -83,7 +83,7 @@ Para usuarios personales, `(issuer, subject)` resuelve el único workspace persi
 | TypeScript | Contratos locales, estados y validación estática | No sustituye validación en tiempo de ejecución |
 | React | Composición de pantallas y componentes | No contiene reglas financieras canónicas |
 | Vite | Desarrollo y build estático | Sus variables públicas nunca contienen secretos |
-| React Router | Navegación y protección de rutas en experiencia | La seguridad real siempre se aplica en la API |
+| Hash routing propio | Navegación y protección de rutas en experiencia, sin dependencia de router | La seguridad real siempre se aplica en la API |
 | TanStack Query | Estado remoto, caché, invalidación y reintentos de lectura | No es almacén canónico ni persiste tokens |
 | React Hook Form y Zod | Formularios y validación de entrada | Los esquemas web no se reutilizan como entidades de dominio |
 | Material UI | Formularios, navegación, tablas, diálogos y tema responsive | Cada uso debe verificar accesibilidad, no asumirla por la librería |
@@ -120,7 +120,7 @@ Hono aporta routing, middleware por path, validación con `zValidator`/zod y str
 | Handlers de ruta y validación zod | Adaptador de entrada HTTP (`src/hono/routes/`) |
 | Middleware de auth (caller + workspace) y de errores | `src/hono/middleware/` |
 | Wiring explícito (`buildApp`) | Raíz de composición (`src/hono/composition.ts`) |
-| Configuración de Drizzle, pg-boss, S3-compatible, Supabase Auth y Azure | Adaptadores de infraestructura |
+| Configuración de Drizzle, pg-boss, S3-compatible, Supabase Auth y Gemini | Adaptadores de infraestructura |
 | Cualquier import de `hono` | Prohibido en dominio y aplicación |
 
 Los casos de uso reciben dependencias por constructor mediante puertos propios. La raíz de composición (`buildApp(env)`) los conecta con adaptadores concretos mediante una función explícita — no hay contenedor DI: el único lugar donde vive la elección de implementación es la composición. Desviaciones conocidas frente a NestJS (aceptadas): la autenticación por middleware precede a la validación del body (401 antes que 400 en requests inválidos sin auth), el JSON malformado devuelve el sobre `INVALID_BODY`, el trailing slash es estricto y los query params duplicados colapsan a un valor.
@@ -242,11 +242,11 @@ Guardar archivos en el sistema local o como `bytea` simplificaría la primera de
 
 ### Proveedor
 
-**Supabase Auth** es el adaptador de etapa 1: OIDC compatible, usuario/contraseña, proveedores sociales (Google, Facebook u otros habilitados en consola), passkeys/WebAuthn y recuperación gestionada, sin infraestructura propia que operar.
+**Supabase Auth** es el adaptador de etapa 1: OIDC compatible, usuario/contraseña, proveedores sociales (Google, Facebook u otros habilitados en consola) y recuperación gestionada, sin infraestructura propia que operar. Las passkeys/WebAuthn no están implementadas en la aplicación; quedan planificadas post-MVP sujetas al soporte del proveedor.
 
 El dominio solo conserva issuer y subject, por lo que sustituir el proveedor (por ejemplo por Amazon Cognito o Keycloak endurecido en etapa 2) no modifica reglas financieras ni casos de uso.
 
-Las capacidades concretas de passkeys y MFA dependen del soporte vigente del proveedor al implementar; se verifican en Fase 0 antes de comprometer la experiencia de registro.
+Las capacidades concretas de MFA y de una futura incorporación de passkeys dependen del soporte vigente del proveedor; se verificarán antes de comprometer la experiencia de registro.
 
 ## OCR, voz e interpretación
 
@@ -264,8 +264,8 @@ La transcripción no crea una transacción. Un analizador determinista por local
 
 ### Reproducibilidad y coste
 
-- Desarrollo y pruebas usan adaptadores deterministas con fixtures anonimizadas; no requieren credenciales ni red.
-- Las pruebas de contrato contra Azure son opt-in, acotadas y nunca parte de cada ejecución local.
+- Las pruebas usan adaptadores o fakes deterministas con fixtures anonimizadas; no requieren credenciales ni red.
+- Las pruebas de contrato contra el proveedor real (Gemini hoy; Azure solo si se adapta como alterno futuro) son opt-in, acotadas y nunca parte de cada ejecución local.
 - Producción aplica cuotas por usuario y globales, límite de páginas, tamaño y duración, timeout y kill switch.
 - El sistema mantiene entrada manual y puede conservar el borrador parcial.
 - No se promete que un free tier permanezca disponible.
@@ -312,9 +312,9 @@ No se despliega plataforma de observabilidad ni se instrumenta OpenTelemetry en 
 
 ### Desarrollo
 
-- Web y el proceso Node.js (API + worker) ejecutados desde el workspace.
+- Web, API y worker Node.js ejecutados desde el workspace como procesos separados.
 - PostgreSQL local o el proyecto Supabase gratuito; Supabase Storage y Supabase Auth configurados con credenciales de desarrollo.
-- Adaptadores simulados por defecto para OCR y voz.
+- Las pruebas usan adaptadores o fakes deterministas de OCR y voz; el procesamiento real implementado usa Gemini.
 - Servicios externos habilitados solo con credenciales fuera del repositorio.
 
 ### Etapa 1 — MVP en free tier (<20 usuarios)
@@ -327,8 +327,8 @@ No se despliega plataforma de observabilidad ni se instrumenta OpenTelemetry en 
 | Base de datos | **Supabase** Postgres | 500 MB, pausa tras 7 días de inactividad, sin backups automáticos (se documenta `pg_dump` programado) |
 | Cola | **pg-boss** en el mismo Postgres | Sin servicio adicional |
 | Archivos | **Supabase Storage** | 1 GB, buckets privados, ciclo de vida ≤30 días |
-| Identidad | **Supabase Auth** | 50k MAU; Google, Facebook y passkeys |
-| OCR / voz | **Azure AI** capa F0 | ~500 páginas/mes de Document Intelligence y ~5 h/mes de Speech; mocks por defecto |
+| Identidad | **Supabase Auth** | 50k MAU; Google y Facebook habilitados; passkeys planificadas post-MVP |
+| OCR / voz | **Gemini** | Adaptador implementado para extracción, categorización y transcripción; Azure queda como alternativa futura detrás de los mismos puertos |
 
 La web no convive con la API en Vercel/Cloudflare porque sus functions/Workers son invocaciones efímeras sin proceso persistente ni soporte para `pg`/`pg-boss`: el worker de la cola necesita un proceso continuo que pollee PostgreSQL. Un host de contenedores con proceso persistente resuelve ambas necesidades en el free tier. **Vercel fue evaluado y descartado por esta razón (2026-11)** — exigía reempaquetar la API a serverless + cron. Los pasos reales del despliegue están en `docs/08`.
 
@@ -365,7 +365,7 @@ La extracción de microservicios se evalúa solo con las métricas y umbrales de
 | Go | Rendimiento y binarios simples | Curva de productividad y menor ecosistema de componentes/formularios que TypeScript full-stack |
 | Spring Boot | Ecosistema empresarial y operación madura | Mayor cambio de contexto sin equipo JVM ni requisito que lo compense |
 | Backend en Vercel Functions | Mismo hosting que la web | Funciones efímeras sin proceso persistente para el worker de cola; Daemons ≈10 vCPU-h/mes en Hobby |
-| Keycloak autogestionado | OIDC abierto y completo | Requiere operar JVM, base y TLS propios; Supabase Auth cubre OAuth/passkeys en free tier |
+| Keycloak autogestionado | OIDC abierto y completo | Requiere operar JVM, base y TLS propios; Supabase Auth cubre OAuth social en free tier y las passkeys quedan post-MVP |
 | Redis + BullMQ | Cola de alto throughput | Infraestructura extra que el volumen del MVP no justifica; pg-boss resuelve la misma necesidad en Postgres |
 | Next.js | SSR, rutas servidor y plataforma full-stack | El producto autenticado no necesita SEO/SSR y podría difuminar la separación con la API |
 | MongoDB | Esquema flexible | Menor ajuste para integridad relacional, decimales, auditoría y reportes financieros |

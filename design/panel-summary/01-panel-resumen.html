@@ -1,0 +1,693 @@
+<!doctype html>
+<html lang="es-PE">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel de resumen — home ejecutiva · TFM Finanzas</title>
+<style>
+/* ============================================================
+   PANEL DE RESUMEN — home ejecutiva orientada a decisión
+   El Panel ya no duplica el registro de Movimientos: resume el
+   mes en una mirada (score, flujo neto, liquidez, alertas),
+   prioriza 2–3 alertas accionables, muestra minis de escenarios
+   estadísticos y distribución, propone un plan de 3 acciones con impacto y
+   solo exhibe una muestra breve de movimientos con salida clara
+   hacia el registro operativo (Movimientos) y el diagnóstico
+   profundo (Salud). Lenguaje visual violeta/menta del proyecto.
+   ============================================================ */
+:root{
+  color-scheme:light;
+  --bg:#f2f4f6;
+  --surface:#ffffff;
+  --surface-2:#eef1f4;
+  --ink:#1b1533;
+  --muted:#5d6472;
+  --border:#e2e6ec;
+  --accent:#7c3aed;
+  --accent-dark:#4c1d95;
+  --accent-soft:#ede9fe;
+  --grad:linear-gradient(135deg,#4c1d95 0%,#7c3aed 55%,#9333ea 100%);
+  --mint:#2cc795;
+  --income:#0d7a4c;
+  --expense:#b3261e;
+  --transfer:#7c6bad;
+  --warn:#9a6200;
+  --warn-bg:#fff4d6;
+  --danger-bg:#fdecea;
+  --ok-bg:#e7f7ef;
+  --info-bg:#eef2ff;
+  --tabbar-bg:#171221;
+  --radius:20px;
+  --radius-sm:12px;
+  --shadow-card:0 14px 34px -20px rgb(30 20 60/.22);
+  --shadow-soft:0 20px 50px -30px rgb(76 29 149/.28);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  background:linear-gradient(180deg,#f7f5fb 0%,var(--bg) 30%,var(--bg) 100%);
+  color:var(--ink);
+  font-size:15px;
+  line-height:1.5;
+}
+button{font:inherit;cursor:pointer}
+a{color:var(--accent)}
+:focus-visible{outline:3px solid #a78bfa;outline-offset:2px;border-radius:6px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+.skip{position:absolute;left:-9999px;top:0;z-index:300;background:var(--accent);color:#fff;padding:10px 16px;border-radius:0 0 10px 0;font-weight:700}
+.skip:focus{left:0}
+.visually-hidden{position:absolute!important;width:1px;height:1px;clip:rect(0 0 0 0);clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+.dec{font-weight:500;opacity:.55;font-size:.88em}
+.amt{font-variant-numeric:tabular-nums}
+
+/* ============ BASE = móvil/tablet (<1024px) ============ */
+.sidebar{display:none}
+.shell{display:block}
+
+.topbar{
+  position:sticky;top:0;z-index:70;
+  display:flex;align-items:center;gap:10px;
+  padding:10px 14px;
+  background:var(--surface);
+  border-bottom:1px solid var(--border);
+}
+.brand{display:flex;align-items:center;gap:9px}
+.brand-mark{
+  width:32px;height:32px;border-radius:11px;flex:none;
+  background:var(--grad);color:#fff;display:grid;place-items:center;
+  font-weight:800;font-size:12px;
+  box-shadow:0 8px 18px -8px rgb(111 45 244/.6);
+}
+.brand-name{font-weight:750;font-size:15px}
+.crumb{display:none}
+.crumb h1{margin:0;font-size:15px;font-weight:750}
+.crumb p{margin:0;font-size:11.5px;color:var(--muted)}
+.topbar-meta{margin-left:auto;display:flex;align-items:center;gap:8px}
+.demo-badge{
+  display:inline-flex;align-items:center;gap:7px;
+  border:1px solid #d9c9fb;background:#fff;color:var(--accent-dark);
+  font-size:11.5px;font-weight:800;border-radius:999px;padding:6px 10px;white-space:nowrap;
+}
+.demo-dot{width:8px;height:8px;border-radius:50%;background:var(--mint)}
+
+/* Tabbar móvil: pill oscura flotante con ítem activo menta */
+.tabbar{
+  position:fixed;left:12px;right:12px;
+  bottom:calc(10px + env(safe-area-inset-bottom,0px));
+  z-index:75;display:flex;
+  background:var(--tabbar-bg);
+  border:1px solid rgb(255 255 255/.08);
+  border-radius:26px;padding:4px;
+  box-shadow:0 18px 38px -14px rgb(10 5 30/.55);
+}
+.tabbar a{
+  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  min-height:48px;border-radius:20px;
+  color:rgb(255 255 255/.55);text-decoration:none;
+  font-size:9.5px;font-weight:650;
+}
+.tabbar a svg{width:19px;height:19px}
+.tabbar a:hover{color:#fff}
+.tabbar a[aria-current="page"]{color:var(--mint);background:rgb(61 214 140/.12)}
+
+.page{padding:16px 14px calc(120px + env(safe-area-inset-bottom,0px));max-width:1240px;margin:0 auto;display:grid;gap:14px}
+
+/* ---------- Hero: tu mes en una mirada ---------- */
+.hero{
+  background:rgb(255 255 255/.9);
+  border:1px solid var(--border);border-radius:24px;
+  padding:20px 18px;
+  box-shadow:var(--shadow-soft);
+  display:grid;gap:16px;
+}
+.eyebrow{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--accent);font-weight:850;margin:0 0 8px}
+.hero h1{margin:0 0 8px;font-size:23px;line-height:1.15;letter-spacing:-.02em}
+.lede{margin:0;color:var(--muted);font-size:13.5px;max-width:640px}
+.lede strong{color:var(--ink)}
+.hero-score{display:flex;align-items:center;gap:14px}
+.score-mini{position:relative;width:96px;height:96px;flex:none}
+.score-mini svg{width:96px;height:96px;display:block}
+.score-num{font-size:27px;font-weight:900;fill:var(--ink)}
+.score-of{font-size:10px;font-weight:700;fill:var(--muted)}
+.score-caption{min-width:0}
+.score-caption strong{display:block;font-size:13.5px}
+.score-caption p{margin:2px 0 0;color:var(--muted);font-size:11.5px;line-height:1.35}
+.score-pill{display:inline-block;margin-top:5px;font-size:10.5px;font-weight:850;border-radius:999px;padding:3px 9px;background:var(--ok-bg);color:var(--income)}
+.hero-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.fact{border:1px solid var(--border);background:#fff;border-radius:14px;padding:10px 11px;min-width:0}
+.fact span{display:block;color:var(--muted);font-size:9.5px;text-transform:uppercase;letter-spacing:.05em;font-weight:800}
+.fact strong{display:block;margin-top:3px;font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fact small{display:block;margin-top:1px;color:var(--muted);font-size:10.5px}
+.positive{color:var(--income)}
+.negative{color:var(--expense)}
+.attention{color:var(--warn)}
+
+/* ---------- Paneles genéricos ---------- */
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-card);padding:16px}
+.panel-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px}
+.panel h2{font-size:15px;margin:0}
+.hint{margin:3px 0 0;color:var(--muted);font-size:11.5px}
+.panel-tag{border-radius:999px;background:var(--accent-soft);color:var(--accent-dark);font-size:10.5px;font-weight:850;padding:4px 8px;white-space:nowrap}
+
+/* ---------- Zona de atención ---------- */
+.alert-list{display:grid;gap:10px}
+.alert{
+  display:grid;grid-template-columns:38px minmax(0,1fr);gap:11px;align-items:start;
+  padding:12px 13px;border-radius:16px;border:1px solid transparent;
+}
+.alert-icon{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;font-weight:950;font-size:16px}
+.alert-title{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;font-weight:700}
+.level{font-size:10px;text-transform:uppercase;letter-spacing:.06em;font-weight:900;border-radius:999px;padding:2.5px 8px}
+.alert p{margin:4px 0 8px;font-size:12px;color:var(--muted)}
+.alert-action{
+  justify-self:start;border:0;border-radius:10px;padding:7px 11px;
+  font-weight:800;font-size:12px;
+}
+.alert.critical{background:var(--danger-bg);border-color:#f1c8c4}
+.alert.critical .alert-icon{background:#f8c7c2;color:var(--expense)}
+.alert.critical .level{background:#f8c7c2;color:var(--expense)}
+.alert.critical .alert-action{background:var(--expense);color:#fff}
+.alert.warning{background:var(--warn-bg);border-color:#ecd58e}
+.alert.warning .alert-icon{background:#f5df9d;color:var(--warn)}
+.alert.warning .level{background:#f5df9d;color:var(--warn)}
+.alert.warning .alert-action{background:var(--warn);color:#fff}
+.alert.info{background:var(--info-bg);border-color:#d5ddf8}
+.alert.info .alert-icon{background:#d9e1ff;color:#3855a3}
+.alert.info .level{background:#d9e1ff;color:#3855a3}
+.alert.info .alert-action{background:#3855a3;color:#fff}
+
+/* ---------- Minis: proyección y distribución ---------- */
+.mini-chart{width:100%;height:auto;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;color:var(--muted);font-size:11.5px}
+.key{display:inline-flex;align-items:center;gap:6px}
+.swatch{width:9px;height:9px;border-radius:3px;display:inline-block;flex:none}
+.spend-summary{display:flex;align-items:baseline;gap:8px;margin-bottom:13px}
+.spend-summary strong{font-size:22px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.spend-summary span{color:var(--muted);font-size:11.5px}
+.hbar-list{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.hbar-row{display:grid;gap:5px}
+.hbar-meta{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:12px}
+.hbar-category{display:inline-flex;align-items:center;gap:7px;font-weight:700;min-width:0}
+.hbar-category small{color:var(--muted);font-weight:650}
+.hbar-amount{font-variant-numeric:tabular-nums;font-weight:800;white-space:nowrap}
+.hbar-track{height:10px;border-radius:999px;background:#ede9fe;overflow:hidden}
+.hbar-fill{height:100%;border-radius:inherit}
+.scale-note{margin:10px 0 0;color:var(--muted);font-size:10.5px}
+
+/* ---------- Plan sugerido ---------- */
+.plan{display:grid;gap:10px;counter-reset:step}
+.step{
+  position:relative;display:grid;gap:4px;
+  padding:12px 13px 12px 52px;
+  border:1px solid var(--border);border-radius:14px;background:#fbfafc;
+  counter-increment:step;
+}
+.step::before{
+  content:counter(step);
+  position:absolute;left:12px;top:12px;
+  width:28px;height:28px;border-radius:50%;
+  display:grid;place-items:center;
+  background:var(--grad);color:#fff;font-weight:900;font-size:13px;
+}
+.step-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.step-head strong{font-size:13px}
+.impact{font-size:10.5px;border-radius:999px;padding:3px 8px;background:var(--ok-bg);color:var(--income);font-weight:850;white-space:nowrap}
+.step p{margin:0;color:var(--muted);font-size:12px}
+
+/* ---------- Últimos movimientos (muestra) ---------- */
+.tx-list{display:grid;gap:8px}
+.tx-row{
+  display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:10px;align-items:center;
+  padding:9px 11px;border:1px solid var(--border);border-radius:14px;background:#fbfafc;
+}
+.tx-ico{width:34px;height:34px;border-radius:50%;display:grid;place-items:center}
+.tx-ico svg{width:16px;height:16px}
+.tx-ico.income{color:var(--income);background:color-mix(in srgb,var(--mint) 22%,transparent)}
+.tx-ico.expense{color:var(--expense);background:color-mix(in srgb,var(--expense) 12%,transparent)}
+.tx-ico.transfer{color:var(--transfer);background:color-mix(in srgb,var(--expense) 8%,transparent)}
+.tx-main{min-width:0}
+.tx-concept{font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tx-meta{font-size:11px;color:var(--muted)}
+.tx-amount{text-align:right;font-variant-numeric:tabular-nums}
+.tx-amount b{display:block;font-size:13px}
+.tx-amount.income b{color:var(--income)}
+.tx-amount.expense b{color:var(--expense)}
+.tx-amount.transfer b{color:var(--transfer)}
+.tx-amount small{color:var(--muted);font-size:10px}
+.movements-cta{
+  margin-top:12px;display:flex;flex-wrap:wrap;align-items:center;gap:10px;
+  padding-top:12px;border-top:1px dashed var(--border);
+}
+.movements-note{margin:0;font-size:11.5px;color:var(--muted);flex:1;min-width:180px}
+.btn-ghost{
+  display:inline-flex;align-items:center;gap:7px;
+  background:#fff;border:1px solid var(--border);color:var(--accent-dark);
+  border-radius:11px;padding:9px 13px;font-weight:800;font-size:12.5px;text-decoration:none;
+}
+.btn-ghost:hover{background:var(--surface-2)}
+.btn-ghost svg{width:14px;height:14px}
+
+/* ---------- CTA diagnóstico completo ---------- */
+.cta-salud{
+  background:var(--grad);color:#fff;border-radius:24px;
+  padding:20px 18px;
+  display:grid;gap:12px;
+  box-shadow:0 18px 40px -18px rgb(76 29 149/.6);
+}
+.cta-salud h2{margin:0;font-size:17px;letter-spacing:-.01em}
+.cta-salud p{margin:0;font-size:12.5px;color:rgb(255 255 255/.82);max-width:560px}
+.cta-salud .btn-salud{
+  justify-self:start;display:inline-flex;align-items:center;gap:8px;
+  background:#fff;color:var(--accent-dark);
+  border-radius:12px;padding:11px 16px;font-weight:850;font-size:13.5px;text-decoration:none;
+  box-shadow:0 10px 22px -10px rgb(0 0 0/.35);
+}
+.cta-salud .btn-salud svg{width:15px;height:15px}
+
+.foot-note{margin:2px 4px 0;font-size:11px;color:var(--muted);text-align:center}
+
+/* ============ TABLET 640–1023px ============ */
+@media (min-width:640px) and (max-width:1023px){
+  .page{padding:20px 22px calc(120px + env(safe-area-inset-bottom,0px));gap:16px}
+  .hero{grid-template-columns:minmax(0,1fr) auto;padding:24px;align-items:center}
+  .hero-facts{grid-column:1/-1}
+  .plan{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .cta-salud{grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:22px 24px}
+}
+
+/* ============ DESKTOP ≥1024px: sidebar + grid ============ */
+@media (min-width:1024px){
+  .tabbar{display:none}
+  .shell{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
+  .sidebar{
+    display:flex;flex-direction:column;
+    background:var(--surface);border-right:1px solid var(--border);
+    padding:18px 14px;gap:4px;
+    position:sticky;top:0;height:100vh;overflow-y:auto;
+  }
+  .sidebar .brand{padding:4px 8px 16px}
+  .sidebar .brand-name{font-size:15px}
+  .brand-sub{display:block;font-size:11.5px;color:var(--muted);font-weight:500}
+  .nav-label{font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:12px 8px 6px;font-weight:700}
+  .sidebar nav ul{list-style:none;margin:0;padding:0;display:grid;gap:3px}
+  .nav-item a{
+    display:grid;grid-template-columns:20px minmax(0,1fr);gap:10px;align-items:start;
+    padding:9px 10px;border-radius:12px;
+    color:var(--ink);text-decoration:none;
+  }
+  .nav-item a svg{width:18px;height:18px;margin-top:2px;stroke:var(--muted)}
+  .nav-item a .nav-name{display:block;font-weight:600;font-size:13.5px}
+  .nav-item a .nav-role{display:block;font-size:10.5px;color:var(--muted);font-weight:500;margin-top:1px}
+  .nav-item a:hover{background:var(--surface-2)}
+  .nav-item[aria-current="page"] a{background:var(--grad);color:#fff;box-shadow:0 8px 18px -10px rgb(111 45 244/.55)}
+  .nav-item[aria-current="page"] a svg{stroke:#fff}
+  .nav-item[aria-current="page"] a .nav-name{font-weight:750}
+  .nav-item[aria-current="page"] a .nav-role{color:rgb(255 255 255/.78)}
+  .sidebar-foot{margin-top:auto;padding:10px 8px 0;border-top:1px solid var(--border);font-size:12px;color:var(--muted)}
+  .sidebar-foot strong{color:var(--ink);display:block;font-size:13px}
+
+  .content{min-width:0;display:flex;flex-direction:column}
+  .topbar{padding:10px 24px;position:sticky}
+  .topbar .brand{display:none}
+  .crumb{display:block}
+
+  .page{padding:22px 26px 40px;gap:18px;max-width:none}
+
+  .hero{grid-template-columns:minmax(0,1.25fr) auto;padding:26px 30px;align-items:center;gap:26px}
+  .hero h1{font-size:29px}
+  .lede{font-size:14.5px}
+  .hero-facts{grid-column:1/-1;gap:12px}
+  .fact{padding:12px 14px}
+  .fact strong{font-size:18px}
+  .score-mini,.score-mini svg{width:130px;height:130px}
+  .score-num{font-size:36px}
+  .score-of{font-size:11px}
+
+  .board{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(300px,.85fr);gap:18px;align-items:start}
+  .board-col{display:grid;gap:18px;min-width:0}
+
+  .plan{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+  .panel{padding:20px}
+  .cta-salud{grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:24px 28px}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Saltar al contenido</a>
+
+<div class="shell">
+  <!-- ============ Sidebar desktop: roles diferenciados ============ -->
+  <aside class="sidebar" aria-label="Navegación principal">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">TF</div>
+      <div>
+        <div class="brand-name">TFM Finanzas</div>
+        <div class="brand-sub">Hogar · Lima</div>
+      </div>
+    </div>
+    <nav aria-label="Secciones">
+      <p class="nav-label">Principal</p>
+      <ul>
+        <li class="nav-item" aria-current="page">
+          <a href="#">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 12l9-8 9 8M5 10v10h14V10"/></svg>
+            <span><span class="nav-name">Panel</span><span class="nav-role">Resumen ejecutivo</span></span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a href="#">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>
+            <span><span class="nav-name">Movimientos</span><span class="nav-role">Registro operativo</span></span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a href="#">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 19V9m8 10V5m8 14v-7"/></svg>
+            <span><span class="nav-name">Reportes</span><span class="nav-role">Análisis</span></span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a href="#">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="0.6" fill="currentColor"/></svg>
+            <span><span class="nav-name">Ahorro</span><span class="nav-role">Metas</span></span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a href="#">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.3-9-9c-1.2-2.9.6-6 3.8-6 2 0 3.4 1.1 5.2 3 1.8-1.9 3.2-3 5.2-3 3.2 0 5 3.1 3.8 6-2 4.7-9 9-9 9z"/></svg>
+            <span><span class="nav-name">Salud</span><span class="nav-role">Diagnóstico profundo</span></span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+    <div class="sidebar-foot">
+      <strong>María Quispe</strong>
+      Hogar · Noviembre 2026
+    </div>
+  </aside>
+
+  <div class="content">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">TF</div>
+        <span class="brand-name">TFM Finanzas</span>
+      </div>
+      <div class="crumb">
+        <h1>Panel de resumen</h1>
+        <p>Tu mes en una mirada · Noviembre 2026</p>
+      </div>
+      <div class="topbar-meta">
+        <span class="demo-badge"><span class="demo-dot" aria-hidden="true"></span>Datos de demostración</span>
+      </div>
+    </header>
+
+    <main class="page" id="main">
+
+      <!-- ============ 1. HERO: tu mes en una mirada ============ -->
+      <section class="hero" aria-labelledby="hero-title">
+        <div>
+          <p class="eyebrow">Noviembre 2026 · Soles (PEN) · Datos de demostración</p>
+          <h1 id="hero-title">Tu mes en una mirada</h1>
+          <p class="lede">El presupuesto mensual va <strong>cumplido</strong>, el mes cierra con <strong>superávit</strong> y la deuda bajo control. La atención está en el <strong>fondo de emergencia</strong>: cubre solo 1.8 meses de gasto esencial frente a la meta de 3.</p>
+        </div>
+        <div class="hero-score">
+          <div class="score-mini">
+            <svg viewBox="0 0 130 130" role="img" aria-labelledby="score-t score-d">
+              <title id="score-t">Score de salud financiera</title>
+              <desc id="score-d">78 de 100, clasificado como bueno.</desc>
+              <circle cx="65" cy="65" r="52" fill="none" stroke="#e6e1f4" stroke-width="12"/>
+              <circle cx="65" cy="65" r="52" fill="none" stroke="#7c3aed" stroke-width="12" stroke-linecap="round" stroke-dasharray="255 327" transform="rotate(-90 65 65)"/>
+              <text x="65" y="64" text-anchor="middle" class="score-num">78</text>
+              <text x="65" y="82" text-anchor="middle" class="score-of">de 100</text>
+            </svg>
+          </div>
+          <div class="score-caption">
+            <strong>Salud financiera</strong>
+            <p>Bueno · presupuesto cumplido; brecha en liquidez</p>
+            <span class="score-pill">70–84 bueno</span>
+          </div>
+        </div>
+        <div class="hero-facts" aria-label="Cifras clave del mes">
+          <div class="fact">
+            <span>Flujo neto del mes</span>
+            <strong class="positive amt">+S/ 2,450</strong>
+            <small>▲ 12% vs. octubre</small>
+          </div>
+          <div class="fact">
+            <span>Liquidez</span>
+            <strong class="attention amt">1.8 meses</strong>
+            <small>Meta mínima: 3 meses</small>
+          </div>
+          <div class="fact">
+            <span>Alertas activas</span>
+            <strong class="amt">3</strong>
+            <small>1 crítica · 1 atención · 1 oportunidad</small>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ Board: atención + movimientos | minis ============ -->
+      <div class="board">
+        <div class="board-col">
+
+          <!-- 2. Zona de atención -->
+          <section class="panel" aria-labelledby="atencion-title">
+            <div class="panel-head">
+              <div>
+                <h2 id="atencion-title">Zona de atención</h2>
+                <p class="hint">Priorizadas por impacto; cada una propone una acción clara</p>
+              </div>
+              <span class="panel-tag">3 activas</span>
+            </div>
+            <div class="alert-list">
+              <article class="alert critical">
+                <span class="alert-icon" aria-hidden="true">!</span>
+                <div>
+                  <div class="alert-title"><span class="level">Crítica</span>Fondo de emergencia bajo</div>
+                  <p>El colchón actual cubre 1.8 meses del gasto esencial (S/ 3,050/mes). Faltan S/ 3,660 para la meta.</p>
+                  <button class="alert-action" type="button">Automatizar aporte de S/ 500</button>
+                </div>
+              </article>
+              <article class="alert warning">
+                <span class="alert-icon" aria-hidden="true">▲</span>
+                <div>
+                  <div class="alert-title"><span class="level">Atención</span>Ocio supera el ritmo previsto</div>
+                  <p>Va 31% sobre el promedio trimestral, una desviación de S/ 286 este mes.</p>
+                  <button class="alert-action" type="button">Activar pausa de 7 días</button>
+                </div>
+              </article>
+              <article class="alert info">
+                <span class="alert-icon" aria-hidden="true">i</span>
+                <div>
+                  <div class="alert-title"><span class="level">Oportunidad</span>Freelance se vuelve recurrente</div>
+                  <p>Cuarto mes seguido con ingresos freelance; separar impuestos reduce estrés de caja.</p>
+                  <button class="alert-action" type="button">Definir regla de reserva</button>
+                </div>
+              </article>
+            </div>
+          </section>
+
+          <!-- 4. Últimos movimientos: solo muestra breve -->
+          <section class="panel" aria-labelledby="movimientos-title">
+            <div class="panel-head">
+              <div>
+                <h2 id="movimientos-title">Últimos movimientos</h2>
+                <p class="hint">Muestra breve de los más recientes — el registro completo vive en Movimientos</p>
+              </div>
+              <span class="panel-tag">Vista previa</span>
+            </div>
+            <ul class="tx-list" style="list-style:none;margin:0;padding:0">
+              <li class="tx-row">
+                <span class="tx-ico expense"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14m-6-6l6 6 6-6"/></svg></span>
+                <div class="tx-main"><div class="tx-concept">Farmacia Inkafarma</div><div class="tx-meta">20 nov · Efectivo · Salud</div></div>
+                <div class="tx-amount expense"><b>− S/ 38<span class="dec">.20</span></b><small>Gasto</small></div>
+              </li>
+              <li class="tx-row">
+                <span class="tx-ico expense"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14m-6-6l6 6 6-6"/></svg></span>
+                <div class="tx-main"><div class="tx-concept">Mercado San Juan</div><div class="tx-meta">18 nov · Efectivo · Alimentación</div></div>
+                <div class="tx-amount expense"><b>− S/ 67<span class="dec">.85</span></b><small>Gasto</small></div>
+              </li>
+              <li class="tx-row">
+                <span class="tx-ico expense"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14m-6-6l6 6 6-6"/></svg></span>
+                <div class="tx-main"><div class="tx-concept">Internet Claro Hogar</div><div class="tx-meta">12 nov · BCP Soles · Servicios</div></div>
+                <div class="tx-amount expense"><b>− S/ 109<span class="dec">.00</span></b><small>Gasto</small></div>
+              </li>
+              <li class="tx-row">
+                <span class="tx-ico income"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 19V5m-6 6l6-6 6 6"/></svg></span>
+                <div class="tx-main"><div class="tx-concept">Pago proyecto freelance</div><div class="tx-meta">6 nov · Interbank Dólares · Trabajo extra</div></div>
+                <div class="tx-amount income"><b>+ S/ 3,060<span class="dec">.00</span></b><small>Ingreso</small></div>
+              </li>
+              <li class="tx-row">
+                <span class="tx-ico income"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 19V5m-6 6l6-6 6 6"/></svg></span>
+                <div class="tx-main"><div class="tx-concept">Sueldo mensual</div><div class="tx-meta">3 nov · BCP Soles · Sueldo</div></div>
+                <div class="tx-amount income"><b>+ S/ 4,500<span class="dec">.00</span></b><small>Ingreso</small></div>
+              </li>
+            </ul>
+            <div class="movements-cta">
+              <p class="movements-note">Estos son solo los 5 más recientes. Filtrar, editar y registrar movimientos se hace en la sección operativa.</p>
+              <a class="btn-ghost" href="#">Ver todos los movimientos
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6l6 6-6 6"/></svg>
+              </a>
+            </div>
+          </section>
+        </div>
+
+        <div class="board-col">
+          <!-- 3a. Mini proyección de saldo -->
+          <section class="panel" aria-labelledby="proyeccion-title">
+            <div class="panel-head">
+              <div>
+                <h2 id="proyeccion-title">Saldo y escenarios</h2>
+                <p class="hint">Real del mes + tres escenarios estadísticos a 30 días</p>
+              </div>
+              <span class="panel-tag">p20–p90</span>
+            </div>
+            <svg class="mini-chart" viewBox="0 0 340 170" role="img" aria-labelledby="proj-t proj-d">
+              <title id="proj-t">Escenarios de saldo a 30 días</title>
+              <desc id="proj-d">El saldo real sube de S/ 12,400 a S/ 14,200 en cuatro semanas. Desde hoy se proyectan tres escenarios estadísticos a 30 días: óptimo S/ 17,400, medio S/ 16,550 y malo S/ 15,300.</desc>
+              <rect x="196" y="12" width="136" height="128" rx="10" fill="#f5f0ff"/>
+              <text x="206" y="28" font-size="10" fill="#5d6472">Proyección 30 días</text>
+              <line x1="30" y1="140" x2="330" y2="140" stroke="#dfe3ea"/>
+              <line x1="30" y1="105" x2="330" y2="105" stroke="#edf0f4"/>
+              <line x1="30" y1="70" x2="330" y2="70" stroke="#edf0f4"/>
+              <line x1="30" y1="35" x2="330" y2="35" stroke="#edf0f4"/>
+              <text x="4" y="143" font-size="10" fill="#5d6472">12k</text>
+              <text x="4" y="108" font-size="10" fill="#5d6472">14k</text>
+              <text x="4" y="73" font-size="10" fill="#5d6472">16k</text>
+              <text x="4" y="38" font-size="10" fill="#5d6472">18k</text>
+              <path d="M40 132 L86 122 L132 112 L178 99" fill="none" stroke="#7c3aed" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M178 99 L224 82 L280 62 L322 45" fill="none" stroke="#0d7a4c" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="6 5"/>
+              <path d="M178 99 L224 88 L280 72 L322 60" fill="none" stroke="#f0ab45" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="6 5"/>
+              <path d="M178 99 L224 94 L280 87 L322 79" fill="none" stroke="#b3261e" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="6 5"/>
+              <g fill="#7c3aed"><circle cx="40" cy="132" r="3"/><circle cx="86" cy="122" r="3"/><circle cx="132" cy="112" r="3"/><circle cx="178" cy="99" r="4"/></g>
+              <circle cx="322" cy="45" r="3.5" fill="#0d7a4c"/>
+              <circle cx="322" cy="60" r="3.5" fill="#f0ab45"/>
+              <circle cx="322" cy="79" r="3.5" fill="#b3261e"/>
+              <text x="330" y="39" text-anchor="end" font-size="10" font-weight="800" fill="#1b1533">Óptimo S/ 17.4k</text>
+              <text x="330" y="57" text-anchor="end" font-size="10" font-weight="800" fill="#1b1533">Medio S/ 16.55k</text>
+              <text x="330" y="91" text-anchor="end" font-size="10" font-weight="800" fill="#1b1533">Malo S/ 15.3k</text>
+              <text x="178" y="88" text-anchor="middle" font-size="10" font-weight="800" fill="#1b1533">S/ 14.2k</text>
+              <text x="40" y="158" text-anchor="middle" font-size="9.5" fill="#5d6472">S1</text>
+              <text x="86" y="158" text-anchor="middle" font-size="9.5" fill="#5d6472">S2</text>
+              <text x="132" y="158" text-anchor="middle" font-size="9.5" fill="#5d6472">S3</text>
+              <text x="178" y="158" text-anchor="middle" font-size="9.5" fill="#5d6472">Hoy</text>
+              <text x="224" y="158" text-anchor="middle" font-size="9.5" fill="#5d6472">+10</text>
+              <text x="280" y="158" text-anchor="middle" font-size="9.5" fill="#5d6472">+20</text>
+              <text x="322" y="158" text-anchor="middle" font-size="9.5" fill="#5d6472">+30</text>
+            </svg>
+            <div class="legend" aria-label="Leyenda">
+              <span class="key"><span class="swatch" style="background:#7c3aed"></span>Saldo real</span>
+              <span class="key"><span class="swatch" style="background:#0d7a4c"></span>Óptimo p90</span>
+              <span class="key"><span class="swatch" style="background:#f0ab45"></span>Medio p50</span>
+              <span class="key"><span class="swatch" style="background:#b3261e"></span>Malo p20</span>
+              <span class="key">Bandas estadísticas, no certezas</span>
+            </div>
+          </section>
+
+          <!-- 3b. Mini distribución de gasto -->
+          <section class="panel" aria-labelledby="distribucion-title">
+            <div class="panel-head">
+              <div>
+                <h2 id="distribucion-title">Distribución del gasto</h2>
+                <p class="hint">Top categorías de noviembre</p>
+              </div>
+            </div>
+            <div class="spend-summary">
+              <strong class="amt">S/ 6,450</strong>
+              <span>gasto total de noviembre</span>
+            </div>
+            <ul class="hbar-list" aria-label="Distribución del gasto por categoría">
+              <li class="hbar-row">
+                <div class="hbar-meta"><span class="hbar-category"><span class="swatch" style="background:#7c3aed"></span>Vivienda <small>35%</small></span><span class="hbar-amount">S/ 2,258</span></div>
+                <div class="hbar-track" aria-hidden="true"><div class="hbar-fill" style="width:100%;background:#7c3aed"></div></div>
+              </li>
+              <li class="hbar-row">
+                <div class="hbar-meta"><span class="hbar-category"><span class="swatch" style="background:#2cc795"></span>Alimentación <small>24%</small></span><span class="hbar-amount">S/ 1,548</span></div>
+                <div class="hbar-track" aria-hidden="true"><div class="hbar-fill" style="width:68.6%;background:#2cc795"></div></div>
+              </li>
+              <li class="hbar-row">
+                <div class="hbar-meta"><span class="hbar-category"><span class="swatch" style="background:#f0ab45"></span>Transporte <small>13%</small></span><span class="hbar-amount">S/ 839</span></div>
+                <div class="hbar-track" aria-hidden="true"><div class="hbar-fill" style="width:37.2%;background:#f0ab45"></div></div>
+              </li>
+              <li class="hbar-row">
+                <div class="hbar-meta"><span class="hbar-category"><span class="swatch" style="background:#b3261e"></span>Salud <small>10%</small></span><span class="hbar-amount">S/ 645</span></div>
+                <div class="hbar-track" aria-hidden="true"><div class="hbar-fill" style="width:28.6%;background:#b3261e"></div></div>
+              </li>
+              <li class="hbar-row">
+                <div class="hbar-meta"><span class="hbar-category"><span class="swatch" style="background:#7c6bad"></span>Otros <small>18%</small></span><span class="hbar-amount">S/ 1,160</span></div>
+                <div class="hbar-track" aria-hidden="true"><div class="hbar-fill" style="width:51.4%;background:#7c6bad"></div></div>
+              </li>
+            </ul>
+            <p class="scale-note">Barras proporcionales a Vivienda, la categoría con mayor gasto.</p>
+          </section>
+        </div>
+      </div>
+
+      <!-- ============ 5. Plan sugerido ============ -->
+      <section class="panel" aria-labelledby="plan-title">
+        <div class="panel-head">
+          <div>
+            <h2 id="plan-title">Plan sugerido</h2>
+            <p class="hint">Tres acciones ordenadas por impacto estimado este mes</p>
+          </div>
+          <span class="panel-tag">3 acciones</span>
+        </div>
+        <div class="plan">
+          <article class="step">
+            <div class="step-head"><strong>Automatizar S/ 500 al fondo de emergencia</strong><span class="impact">+0.16 meses de liquidez</span></div>
+            <p>Programada el día de pago, no compite con gastos variables.</p>
+          </article>
+          <article class="step">
+            <div class="step-head"><strong>Poner pausa de 7 días al ocio</strong><span class="impact">S/ 180 estimado</span></div>
+            <p>Corrige la desviación sin tocar vivienda, alimentación ni salud.</p>
+          </article>
+          <article class="step">
+            <div class="step-head"><strong>Cancelar suscripciones sin uso</strong><span class="impact">S/ 65 mensuales</span></div>
+            <p>Dos cargos repetidos desde agosto no muestran uso registrado.</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- ============ 6. CTA diagnóstico completo ============ -->
+      <section class="cta-salud" aria-labelledby="cta-title">
+        <div>
+          <h2 id="cta-title">¿Quieres entender el porqué detrás de cada cifra?</h2>
+          <p>Salud es el análisis profundo: score por dimensión, cumplimiento del presupuesto, bandas estadísticas p20/p50/p90, alertas explicadas y plan completo de acción.</p>
+        </div>
+        <a class="btn-salud" href="#">Ver diagnóstico completo
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6l6 6-6 6"/></svg>
+        </a>
+      </section>
+
+      <p class="foot-note">Datos de demostración · Todos los montos en soles (PEN, S/) · Noviembre 2026 · Este artboard es solo diseño, no implementación.</p>
+    </main>
+  </div>
+</div>
+
+<!-- ============ Tabbar móvil (<1024px) ============ -->
+<nav class="tabbar" aria-label="Navegación principal">
+  <a href="#" aria-current="page">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 12l9-8 9 8M5 10v10h14V10"/></svg>
+    Panel
+  </a>
+  <a href="#">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>
+    Movimientos
+  </a>
+  <a href="#">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 19V9m8 10V5m8 14v-7"/></svg>
+    Reportes
+  </a>
+  <a href="#">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/></svg>
+    Ahorro
+  </a>
+  <a href="#">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.3-9-9c-1.2-2.9.6-6 3.8-6 2 0 3.4 1.1 5.2 3 1.8-1.9 3.2-3 5.2-3 3.2 0 5 3.1 3.8 6-2 4.7-9 9-9 9z"/></svg>
+    Salud
+  </a>
+</nav>
+
+</body>
+</html>

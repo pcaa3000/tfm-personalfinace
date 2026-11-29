@@ -52,6 +52,14 @@ export class GetCashFlowReportUseCase {
       period.value.from,
       period.value.to,
     );
-    return ok(toCashFlowReportView(period.value, rows));
+    // S16: closing balances accumulate through the period end only —
+    // the `to` bound, never `from` — so pre-period movements and the
+    // initial balance participate without changing the row universe.
+    const closingBalances = await this.query.closingBalancesPerAccount(
+      command.workspaceId,
+      period.value.currency,
+      period.value.to,
+    );
+    return ok(toCashFlowReportView(period.value, rows, closingBalances));
   }
 }

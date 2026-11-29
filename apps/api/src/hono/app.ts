@@ -9,6 +9,8 @@ import type { HonoEnv } from "./middleware/auth.js";
 import type { AccountRouteDeps } from "./routes/accounts.js";
 import { registerAccountRoutes } from "./routes/accounts.js";
 import type { BalanceRouteDeps } from "./routes/balance.js";
+import type { BudgetsRouteDeps } from "./routes/budgets.js";
+import { registerBudgetsRoutes } from "./routes/budgets.js";
 import { registerBalanceRoutes } from "./routes/balance.js";
 import type { CategoryRouteDeps } from "./routes/categories.js";
 import { registerCategoryRoutes } from "./routes/categories.js";
@@ -18,12 +20,16 @@ import type { DemoRouteDeps } from "./routes/demo.js";
 import { registerDemoRoutes } from "./routes/demo.js";
 import type { NotificationRouteDeps } from "./routes/notifications.js";
 import { registerNotificationRoutes } from "./routes/notifications.js";
+import type { InsightsRouteDeps } from "./routes/insights.js";
+import { registerInsightsRoutes } from "./routes/insights.js";
 import type { PeriodClosesRouteDeps } from "./routes/period-closes.js";
 import { registerPeriodClosesRoutes } from "./routes/period-closes.js";
 import type { ReceiptRouteDeps } from "./routes/receipts.js";
 import { registerReceiptRoutes } from "./routes/receipts.js";
 import type { ReportsRouteDeps } from "./routes/reports.js";
 import { registerReportsRoutes } from "./routes/reports.js";
+import type { SavingsRouteDeps } from "./routes/savings.js";
+import { registerSavingsRoutes } from "./routes/savings.js";
 import type { TransactionRouteDeps } from "./routes/transactions.js";
 import { registerTransactionRoutes } from "./routes/transactions.js";
 import type { VoiceRouteDeps } from "./routes/voices.js";
@@ -37,12 +43,15 @@ export type { HonoEnv } from "./middleware/auth.js";
 export type HonoDeps = TransactionRouteDeps &
   AccountRouteDeps &
   BalanceRouteDeps &
+  BudgetsRouteDeps &
   CategoryRouteDeps &
   CurrencyRouteDeps &
   WorkspaceRouteDeps &
   NotificationRouteDeps &
   PeriodClosesRouteDeps &
   ReportsRouteDeps &
+  InsightsRouteDeps &
+  SavingsRouteDeps &
   ReceiptRouteDeps &
   VoiceRouteDeps &
   DemoRouteDeps;
@@ -196,6 +205,9 @@ export function createApp(
   registerNotificationRoutes(app, deps);
   registerPeriodClosesRoutes(app, deps);
   registerReportsRoutes(app, deps);
+  registerInsightsRoutes(app, deps);
+  registerSavingsRoutes(app, deps);
+  registerBudgetsRoutes(app, deps);
   registerReceiptRoutes(app, deps);
   registerVoiceRoutes(app, deps);
   // demo-maria-login T1 (S4): /demo/reset stays dev-only — the

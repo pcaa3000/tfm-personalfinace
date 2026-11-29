@@ -1,0 +1,32 @@
+{
+  "title": "Panel de diagnóstico financiero del hogar",
+  "brief": "Direcciones de diseño para un dashboard financiero en español es-PE con datos de demostración de noviembre 2026. Cada artboard combina métricas, alertas, indicadores de salud financiera, gráficos y recomendaciones accionables con una jerarquía distinta.",
+  "viewportIntent": {
+    "width": 1440,
+    "height": 900,
+    "responsiveBreakpoint": 980
+  },
+  "artboards": [
+    {
+      "file": "01-centro-diagnostico.html",
+      "title": "Centro de diagnóstico financiero",
+      "tradeoff": "Vista integral tipo workspace con navegación lateral persistente; equilibra KPIs, gráficos, alertas y recomendaciones, a costa de repartir la atención entre varios módulos.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "02-salud-score.html",
+      "title": "Salud financiera · Score editorial",
+      "tradeoff": "Prioriza comprensión y confianza mediante un score radial hero, navegación horizontal y narrativa editorial; sacrifica densidad operativa y rapidez de triaje.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "03-semaforo-accionable.html",
+      "title": "Semáforo accionable · Cabina de decisiones",
+      "tradeoff": "Prioriza triaje y ejecución con carriles de severidad dominantes y próximas mejores acciones con impacto, esfuerzo y responsable; sacrifica protagonismo visual de los gráficos.",
+      "width": 1440,
+      "height": 900
+    }
+  ]
+}

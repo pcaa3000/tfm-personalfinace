@@ -25,6 +25,8 @@ Generación de reportes por moneda y período según docs/04, con cierre mensual
 
 - **S15** (L30): ReportsPage debe compartir el chrome de la app (no header propio): TopBar con acciones superiores (Nuevo movimiento abre NewMovementDialog), MobileNav en móvil con nav a la lista, y Sidebar con los mismos callbacks que LedgerPage (onNavigateList, onOpenManagement). El contenido de reportes no cambia.
 
+- **S16** (L33, decisión "Saldo al cierre del período"): Cada fila de cuenta del reporte de flujo de caja incluye `closingBalance` como decimal string: saldo inicial de la cuenta más movimientos confirmados y no anulados hasta el fin del período consultado, calculado como ingresos − gastos + transferencias entrantes − transferencias salientes. El grupo sin cuenta (`accountId: null`) expone `closingBalance: null`. El saldo se muestra en la tabla desktop, las tarjetas móviles y la exportación CSV/XLSX sin cambiar el universo de filas existente del reporte.
+
 ## Tasks
 
 | ID | Corte | S# | Ruta | Estado | Commit / Evidencia |
@@ -45,6 +47,7 @@ Generación de reportes por moneda y período según docs/04, con cierre mensual
 | T14 | Resumen ejecutivo + secciones colapsables con auto-apertura | S13 | web | done | RED 5/5→GREEN 28/28; web 512 |
 | T15 | Detector monthly_recurring inter-ventana para suscripciones mensuales | S14 | api+web | done | RED 3→GREEN 26/26; reports 139/139, web 50 |
 | T16 | Chrome compartido en ReportsPage: TopBar + MobileNav + Sidebar callbacks | S15 | web | done | RED 3→GREEN 36/36; web 519 |
+| T17 | Saldo al cierre del período por cuenta en flujo de caja API + web + exportación | S16 | api+web | done | sin commit (queda en working tree); RED observado API 11 fallando/23 + web 2 fallando/38 → GREEN API 82/82 focales, web 62/62 focal; suites API 2030/2030 y web 939/939; typecheck+lint+depcruise limpios |
 
 ## Log
 
@@ -80,3 +83,5 @@ Generación de reportes por moneda y período según docs/04, con cierre mensual
 - **L30** (usuario): "los botones del menú superior al cambiar a reportes desaparecen, ¿es correcto?" → no: ReportsPage construye header propio y no renderiza TopBar ni MobileNav — en móvil el usuario queda sin nav inferior (atrapado). "ok, proceder" autoriza T16.
 - **L31** (proceso): T16 — TopBar/Sidebar/MobileNav compartidos; header ad-hoc eliminado; NewMovementDialog + 5 diálogos de gestión con wiring idéntico a LedgerPage; crumb via prop `crumbKey` (default "nav.panel" — ledger intacto). Diffs residuales aceptados: pendingCount=0 en reportes (badge sync es del ledger); ~120 líneas de wiring duplicadas Ledger↔Reports (extraer ManagementDialogs agregado = backlog).
 - **L32** (revisión nativa 8ª ronda): T16 aprobado (readability+reliability), 7 advisory → backlog: ~100 líneas wiring duplicado Ledger↔Reports sin marca (extraer agregado); CurrenciesDialog onRevise descarta campos extra de ReviseCurrencyInput; loadError inline IIFE; crypto.randomUUID() falla en contexto inseguro sin feedback (patrón ya existente en LedgerPage); wiring de mutaciones/invalidación sin specs de éxito; key ["accounts"] con includeArchived:true comparte cache con ledger (paridad solo por comentario); spec FAB usa selector .MuiFab-root.
+- **L33** (usuario): "en los reportes de flujo de caja por cuenta, agregar el saldo por cuenta." Decisión (ask_user_choice): **Saldo al cierre del período** — saldo inicial + movimientos confirmados hasta el fin del período mostrado; coherente para meses históricos y actual.
+- **L34** (proceso): T17 delegada por backstop de contexto. Implementación agrega `closingBalance` aditivo al contrato API/web/exportación sin cambiar el universo de filas. El worker frenó al detectar 3 fixtures de diagnosis fuera de superficie que rompían `tsc`; el padre completó solo esas líneas aditivas (`closingBalance: "2400.00"`) y reran validación. ASSESS medium, `reviewDue=false` (under_budget), self-verification suficiente, sin verifier independiente.

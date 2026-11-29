@@ -1,6 +1,6 @@
 # Arquitectura de solución
 
-La plataforma se construirá como un monolito modular con dos unidades desplegables en etapa 1 —la PWA web y un proceso Node que contiene API y worker— y límites de dominio preparados para una extracción posterior. La prioridad es proteger la integridad financiera, operar en capa gratuita con menos de 20 usuarios y mantener bajo el coste operativo, no simular una arquitectura de gran empresa antes de necesitarla.
+La plataforma se construye como un monolito modular con una PWA estática y dos procesos Node en etapa 1 —API y worker— y límites de dominio preparados para una extracción posterior. La prioridad es proteger la integridad financiera, operar en capa gratuita con menos de 20 usuarios y mantener bajo el coste operativo, no simular una arquitectura de gran empresa antes de necesitarla.
 
 ## Vista ejecutiva
 
@@ -8,7 +8,7 @@ La plataforma se construirá como un monolito modular con dos unidades desplegab
 |---|---|
 | Estilo inicial | Monolito modular con Clean Architecture y principios SOLID por contexto |
 | Frontera cliente | PWA React/Vite con cola local offline, separada de una API REST versionada |
-| Procesamiento lento | Handlers de cola en el mismo proceso que la API (etapa 1); procesos separados en etapa 2 |
+| Procesamiento lento | Handlers de cola en un proceso worker separado desde etapa 1; escalado o separación por cola en etapa 2 |
 | Cola de trabajos | pg-boss sobre PostgreSQL; el job se encola en la misma transacción del caso de uso |
 | Fuente de verdad | PostgreSQL (Supabase en etapa 1, RDS/Aurora en etapa 2) |
 | Binarios | Almacenamiento privado compatible con S3 (Supabase Storage; Amazon S3 en etapa 2) |
@@ -28,7 +28,7 @@ La plataforma se construirá como un monolito modular con dos unidades desplegab
 
 ## Contexto del sistema
 
-La persona usuaria interactúa con la PWA, que puede operar sin conexión encolando registros y capturas localmente. La web consume una única API pública y carga activos mediante URLs firmadas. La API coordina casos de uso y estado canónico; los handlers de trabajos comparten su proceso en etapa 1. Supabase Auth autentica (usuario/contraseña, proveedores sociales y passkeys). Azure procesa documentos o audio solo después de autorización y dentro de las cuotas configuradas.
+La persona usuaria interactúa con la PWA, que puede operar sin conexión encolando registros manuales localmente; el encolado offline de capturas de imagen/audio queda planificado post-MVP — en la implementación actual la captura exige conexión. La web consume una única API pública y carga activos mediante URLs firmadas. La API coordina casos de uso y estado canónico; los handlers de trabajos corren en un proceso worker separado sobre la misma base de datos. Supabase Auth autentica (usuario/contraseña y proveedores sociales; passkeys planificadas post-MVP). Gemini procesa documentos o audio solo después de autorización y dentro de las cuotas configuradas; Azure queda como alternativa futura detrás de los mismos puertos.
 
 Ningún proveedor externo puede escribir directamente en las tablas de negocio ni confirmar transacciones.
 
@@ -37,18 +37,18 @@ Ningún proveedor externo puede escribir directamente en las tablas de negocio n
 | Contenedor | Responsabilidad | Estado propio | Escalado |
 |---|---|---|---|
 | Web (PWA) | Experiencia, formularios, permisos de cámara/micrófono, cola local offline, revisión y visualización | Cola local en IndexedDB (descartable tras sync o logout) y caché no canónica | CDN y caché estática |
-| API + worker | HTTP, autorización, validación, comandos síncronos, consultas y handlers de trabajos (OCR, voz, mantenimiento, agregados) en el mismo proceso | Ninguno en disco local | Réplicas sin estado; en etapa 2 se separan API y workers por cola |
+| API y worker | HTTP, autorización, validación, comandos síncronos y consultas (API); handlers de trabajos (OCR, voz, mantenimiento, agregados) en proceso worker separado | Ninguno en disco local | Réplicas sin estado; en etapa 2 se separan workers por cola |
 | PostgreSQL | Datos canónicos, revisiones, estados de trabajos, presupuestos, planes, proyecciones y cola pg-boss | Persistente | Índices, pooling, réplicas de lectura cuando proceda |
 | Almacenamiento S3 | Imágenes, documentos y audios privados con expiración máxima de 30 días | Objetos con ciclo de vida | Servicio de objetos |
-| Proveedor OIDC | Credenciales, OAuth social, passkeys, sesiones, recuperación y factores | Identidad externa | Responsabilidad del proveedor |
-| Azure Document Intelligence | Extracción OCR de tickets | Respuesta externa temporal | Cuotas y límites del proveedor |
-| Azure AI Speech | Transcripción de audio | Respuesta externa temporal | Cuotas y límites del proveedor |
+| Proveedor OIDC | Credenciales, OAuth social, sesiones, recuperación y factores; passkeys planificadas post-MVP | Identidad externa | Responsabilidad del proveedor |
+| Gemini | Extracción OCR de tickets | Respuesta externa temporal | Cuotas y límites del proveedor |
+| Gemini | Transcripción y extracción de audio | Respuesta externa temporal | Cuotas y límites del proveedor |
 | Observabilidad | Logs estructurados, métricas y alertas básicas | Telemetría sin contenido financiero | Trazas OpenTelemetry en etapa 2 |
 
 ### Fronteras de despliegue
 
-- En etapa 1 existen dos artefactos desplegables: la PWA estática y un proceso Node que aloja API y handlers de worker juntos.
-- API y worker comparten proceso, pero sus módulos permanecen separados por las reglas de importación; separarlos en etapa 2 es un cambio de bootstrap, no de negocio.
+- En etapa 1 existen tres artefactos de ejecución: la PWA estática, la API Node y el worker Node.
+- API y worker comparten módulos y composición, pero se ejecutan como procesos separados; dividir workers por cola en etapa 2 es un cambio de bootstrap, no de negocio.
 - No existe gateway en el MVP: la web llama a una sola API versionada.
 - PostgreSQL y el almacenamiento de objetos son dependencias de red gestionadas, nunca directorios del contenedor.
 - OCR y voz no forman parte de la transacción HTTP que acepta una captura.
@@ -59,7 +59,7 @@ Los módulos son fronteras de negocio, no microservicios anticipados.
 
 | Módulo | Responsabilidad | Datos que posee | Interfaz pública interna |
 |---|---|---|---|
-| Perfil e identidad | Vincular identidad externa (usuario/contraseña, social, passkey), preferencias, zona horaria, workspace y consentimientos | Perfil, vínculo issuer–subject, preferencias, workspace y consentimientos | Consultar contexto del workspace y actualizar preferencias |
+| Perfil e identidad | Vincular identidad externa (usuario/contraseña y social; passkey post-MVP), preferencias, zona horaria, workspace y consentimientos | Perfil, vínculo issuer–subject, preferencias, workspace y consentimientos | Consultar contexto del workspace y actualizar preferencias |
 | Libro de transacciones | Crear, confirmar, revisar, anular y consultar ingresos, gastos y transferencias | Transacción, revisiones y referencias de origen | Registrar, revisar, anular y resumir movimientos confirmados |
 | Cuentas | Mantener cuentas por moneda con saldo inicial, tipo de instrumento y estado activo/archivado | Cuenta, saldo inicial, tipo y estado | Validar cuenta, consultar cuentas y resolver moneda por cuenta |
 | Monedas | Mantener el catálogo de monedas del workspace y exponer la tabla ISO 4217 con nombres localizables | Moneda del workspace y uso por cuentas/transacciones (proyección de solo lectura) | Consultar catálogo ISO y catálogo del workspace, dar de alta, renombrar sin uso y archivar monedas; verificar moneda activa |
@@ -86,10 +86,10 @@ Los módulos son fronteras de negocio, no microservicios anticipados.
 | Dominio | Entidades, value objects, invariantes, políticas y eventos de dominio | Lenguaje y un shared kernel mínimo |
 | Aplicación | Casos de uso, puertos de entrada/salida, autorización contextual y transacciones lógicas | Dominio |
 | Adaptadores de entrada | Controllers HTTP, handlers de worker, tareas programadas y mapeo de DTO | Aplicación y dominio para mapeo |
-| Adaptadores de salida | Repositorios Drizzle, pg-boss, S3-compatible, Azure, OIDC, reloj y telemetría | Puertos de aplicación y modelos externos |
+| Adaptadores de salida | Repositorios Drizzle, pg-boss, S3-compatible, Gemini, OIDC, reloj y telemetría | Puertos de aplicación y modelos externos |
 | Composición | Función `buildApp` (wiring explícito), configuración e inyección concreta | Todas las capas para ensamblarlas |
 
-La dirección es hacia el dominio. Dominio y aplicación no importan React, Hono, Drizzle, pg-boss, SDK de Azure, S3 ni proveedores OIDC concretos.
+La dirección es hacia el dominio. Dominio y aplicación no importan React, Hono, Drizzle, pg-boss, SDK del proveedor de OCR/voz, S3 ni proveedores OIDC concretos.
 
 ### Shared kernel permitido
 
@@ -165,7 +165,7 @@ Los payloads de jobs incluyen ID del trabajo, versión, tipo, instante, workspac
 ### Transacciones y consistencia
 
 - Un caso de uso modifica un agregado y encola sus trabajos en una única transacción PostgreSQL.
-- No se sostiene una transacción de base mientras se llama a Azure, S3 u OIDC.
+- No se sostiene una transacción de base mientras se llama al proveedor de OCR/voz, S3 u OIDC.
 - Un flujo entre módulos puede ser eventualmente consistente y debe mostrar su estado.
 - Reportes y recomendaciones conservan la versión del snapshot utilizado.
 - Una revisión posterior invalida proyecciones y planes afectados en lugar de modificarlos silenciosamente.
@@ -220,7 +220,7 @@ La web no utiliza modelos internos del backend. Su cliente se regenera desde el 
 
 ### Flujo
 
-1. La web inicia Authorization Code con PKCE contra el proveedor OIDC usando una redirect URI registrada para el entorno. La persona elige usuario/contraseña, un proveedor social (Google, Facebook u otro habilitado) o una passkey.
+1. La web inicia Authorization Code con PKCE contra el proveedor OIDC usando una redirect URI registrada para el entorno. La persona elige usuario/contraseña o un proveedor social (Google, Facebook u otro habilitado); las passkeys quedan planificadas post-MVP.
 2. El proveedor autentica y devuelve el resultado a la web.
 3. La web utiliza un access token de vida corta sin persistirlo en almacenamiento accesible a scripts.
 4. La API valida firma, issuer, audience, expiración, algoritmo y claims mínimos contra metadatos/JWKS confiables.
@@ -251,9 +251,9 @@ El vínculo issuer–subject, la validación estándar y el adaptador de claims 
 
 ### Sincronización de la cola local
 
-1. Sin conexión, la PWA encola en IndexedDB registros manuales y capturas de medios, cada uno con clave de idempotencia e instante de captura local.
+1. Sin conexión, la PWA encola en IndexedDB registros manuales, cada uno con clave de idempotencia e instante de captura local; el encolado offline de capturas de medios queda planificado post-MVP — hoy la captura de imagen/audio exige conexión.
 2. Al recuperar red, un proceso de sincronización envía los ítems en orden de captura con reintentos acotados; cada respuesta exitosa retira el ítem de la cola.
-3. Los registros manuales se confirman directamente en el Libro; las imágenes y audios encolados entran en el flujo normal de captura (subida firmada, cuarentena, procesamiento).
+3. Los registros manuales se confirman directamente en el Libro; las imágenes y audios encolados —cuando se implemente su encolado offline, planificado post-MVP— entran en el flujo normal de captura (subida firmada, cuarentena, procesamiento).
 4. Un ítem `pendiente de sincronización` nunca participa en reportes, presupuestos ni recomendaciones.
 5. El contenido de la cola se descarta al cerrar sesión; en modo demo se descarta además por cierre de la aplicación o inactividad.
 
@@ -366,9 +366,9 @@ Los agregados son separados por moneda. Una futura moneda de reporte necesitará
 | PostgreSQL/Supabase no disponible | Rechaza escrituras y no presenta confirmación falsa; la PWA sigue admitiendo altas en la cola local |
 | Cola pg-boss saturada o proceso caído | Los jobs persisten en PostgreSQL y se reanudan al recuperar el proceso; las guardas idempotentes evitan efectos duplicados |
 | Worker cae | El lock del job vence, puede repetirse y las guardas idempotentes evitan efectos duplicados |
-| Almacenamiento no disponible | No finaliza subida ni encola un objeto no verificado; la captura puede quedar en la cola local |
-| Azure temporalmente no disponible | Reintentos acotados y estado visible |
-| Cuota de Azure agotada | Kill switch o rechazo controlado con ruta manual |
+| Almacenamiento no disponible | No finaliza subida ni encola un objeto no verificado; el encolado local de la captura queda planificado post-MVP (no implementado) |
+| Gemini temporalmente no disponible | Reintentos acotados y estado visible |
+| Cuota de Gemini agotada | Kill switch o rechazo controlado con ruta manual |
 | Supabase Auth no disponible | Nuevos logins fallan; la API valida tokens vigentes según caché segura de claves y política definida |
 | Proyección retrasada | La transacción sigue siendo canónica; el reporte muestra estado de actualización |
 | Archivo malicioso o inválido | Se mantiene aislado, no se envía al proveedor y se elimina según política |
@@ -377,10 +377,10 @@ Los agregados son separados por moneda. Una futura moneda de reporte necesitará
 
 ### Entorno local
 
-- Web y el proceso API+worker desde el workspace.
+- Web, API y worker ejecutados desde el workspace como procesos separados.
 - PostgreSQL local en contenedor o el proyecto Supabase gratuito; Supabase Auth y Supabase Storage con credenciales de desarrollo.
-- Adaptadores deterministas de OCR y voz por defecto.
-- Servicios Azure solo en pruebas opt-in con secretos externos al repositorio.
+- Las pruebas usan adaptadores o fakes deterministas de OCR y voz; el procesamiento real implementado usa Gemini.
+- Credenciales de Gemini o de cualquier adaptador alterno solo fuera del repositorio.
 
 ### Despliegue económico del TFM (etapa 1, free tier)
 
@@ -389,8 +389,8 @@ Los agregados son separados por moneda. Una futura moneda de reporte necesitará
 - PostgreSQL gestionado por Supabase (500 MB, free tier).
 - Cola pg-boss en el mismo PostgreSQL, sin servicio adicional.
 - Supabase Storage privado con ciclo de vida ≤30 días.
-- Supabase Auth (OIDC, social, passkeys).
-- OCR/voz Azure capa F0 con presupuesto, alertas y kill switch.
+- Supabase Auth (OIDC, usuario/contraseña y social; passkeys planificadas post-MVP).
+- OCR/voz Gemini con presupuesto, alertas y kill switch; Azure queda como alternativa futura.
 
 ### Etapa 2 y escalado
 

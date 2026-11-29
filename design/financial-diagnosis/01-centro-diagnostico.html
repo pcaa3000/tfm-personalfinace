@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="es-PE">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Centro de diagnóstico financiero</title>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#f2f4f6;--surface:#fff;--surface-2:#eef1f4;--ink:#1b1533;--muted:#5d6472;
+  --border:#e2e6ec;--accent:#7c3aed;--accent-dark:#4c1d95;--accent-soft:#ede9fe;
+  --income:#0d7a4c;--expense:#b3261e;--transfer:#7c6bad;--mint:#2cc795;
+  --warn:#9a6200;--warn-bg:#fff4d6;--danger-bg:#fdecea;--ok-bg:#e7f7ef;--info-bg:#eef2ff;
+  --radius:20px;--radius-sm:12px;--shadow-card:0 14px 34px -20px rgb(30 20 60/.22);
+  --grad:linear-gradient(135deg,#4c1d95 0%,#7c3aed 55%,#9333ea 100%);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+a{color:inherit}button{font:inherit}.skip{position:absolute;left:16px;top:-48px;background:var(--ink);color:#fff;padding:10px 14px;border-radius:10px;z-index:5}.skip:focus{top:12px}
+:focus-visible{outline:3px solid #a78bfa;outline-offset:2px}
+.shell{max-width:1440px;min-height:900px;margin:0 auto;display:grid;grid-template-columns:236px 1fr}
+aside{background:#171221;color:#efeaf9;padding:22px 14px;display:flex;flex-direction:column;gap:24px}
+.brand{display:flex;align-items:center;gap:10px;padding:0 10px;font-weight:800;font-size:17px}.brand-mark{width:34px;height:34px;border-radius:12px;background:var(--grad);display:grid;place-items:center;color:white;font-weight:900}
+.nav-label{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#a79dbf;padding:0 12px 8px}
+nav ul{list-style:none;margin:0;padding:0;display:grid;gap:5px}nav a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;text-decoration:none;color:#d9d1ec}nav a[aria-current]{background:rgba(61,214,140,.13);color:#3dd68c;font-weight:750}nav a:hover{background:rgba(255,255,255,.07)}
+.sidebar-note{margin-top:auto;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:14px;color:#d9d1ec}.sidebar-note strong{display:block;color:#fff;margin-bottom:4px}
+main{padding:22px 28px 30px;min-width:0}.topbar{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:18px}.crumb{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:13px}.crumb strong{color:var(--ink);font-size:16px}.actions{display:flex;align-items:center;gap:10px}.ghost,.primary{border:0;border-radius:12px;padding:10px 14px;font-weight:750;cursor:pointer}.ghost{background:var(--surface);border:1px solid var(--border);color:var(--ink)}.primary{background:var(--grad);color:#fff;box-shadow:0 12px 24px -14px rgb(111 45 244/.65)}
+.hero{display:grid;grid-template-columns:1fr auto;gap:18px;align-items:center;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-card);padding:20px;margin-bottom:16px}.eyebrow{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);font-weight:800;margin-bottom:4px}h1{font-size:26px;line-height:1.1;margin:0 0 6px}.subtitle{margin:0;color:var(--muted);max-width:720px}.freshness{display:inline-flex;align-items:center;gap:7px;margin-top:12px;background:var(--surface-2);border-radius:999px;padding:7px 10px;font-size:12px;color:var(--muted)}.dot{width:8px;height:8px;border-radius:50%;background:var(--mint)}
+.score-card{display:flex;align-items:center;gap:15px}.score-ring{width:98px;height:98px;border-radius:50%;background:conic-gradient(var(--mint) 0 72%,#e6e1f4 72% 100%);display:grid;place-items:center;position:relative}.score-ring:after{content:"";position:absolute;inset:10px;border-radius:50%;background:var(--surface)}.score-ring strong{position:relative;z-index:1;font-size:25px}.score-copy strong{display:block;font-size:15px}.score-copy span{color:var(--muted);font-size:13px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px}.kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow-card)}.kpi .label{color:var(--muted);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}.kpi .value{font-size:24px;font-weight:850;margin:5px 0 2px;font-variant-numeric:tabular-nums}.kpi .delta{font-size:12px;font-weight:700}.positive{color:var(--income)}.negative{color:var(--expense)}.neutral{color:var(--transfer)}
+.dashboard{display:grid;grid-template-columns:minmax(0,1.55fr) 360px;gap:16px;align-items:start}.main-column{display:grid;gap:16px}.panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-card);padding:18px}.panel-head{display:flex;justify-content:space-between;align-items:start;gap:12px;margin-bottom:12px}.panel h2{font-size:15px;margin:0}.panel .hint{margin:3px 0 0;color:var(--muted);font-size:12px}.seg{display:flex;background:var(--surface-2);padding:3px;border-radius:999px;gap:2px}.seg button{border:0;border-radius:999px;padding:6px 10px;background:transparent;color:var(--muted);font-weight:700;font-size:12px}.seg button[aria-pressed="true"]{background:#fff;color:var(--accent-dark);box-shadow:0 2px 8px rgb(30 20 60/.1)}
+.chart{width:100%;height:auto;display:block}.axis{font-size:11px;fill:var(--muted)}.bar-label{font-size:11px;fill:var(--ink);font-weight:700}.legend{display:flex;flex-wrap:wrap;gap:10px 16px;margin-top:8px;color:var(--muted);font-size:12px}.key{display:inline-flex;align-items:center;gap:6px}.swatch{width:10px;height:10px;border-radius:3px;display:inline-block}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:16px}.donut-wrap{display:grid;grid-template-columns:170px 1fr;align-items:center;gap:16px}.donut-center{font-size:22px;font-weight:850;fill:var(--ink)}.donut-caption{font-size:10px;fill:var(--muted)}.donut-legend{display:grid;gap:10px}.donut-row{display:grid;grid-template-columns:10px 1fr auto;gap:8px;align-items:center;font-size:13px}.donut-row small{color:var(--muted)}.amount{font-variant-numeric:tabular-nums;font-weight:750}
+.health-list{display:grid;gap:11px;margin-top:4px}.health-item{display:grid;grid-template-columns:120px 1fr auto;gap:10px;align-items:center;font-size:13px}.meter{height:8px;border-radius:99px;background:var(--surface-2);overflow:hidden}.meter span{display:block;height:100%;border-radius:inherit}.health-item strong{font-variant-numeric:tabular-nums}.state{font-size:11px;border-radius:999px;padding:3px 7px;font-weight:800}.state.ok{background:var(--ok-bg);color:var(--income)}.state.warn{background:var(--warn-bg);color:var(--warn)}.state.bad{background:var(--danger-bg);color:var(--expense)}
+.side-column{display:grid;gap:16px}.alert{display:grid;grid-template-columns:34px 1fr;gap:10px;padding:12px;border-radius:14px;margin-top:10px}.alert-icon{width:34px;height:34px;border-radius:12px;display:grid;place-items:center;font-weight:900}.alert strong{display:block;font-size:13px}.alert p{margin:3px 0 0;font-size:12px;color:var(--muted)}.alert.critical{background:var(--danger-bg)}.alert.critical .alert-icon{background:#f8c7c2;color:var(--expense)}.alert.warning{background:var(--warn-bg)}.alert.warning .alert-icon{background:#f5df9d;color:var(--warn)}.alert.info{background:var(--info-bg)}.alert.info .alert-icon{background:#d9e1ff;color:#3855a3}
+.reco{display:grid;gap:10px}.reco-item{border:1px solid var(--border);border-radius:14px;padding:12px;display:grid;gap:8px}.reco-top{display:flex;justify-content:space-between;gap:8px;align-items:center}.impact{font-size:11px;border-radius:999px;padding:3px 7px;background:var(--accent-soft);color:var(--accent-dark);font-weight:800}.reco-item p{margin:0;color:var(--muted);font-size:12px}.reco-item button{justify-self:start;border:0;border-radius:10px;background:var(--surface-2);padding:7px 10px;font-weight:750;color:var(--accent-dark)}
+@media (max-width:980px){.shell{grid-template-columns:1fr}aside{display:none}main{padding:18px}.hero,.dashboard,.split{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}.topbar{align-items:flex-start;flex-direction:column}.score-card{justify-self:start}}
+@media (max-width:620px){.kpis{grid-template-columns:1fr}.hero{padding:16px}.donut-wrap{grid-template-columns:1fr}.health-item{grid-template-columns:1fr;gap:5px}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<a class="skip" href="#contenido">Saltar al diagnóstico</a>
+<div class="shell">
+  <aside aria-label="Navegación principal">
+    <div class="brand"><span class="brand-mark">TF</span><span>TFM Finanzas</span></div>
+    <nav>
+      <div class="nav-label">Análisis</div>
+      <ul>
+        <li><a href="#" aria-current="page">◆ Panel diagnóstico</a></li>
+        <li><a href="#">◇ Movimientos</a></li>
+        <li><a href="#">◇ Cuentas</a></li>
+        <li><a href="#">◇ Presupuestos</a></li>
+      </ul>
+      <div class="nav-label" style="margin-top:18px">Gestión</div>
+      <ul>
+        <li><a href="#">◇ Reportes</a></li>
+        <li><a href="#">◇ Configuración</a></li>
+      </ul>
+    </nav>
+    <div class="sidebar-note"><strong>Datos de demostración</strong>Ejemplo noviembre 2026 con cuentas y categorías del hogar.</div>
+  </aside>
+  <main id="contenido">
+    <header class="topbar">
+      <div class="crumb">Panel <span aria-hidden="true">›</span> <strong>Diagnóstico financiero</strong></div>
+      <div class="actions"><button class="ghost" type="button">Exportar reporte</button><button class="primary" type="button">Revisar recomendaciones</button></div>
+    </header>
+
+    <section class="hero" aria-labelledby="titulo">
+      <div>
+        <div class="eyebrow">Noviembre 2026 · Datos de demostración</div>
+        <h1 id="titulo">Diagnóstico del mes</h1>
+        <p class="subtitle">Salud financiera <strong>estable</strong>, con presión de liquidez por gastos hormiga y una oportunidad clara de aumentar el ahorro automático.</p>
+        <span class="freshness"><span class="dot"></span>Actualizado hoy 08:30 · 12 movimientos conciliados</span>
+      </div>
+      <div class="score-card" aria-label="Índice de salud financiera 72 de 100">
+        <div class="score-ring"><strong>72</strong></div>
+        <div class="score-copy"><strong>Índice de salud</strong><span>Buen control de gastos fijos.<br>Riesgo en fondo de emergencia.</span></div>
+      </div>
+    </section>
+
+    <section class="kpis" aria-label="Métricas principales">
+      <article class="kpi"><div class="label">Flujo neto</div><div class="value positive">+S/ 2,450</div><div class="delta positive">▲ 12% vs. octubre</div></article>
+      <article class="kpi"><div class="label">Liquidez</div><div class="value">1.8 meses</div><div class="delta negative">Meta mínima: 3 meses</div></article>
+      <article class="kpi"><div class="label">Endeudamiento</div><div class="value">22%</div><div class="delta positive">Dentro del rango sano</div></article>
+      <article class="kpi"><div class="label">Tasa de ahorro</div><div class="value positive">18%</div><div class="delta neutral">Objetivo sugerido: 20%</div></article>
+    </section>
+
+    <div class="dashboard">
+      <div class="main-column">
+        <section class="panel" aria-labelledby="flujo-title">
+          <div class="panel-head">
+            <div><h2 id="flujo-title">Ingresos vs. gastos</h2><p class="hint">Barras mensuales en soles · junio a noviembre</p></div>
+            <div class="seg" aria-label="Periodo"><button type="button" aria-pressed="true">6 meses</button><button type="button" aria-pressed="false">12 meses</button></div>
+          </div>
+          <svg class="chart" viewBox="0 0 650 285" role="img" aria-labelledby="bar-title bar-desc">
+            <title id="bar-title">Comparación mensual de ingresos y gastos</title><desc id="bar-desc">Los ingresos superan a los gastos todos los meses; noviembre muestra la mayor brecha positiva.</desc>
+            <line x1="42" y1="236" x2="625" y2="236" stroke="#dfe3ea"/>
+            <line x1="42" y1="176" x2="625" y2="176" stroke="#edf0f4"/><line x1="42" y1="116" x2="625" y2="116" stroke="#edf0f4"/><line x1="42" y1="56" x2="625" y2="56" stroke="#edf0f4"/>
+            <text class="axis" x="8" y="240">0</text><text class="axis" x="8" y="120">6k</text><text class="axis" x="8" y="60">9k</text>
+            <g transform="translate(58,0)"><rect x="0" y="94" width="31" height="142" rx="6" fill="#2cc795"/><rect x="37" y="118" width="31" height="118" rx="6" fill="#b3261e" opacity=".86"/><text class="axis" x="6" y="258">jun</text></g>
+            <g transform="translate(150,0)"><rect x="0" y="82" width="31" height="154" rx="6" fill="#2cc795"/><rect x="37" y="108" width="31" height="128" rx="6" fill="#b3261e" opacity=".86"/><text class="axis" x="6" y="258">jul</text></g>
+            <g transform="translate(242,0)"><rect x="0" y="86" width="31" height="150" rx="6" fill="#2cc795"/><rect x="37" y="124" width="31" height="112" rx="6" fill="#b3261e" opacity=".86"/><text class="axis" x="4" y="258">ago</text></g>
+            <g transform="translate(334,0)"><rect x="0" y="76" width="31" height="160" rx="6" fill="#2cc795"/><rect x="37" y="116" width="31" height="120" rx="6" fill="#b3261e" opacity=".86"/><text class="axis" x="4" y="258">sep</text></g>
+            <g transform="translate(426,0)"><rect x="0" y="82" width="31" height="154" rx="6" fill="#2cc795"/><rect x="37" y="128" width="31" height="108" rx="6" fill="#b3261e" opacity=".86"/><text class="axis" x="4" y="258">oct</text></g>
+            <g transform="translate(518,0)"><rect x="0" y="62" width="31" height="174" rx="6" fill="#2cc795"/><rect x="37" y="112" width="31" height="124" rx="6" fill="#b3261e" opacity=".86"/><text class="axis" x="3" y="258">nov</text><text class="bar-label" x="0" y="54">S/ 8,900</text></g>
+          </svg>
+          <div class="legend"><span class="key"><span class="swatch" style="background:#2cc795"></span>Ingresos</span><span class="key"><span class="swatch" style="background:#b3261e"></span>Gastos</span><span class="key">Brecha de noviembre: <strong class="positive">+S/ 2,450</strong></span></div>
+        </section>
+
+        <div class="split">
+          <section class="panel" aria-labelledby="gastos-title">
+            <div class="panel-head"><div><h2 id="gastos-title">Distribución de gastos</h2><p class="hint">Participación por categoría</p></div></div>
+            <div class="donut-wrap">
+              <svg viewBox="0 0 180 180" role="img" aria-labelledby="pie-title pie-desc" style="width:170px;height:170px">
+                <title id="pie-title">Pastel de gastos por categoría</title><desc id="pie-desc">Vivienda 35%, alimentación 24%, transporte 13%, salud 10%, ocio 9% y otros 9%.</desc>
+                <circle cx="90" cy="90" r="64" fill="none" stroke="#ede9fe" stroke-width="26"/>
+                <circle cx="90" cy="90" r="64" fill="none" stroke="#7c3aed" stroke-width="26" stroke-dasharray="141 402" stroke-dashoffset="100" transform="rotate(-90 90 90)"/>
+                <circle cx="90" cy="90" r="64" fill="none" stroke="#2cc795" stroke-width="26" stroke-dasharray="96 402" stroke-dashoffset="-41" transform="rotate(-90 90 90)"/>
+                <circle cx="90" cy="90" r="64" fill="none" stroke="#f0ab45" stroke-width="26" stroke-dasharray="52 402" stroke-dashoffset="-137" transform="rotate(-90 90 90)"/>
+                <circle cx="90" cy="90" r="64" fill="none" stroke="#b3261e" stroke-width="26" stroke-dasharray="40 402" stroke-dashoffset="-189" transform="rotate(-90 90 90)"/>
+                <circle cx="90" cy="90" r="64" fill="none" stroke="#7c6bad" stroke-width="26" stroke-dasharray="72 402" stroke-dashoffset="-229" transform="rotate(-90 90 90)"/>
+                <text x="90" y="88" text-anchor="middle" class="donut-center">S/ 6,450</text><text x="90" y="106" text-anchor="middle" class="donut-caption">gasto total</text>
+              </svg>
+              <div class="donut-legend">
+                <div class="donut-row"><span class="swatch" style="background:#7c3aed"></span><span>Vivienda <small>35%</small></span><span class="amount">S/ 2,258</span></div>
+                <div class="donut-row"><span class="swatch" style="background:#2cc795"></span><span>Alimentación <small>24%</small></span><span class="amount">S/ 1,548</span></div>
+                <div class="donut-row"><span class="swatch" style="background:#f0ab45"></span><span>Transporte <small>13%</small></span><span class="amount">S/ 839</span></div>
+                <div class="donut-row"><span class="swatch" style="background:#b3261e"></span><span>Salud <small>10%</small></span><span class="amount">S/ 645</span></div>
+                <div class="donut-row"><span class="swatch" style="background:#7c6bad"></span><span>Ocio y otros <small>18%</small></span><span class="amount">S/ 1,160</span></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel" aria-labelledby="salud-title">
+            <div class="panel-head"><div><h2 id="salud-title">Indicadores de salud</h2><p class="hint">Evaluación contra metas personales</p></div></div>
+            <div class="health-list">
+              <div class="health-item"><span>Fondo emergencia</span><div class="meter"><span style="width:60%;background:#f0ab45"></span></div><strong>1.8/3 meses <span class="state warn">Atención</span></strong></div>
+              <div class="health-item"><span>Deuda/ingreso</span><div class="meter"><span style="width:78%;background:#2cc795"></span></div><strong>22% <span class="state ok">Sano</span></strong></div>
+              <div class="health-item"><span>Ahorro mensual</span><div class="meter"><span style="width:72%;background:#2cc795"></span></div><strong>18% <span class="state ok">Cerca</span></strong></div>
+              <div class="health-item"><span>Gastos variables</span><div class="meter"><span style="width:82%;background:#b3261e"></span></div><strong>+24% <span class="state bad">Alto</span></strong></div>
+              <div class="health-item"><span>Presupuesto cumplido</span><div class="meter"><span style="width:84%;background:#2cc795"></span></div><strong>84% <span class="state ok">Bien</span></strong></div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <div class="side-column">
+        <section class="panel" aria-labelledby="alertas-title">
+          <div class="panel-head"><div><h2 id="alertas-title">Alertas prioritarias</h2><p class="hint">Ordenadas por impacto financiero</p></div></div>
+          <article class="alert critical"><div class="alert-icon">!</div><div><strong>Fondo de emergencia bajo</strong><p>Solo cubre 1.8 meses de gasto esencial. La meta mínima es 3 meses.</p></div></article>
+          <article class="alert warning"><div class="alert-icon">▲</div><div><strong>Ocio subió 31%</strong><p>S/ 286 por encima del promedio de los últimos tres meses.</p></div></article>
+          <article class="alert info"><div class="alert-icon">i</div><div><strong>Ingreso extra recurrente</strong><p>Trabajo freelance aparece 4 meses seguidos; conviene presupuestarlo.</p></div></article>
+        </section>
+
+        <section class="panel" aria-labelledby="recomendaciones-title">
+          <div class="panel-head"><div><h2 id="recomendaciones-title">Recomendaciones accionables</h2><p class="hint">Tres acciones con impacto estimado</p></div></div>
+          <div class="reco">
+            <article class="reco-item"><div class="reco-top"><strong>Automatizar ahorro de S/ 500</strong><span class="impact">+2.1% ahorro</span></div><p>Programar transferencia el día de pago alcanza la meta del 20% sin depender de decisión mensual.</p><button type="button">Crear regla de ahorro</button></article>
+            <article class="reco-item"><div class="reco-top"><strong>Congelar ocio por 7 días</strong><span class="impact">S/ 180 estimado</span></div><p>Pausa temporal para absorber el exceso de noviembre sin cambiar gastos esenciales.</p><button type="button">Activar reto</button></article>
+            <article class="reco-item"><div class="reco-top"><strong>Revisar suscripciones</strong><span class="impact">S/ 65/mes</span></div><p>Cuatro cargos pequeños se repiten desde agosto; dos no tienen uso registrado.</p><button type="button">Ver suscripciones</button></article>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

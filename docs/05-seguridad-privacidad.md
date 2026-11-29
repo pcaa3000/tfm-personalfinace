@@ -91,7 +91,7 @@ Si un ticket incluye datos de tarjeta, dirección u otra información incidental
 ### Flujo requerido
 
 - OpenID Connect con Authorization Code y PKCE; no implicit flow.
-- La persona puede autenticarse con usuario y contraseña, un proveedor social (Google, Facebook u otro habilitado) o una passkey.
+- La persona puede autenticarse con usuario y contraseña o un proveedor social (Google, Facebook u otro habilitado); la passkey es una capacidad planificada post-MVP, no implementada en el MVP.
 - State y nonce únicos por intento.
 - Redirect URIs exactas por entorno, sin comodines amplios.
 - Access tokens de vida corta y no persistidos en almacenamiento accesible a JavaScript.
