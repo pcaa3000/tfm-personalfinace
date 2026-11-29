@@ -277,6 +277,15 @@ describe("CriticalAlertHighlight rich evidence detail (financial-diagnosis T15, 
         lastDate: "2026-11-06",
         categoryId: "cat-transport",
         categoryLabel: "Transporte",
+        clusters: [
+          {
+            amount: "18.00",
+            occurrences: 3,
+            firstDate: "2026-11-03",
+            lastDate: "2026-11-06",
+            transactionIds: ["tx-dup-1", "tx-dup-2", "tx-dup-3"],
+          },
+        ],
       },
     };
     renderHighlight({ alerts: [clusterCritical] });
@@ -357,6 +366,65 @@ describe("CriticalAlertHighlight projected zero-balance detail (financial-diagno
     expect(detail?.textContent).toMatch(/01\/12\/2026/);
     expect(detail?.textContent).toContain("12 días");
     expect(banner.textContent).toContain("Crítica");
+    expect(screen.getByRole("button", { name: "Revisar alertas" })).toBeTruthy();
+  });
+});
+
+describe("CriticalAlertHighlight consolidated duplicate detail (financial-diagnosis T19, S20/S26)", () => {
+  function consolidatedCombiCritical(): DiagnosisAlert {
+    return {
+      id: "anomaly-duplicate_charge-combi-0",
+      source: "anomaly",
+      type: "duplicate_charge",
+      severity: "critical",
+      label: "Combi",
+      amount: null,
+      date: "2026-11-10",
+      transactionIds: ["tx-c5-1", "tx-c5-2", "tx-c19-1", "tx-c19-2", "tx-c19-3"],
+      evidence: {
+        type: "duplicate_charge",
+        occurrences: 5,
+        firstDate: "2026-10-02",
+        lastDate: "2026-11-10",
+        categoryId: "cat-transport",
+        categoryLabel: "Transporte",
+        clusters: [
+          {
+            amount: "5.00",
+            occurrences: 2,
+            firstDate: "2026-10-02",
+            lastDate: "2026-10-05",
+            transactionIds: ["tx-c5-1", "tx-c5-2"],
+          },
+          {
+            amount: "19.00",
+            occurrences: 3,
+            firstDate: "2026-11-01",
+            lastDate: "2026-11-10",
+            transactionIds: ["tx-c19-1", "tx-c19-2", "tx-c19-3"],
+          },
+        ],
+      },
+    };
+  }
+
+  it("shows one concept-level critical alert without repeating the concept or inventing an aggregate amount", () => {
+    renderHighlight({ alerts: [consolidatedCombiCritical()] });
+
+    const banners = screen.getAllByRole("alert");
+    // Exactly one banner for the concept — no repeated combi entries.
+    expect(banners).toHaveLength(1);
+    const banner = banners[0]!;
+    // Only one critical alert exists, so no multi-count text.
+    expect(banner.textContent).not.toMatch(/alertas críticas/);
+    const label = banner.querySelector("strong");
+    expect(label?.textContent).toContain("Combi");
+    const detail = banner.querySelector('[data-part="critical-alert-detail"]');
+    // The consolidated detail names the pattern count and the cluster
+    // breakdown — evidence preserved, never a fabricated total.
+    expect(detail?.textContent).toMatch(/2 patrones/);
+    expect(detail?.textContent).toContain(money("5.00"));
+    expect(detail?.textContent).toContain(money("19.00"));
     expect(screen.getByRole("button", { name: "Revisar alertas" })).toBeTruthy();
   });
 });

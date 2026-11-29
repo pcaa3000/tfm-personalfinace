@@ -973,6 +973,12 @@ export const en: TranslationShape = {
       detailRich: {
         duplicate_charge:
           "{{occurrences}} identical charges of {{amount}} at {{label}}: the first on {{firstDate}} and the most recent on {{lastDate}}.",
+        duplicate_charge_consolidated:
+          "{{occurrences}} repeated charges at {{label}} grouped into {{clusterCount}} patterns by amount and date.",
+        duplicate_charge_cluster_line_one:
+          "{{amount}}: {{occurrences}} charge between {{firstDate}} and {{lastDate}}.",
+        duplicate_charge_cluster_line_other:
+          "{{amount}}: {{occurrences}} charges between {{firstDate}} and {{lastDate}}.",
         price_increase_subscription:
           "Possible subscription: the {{label}} charge rose from {{baseline}} to {{amount}} ({{deltaPercent}} more).",
         price_increase_recurring_charge:

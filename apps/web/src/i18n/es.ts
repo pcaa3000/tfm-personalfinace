@@ -971,6 +971,12 @@ export const es = {
       detailRich: {
         duplicate_charge:
           "{{occurrences}} cargos idénticos de {{amount}} en {{label}}: el primero el {{firstDate}} y el más reciente el {{lastDate}}.",
+        duplicate_charge_consolidated:
+          "{{occurrences}} cargos repetidos en {{label}} agrupados en {{clusterCount}} patrones por monto y fecha.",
+        duplicate_charge_cluster_line_one:
+          "{{amount}}: {{occurrences}} cargo entre el {{firstDate}} y el {{lastDate}}.",
+        duplicate_charge_cluster_line_other:
+          "{{amount}}: {{occurrences}} cargos entre el {{firstDate}} y el {{lastDate}}.",
         price_increase_subscription:
           "Posible suscripción: el cobro de {{label}} subió de {{baseline}} a {{amount}} ({{deltaPercent}} más).",
         price_increase_recurring_charge:

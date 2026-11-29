@@ -220,6 +220,20 @@ export function buildDiagnosisCopy(t: TFunction): DiagnosisCopy {
           firstDate,
           lastDate,
         }),
+      duplicateConsolidated: ({ occurrences, clusterCount, label }) =>
+        t("diagnosis.alerts.detailRich.duplicate_charge_consolidated", {
+          occurrences,
+          clusterCount,
+          label,
+        }),
+      duplicateClusterLine: ({ amount, occurrences, firstDate, lastDate }) =>
+        t("diagnosis.alerts.detailRich.duplicate_charge_cluster_line", {
+          amount,
+          occurrences,
+          firstDate,
+          lastDate,
+          count: occurrences,
+        }),
       priceIncrease: (classification, params) =>
         t(
           `diagnosis.alerts.detailRich.price_increase_${classification}`,

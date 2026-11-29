@@ -598,6 +598,15 @@ describe("evidence-rich alert detail (financial-diagnosis T15, S21/S22)", () => 
         lastDate: "2026-11-06",
         categoryId: "cat-transport",
         categoryLabel: "Transporte",
+        clusters: [
+          {
+            amount: "18.00",
+            occurrences: 3,
+            firstDate: "2026-11-03",
+            lastDate: "2026-11-06",
+            transactionIds: ["tx-dup-1", "tx-dup-2", "tx-dup-3"],
+          },
+        ],
       },
     };
   }
@@ -754,6 +763,15 @@ describe("evidence-rich alert detail (financial-diagnosis T15, S21/S22)", () => 
         lastDate: "2026-11-06",
         categoryId: null,
         categoryLabel: null,
+        clusters: [
+          {
+            amount: "18.00",
+            occurrences: 3,
+            firstDate: "2026-11-03",
+            lastDate: "2026-11-06",
+            transactionIds: ["tx-dup-1", "tx-dup-2", "tx-dup-3"],
+          },
+        ],
       },
     };
     const text = detailTextOf(noCategory);
@@ -1123,5 +1141,147 @@ describe("balance alert detail (financial-diagnosis T17, S24, decision L61)", ()
 
     expect(screen.getByText("El mes cerró peor de lo que empezó")).toBeTruthy();
     expect(screen.getByText("Saldo proyectado hacia cero")).toBeTruthy();
+  });
+});
+
+describe("consolidated duplicate charge detail (financial-diagnosis T19, S21/S26)", () => {
+  /**
+   * The consolidated combi-like alert the model derives from three
+   * amount/window clusters of one concept: no aggregate amount (null —
+   * never an invented sum), recency at the most recent cluster end and
+   * the full per-cluster breakdown inside the evidence.
+   */
+  function consolidatedCombiAlert(): DiagnosisAlert {
+    return {
+      id: "anomaly-duplicate_charge-combi-0",
+      source: "anomaly",
+      type: "duplicate_charge",
+      severity: "critical",
+      label: "Combi",
+      amount: null,
+      date: "2026-11-10",
+      transactionIds: [
+        "tx-c5-1",
+        "tx-c5-2",
+        "tx-c19-1",
+        "tx-c19-2",
+        "tx-c19-3",
+        "tx-c16-1",
+        "tx-c16-2",
+      ],
+      evidence: {
+        type: "duplicate_charge",
+        occurrences: 7,
+        firstDate: "2026-09-14",
+        lastDate: "2026-11-10",
+        categoryId: "cat-transport",
+        categoryLabel: "Transporte",
+        clusters: [
+          {
+            amount: "5.00",
+            occurrences: 2,
+            firstDate: "2026-10-02",
+            lastDate: "2026-10-05",
+            transactionIds: ["tx-c5-1", "tx-c5-2"],
+          },
+          {
+            amount: "19.00",
+            occurrences: 3,
+            firstDate: "2026-11-01",
+            lastDate: "2026-11-10",
+            transactionIds: ["tx-c19-1", "tx-c19-2", "tx-c19-3"],
+          },
+          {
+            amount: "16.50",
+            occurrences: 2,
+            firstDate: "2026-09-14",
+            lastDate: "2026-09-16",
+            transactionIds: ["tx-c16-1", "tx-c16-2"],
+          },
+        ],
+      },
+    };
+  }
+
+  function detailTextOf(alert: DiagnosisAlert): string {
+    renderAlerts({ alerts: [alert] });
+    const detail = document.querySelector(
+      `[data-part="alert-detail"][data-alert-id="${alert.id}"]`,
+    );
+    return detail?.textContent ?? "";
+  }
+
+  it("renders one concept-level summary naming the pattern count instead of repeating the concept", () => {
+    const text = detailTextOf(consolidatedCombiAlert());
+
+    // Concept + total occurrences + "3 patrones" — one visible alert,
+    // never three combi cards.
+    expect(text).toContain("Combi");
+    expect(text).toMatch(/7 cargos repetidos/);
+    expect(text).toMatch(/3 patrones/);
+  });
+
+  it("exposes the per-cluster breakdown by amount, occurrences and window dates without blending", () => {
+    const text = detailTextOf(consolidatedCombiAlert());
+
+    // Each underlying cluster is visible with its own amount, count
+    // and boundary dates — evidence preserved, never averaged.
+    expect(text).toContain(money("5.00"));
+    expect(text).toContain(money("19.00"));
+    expect(text).toContain(money("16.50"));
+    expect(text).toMatch(/02\/10\/2026/);
+    expect(text).toMatch(/05\/10\/2026/);
+    expect(text).toMatch(/01\/11\/2026/);
+    expect(text).toMatch(/10\/11\/2026/);
+    expect(text).toMatch(/14\/09\/2026/);
+    expect(text).toMatch(/16\/09\/2026/);
+    expect(text).toMatch(/categoría: transporte/i);
+  });
+
+  it("keeps the breakdown inside the progressive disclosure region, not in the collapsed row", () => {
+    renderAlerts({ alerts: [consolidatedCombiAlert()] });
+
+    const detail = document.querySelector('[data-part="alert-detail"]');
+    expect(detail).toBeTruthy();
+    // The per-cluster lines live in the expandable details region —
+    // the collapsed summary row stays compact on mobile.
+    const detailsRegion = detail!.closest('[class*="AccordionDetails"]');
+    expect(detailsRegion).toBeTruthy();
+    const summary = document.querySelector('[class*="AccordionSummary"]');
+    expect(summary?.textContent ?? "").not.toMatch(/patrones/);
+    expect(summary?.textContent ?? "").not.toContain(money("19.00"));
+  });
+
+  it("still renders the single-cluster copy unchanged for one-cluster concepts", () => {
+    const singleCluster: DiagnosisAlert = {
+      ...consolidatedCombiAlert(),
+      id: "anomaly-duplicate_charge-taxi-0",
+      label: "Taxi",
+      amount: "18.00",
+      evidence: {
+        type: "duplicate_charge",
+        occurrences: 3,
+        firstDate: "2026-11-03",
+        lastDate: "2026-11-06",
+        categoryId: "cat-transport",
+        categoryLabel: "Transporte",
+        clusters: [
+          {
+            amount: "18.00",
+            occurrences: 3,
+            firstDate: "2026-11-03",
+            lastDate: "2026-11-06",
+            transactionIds: ["tx-dup-1", "tx-dup-2", "tx-dup-3"],
+          },
+        ],
+      },
+    };
+    const text = detailTextOf(singleCluster);
+
+    // The pre-existing single-cluster sentence: identical charges of
+    // one amount with boundary dates — no "patrones" framing.
+    expect(text).toContain("3 cargos");
+    expect(text).toContain(money("18.00"));
+    expect(text).not.toMatch(/patrones/);
   });
 });

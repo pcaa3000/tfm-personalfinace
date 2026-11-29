@@ -1863,3 +1863,150 @@ describe("DiagnosisPage balance alerts (financial-diagnosis T17, S20/S24, L61)",
     }
   });
 });
+
+describe("DiagnosisPage duplicate charge consolidation by concept (financial-diagnosis T19, S9/S20/S21/S26)", () => {
+  function combiWireCluster(args: {
+    readonly amount: string;
+    readonly occurrences: number;
+    readonly firstDate: string;
+    readonly lastDate: string;
+    readonly severity: "low" | "medium" | "high";
+    readonly idPrefix: string;
+  }) {
+    const ids = Array.from(
+      { length: args.occurrences },
+      (_, index) => `${args.idPrefix}-${index + 1}`,
+    );
+    return {
+      type: "duplicate_charge" as const,
+      groupKind: "merchant" as const,
+      key: "combi",
+      label: "Combi",
+      severity: args.severity,
+      amount: args.amount,
+      occurrences: args.occurrences,
+      firstTransactionId: ids[0]!,
+      firstDate: args.firstDate,
+      secondTransactionId: ids[1] ?? ids[0]!,
+      secondDate: args.firstDate,
+      lastTransactionId: ids[ids.length - 1]!,
+      lastDate: args.lastDate,
+      daysApart: 1,
+      categoryId: "cat-transport",
+      categoryLabel: "Transporte",
+      transactionIds: ids,
+    };
+  }
+
+  /** The reproduced L79 defect: three combi clusters on the wire. */
+  function mockCombiThreeClusterEndpoints() {
+    mockPositiveEndpoints();
+    mocked.anomalies.mockImplementation(async (query) => ({
+      currency: query.currency,
+      window: { from: "2025-12-01", to: "2026-11-30" },
+      lookbackMonths: 12,
+      anomalies: [
+        combiWireCluster({
+          amount: "5.00",
+          occurrences: 2,
+          firstDate: "2026-10-02",
+          lastDate: "2026-10-05",
+          severity: "low",
+          idPrefix: "tx-c5",
+        }),
+        combiWireCluster({
+          amount: "19.00",
+          occurrences: 3,
+          firstDate: "2026-11-01",
+          lastDate: "2026-11-10",
+          severity: "high",
+          idPrefix: "tx-c19",
+        }),
+        combiWireCluster({
+          amount: "16.50",
+          occurrences: 2,
+          firstDate: "2026-09-14",
+          lastDate: "2026-09-16",
+          severity: "medium",
+          idPrefix: "tx-c16",
+        }),
+      ],
+    }));
+  }
+
+  it("renders exactly one visible duplicate alert for combi with the per-cluster breakdown in the detail", async () => {
+    mockCombiThreeClusterEndpoints();
+    mockMatchMedia(true);
+    const { container } = renderPage();
+    await screen.findAllByText("Índice de salud financiera");
+
+    await waitFor(() => {
+      expect(
+        container.querySelectorAll("[data-severity]").length,
+      ).toBeGreaterThan(0);
+    });
+    const items = [...container.querySelectorAll("[data-severity]")];
+    // One visible alert total — never three combi cards.
+    expect(items).toHaveLength(1);
+    const combiItems = items.filter((item) =>
+      (item.textContent ?? "").includes("Combi"),
+    );
+    expect(combiItems).toHaveLength(1);
+    // The consolidated cluster is critical because one underlying
+    // cluster was high — it opens by default exposing the breakdown.
+    expect(combiItems[0]!.getAttribute("data-severity")).toBe("critical");
+
+    const detail = await waitFor(() => {
+      const node = document.querySelector('[data-part="alert-detail"]');
+      expect(node?.textContent ?? "").toMatch(/3 patrones/);
+      return node!;
+    });
+    expect(detail.textContent).toContain("Combi");
+    // Per-cluster amounts in es-PEN formatting — evidence preserved.
+    expect(detail.textContent).toContain("5,00");
+    expect(detail.textContent).toContain("19,00");
+    expect(detail.textContent).toContain("16,50");
+    expect(detail.textContent).toMatch(/categoría: transporte/i);
+  });
+
+  it("shows one concept-level combi alert in the critical highlight without repetition", async () => {
+    mockCombiThreeClusterEndpoints();
+    mockMatchMedia(true);
+    renderPage();
+    await screen.findAllByText("Índice de salud financiera");
+
+    const banner = await screen.findByRole("alert", {
+      name: "Alerta crítica prioritaria",
+    });
+    // Exactly one critical alert exists — the consolidated combi — so
+    // no multi-count text and no repeated combi entries.
+    expect(banner.textContent).not.toMatch(/\d+ alertas críticas/);
+    const combiMentions = banner.textContent?.match(/Combi/g) ?? [];
+    expect(combiMentions.length).toBeGreaterThanOrEqual(1);
+    const detail = banner.querySelector('[data-part="critical-alert-detail"]');
+    expect(detail?.textContent).toMatch(/3 patrones/);
+  });
+
+  it("localizes the consolidated duplicate detail in English without Spanish leakage", async () => {
+    await i18n.changeLanguage("en");
+    try {
+      mockCombiThreeClusterEndpoints();
+      mockMatchMedia(true);
+      renderPage();
+      await screen.findAllByText("Financial health score");
+
+      const detail = await waitFor(() => {
+        const node = document.querySelector('[data-part="alert-detail"]');
+        expect(node?.textContent ?? "").toMatch(/3 patterns/);
+        return node!;
+      });
+      expect(detail.textContent).not.toMatch(/patrones/);
+      expect(detail.textContent).not.toMatch(/cargos repetidos/i);
+      expect(detail.textContent).toContain("Combi");
+      // Backend merchant/category labels are user data: raw in English.
+      expect(detail.textContent).toMatch(/category: transporte/i);
+    } finally {
+      await i18n.changeLanguage("es");
+    }
+  });
+});

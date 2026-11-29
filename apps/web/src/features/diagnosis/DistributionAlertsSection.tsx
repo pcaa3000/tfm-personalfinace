@@ -401,10 +401,25 @@ export interface DiagnosisAlertRatioCategoryArgs {
   readonly occurrences: number;
 }
 
+/**
+ * One locale-formatted cluster of a consolidated duplicate-charge
+ * alert (T19, S26): amount and boundary dates formatted for the
+ * active locale/currency, occurrences as a count. Never blended —
+ * each entry is exactly one backend cluster.
+ */
+export interface DiagnosisAlertDuplicateClusterArgs {
+  readonly amount: string;
+  readonly occurrences: number;
+  readonly firstDate: string;
+  readonly lastDate: string;
+}
+
 export interface DiagnosisAlertDetailEvidenceArgs {
   readonly classification: DiagnosisPriceIncreaseClassification | null;
   readonly categoryLabel: string | null;
   readonly occurrences: number | null;
+  /** Per-cluster duplicate breakdown — only for duplicate alerts. */
+  readonly duplicateClusters: readonly DiagnosisAlertDuplicateClusterArgs[] | null;
   /** Locale-formatted baseline/median amount. */
   readonly baseline: string | null;
   /** Locale-formatted percent delta. */
@@ -489,6 +504,15 @@ export function buildDiagnosisAlertDetailArgs(
           : null,
       occurrences:
         evidence?.type === "duplicate_charge" ? evidence.occurrences : null,
+      duplicateClusters:
+        evidence?.type === "duplicate_charge"
+          ? evidence.clusters.map((cluster) => ({
+              amount: formatReportAmount(cluster.amount, currency, locale),
+              occurrences: cluster.occurrences,
+              firstDate: formatBusinessDate(cluster.firstDate, locale),
+              lastDate: formatBusinessDate(cluster.lastDate, locale),
+            }))
+          : null,
       baseline:
         evidence?.type === "subscription_price_increase" ||
         evidence?.type === "spending_spike"
@@ -653,6 +677,24 @@ export interface DiagnosisAlertDetailRenderer {
     readonly firstDate: string;
     readonly lastDate: string;
   }) => string;
+  /**
+   * Concept-level summary of a consolidated duplicate alert (T19,
+   * S26): the total repeated charges across the concept and the count
+   * of distinct amount/window patterns — one visible alert per
+   * concept, never repeated cards.
+   */
+  readonly duplicateConsolidated: (params: {
+    readonly occurrences: number;
+    readonly clusterCount: number;
+    readonly label: string;
+  }) => string;
+  /** One per-cluster breakdown line — exact amount, count and window. */
+  readonly duplicateClusterLine: (params: {
+    readonly amount: string;
+    readonly occurrences: number;
+    readonly firstDate: string;
+    readonly lastDate: string;
+  }) => string;
   readonly priceIncrease: (
     classification: DiagnosisPriceIncreaseClassification,
     params: {
@@ -767,20 +809,37 @@ export function composeDiagnosisAlertDetail(
   if (
     alert.type === "duplicate_charge" &&
     evidence.occurrences !== null &&
-    amount !== null &&
     evidence.firstDate !== null &&
     evidence.lastDate !== null
   ) {
-    return compose(
-      renderer.duplicateCluster({
+    // T19 (S26): a multi-cluster concept renders the concept-level
+    // summary plus one breakdown line per cluster — the evidence is
+    // exposed differentiated by amount/window/dates, never blended
+    // into an ambiguous average and never repeated as sibling cards.
+    const clusters = evidence.duplicateClusters;
+    if (clusters !== null && clusters.length > 1) {
+      const base = renderer.duplicateConsolidated({
         occurrences: evidence.occurrences,
-        amount,
+        clusterCount: clusters.length,
         label: alert.label,
-        firstDate: evidence.firstDate,
-        lastDate: evidence.lastDate,
-      }),
-      true,
-    );
+      });
+      const lines = clusters.map((cluster) =>
+        renderer.duplicateClusterLine(cluster),
+      );
+      return compose([base, ...lines].join(" "), true);
+    }
+    if (amount !== null) {
+      return compose(
+        renderer.duplicateCluster({
+          occurrences: evidence.occurrences,
+          amount,
+          label: alert.label,
+          firstDate: evidence.firstDate,
+          lastDate: evidence.lastDate,
+        }),
+        true,
+      );
+    }
   }
   if (
     alert.type === "subscription_price_increase" &&
@@ -905,6 +964,10 @@ export function composeDiagnosisAlertDetail(
 const DEFAULT_SPANISH_DETAIL_RENDERER: DiagnosisAlertDetailRenderer = {
   duplicateCluster: ({ occurrences, amount, label, firstDate, lastDate }) =>
     `${occurrences} cargos idénticos de ${amount} en ${label}: el primero el ${firstDate} y el más reciente el ${lastDate}.`,
+  duplicateConsolidated: ({ occurrences, clusterCount, label }) =>
+    `${occurrences} cargos repetidos en ${label} agrupados en ${clusterCount} patrones por monto y fecha.`,
+  duplicateClusterLine: ({ amount, occurrences, firstDate, lastDate }) =>
+    `${amount}: ${occurrences} ${occurrences === 1 ? "cargo" : "cargos"} entre el ${firstDate} y el ${lastDate}.`,
   priceIncrease: (classification, { amount, baseline, deltaPercent, label, category }) => {
     if (classification === "subscription") {
       return `Posible suscripción: el cobro de ${label} subió de ${baseline} a ${amount} (${deltaPercent} más).`;

@@ -9,7 +9,9 @@ import type {
 import type { GoalView, SavingsSummaryView } from "../savings/api";
 import type {
   DiagnosisAnomaliesView,
+  DiagnosisAnomalySeverity,
   DiagnosisAnomalyView,
+  DiagnosisDuplicateChargeAnomalyView,
   DiagnosisForecastResponse,
   DiagnosisMonthlyBalanceChangeView,
   DiagnosisOptimizationView,
@@ -301,10 +303,28 @@ export interface DiagnosisRecurringFlowsFacts {
 export type DiagnosisAlertSeverity = "critical" | "attention" | "opportunity";
 
 /**
+ * One backend duplicate cluster inside a consolidated concept alert
+ * (financial-diagnosis T19, S26): the exact cluster amount, its
+ * occurrence count, boundary dates and transaction ids — preserved
+ * verbatim, never averaged or blended with sibling clusters.
+ */
+export interface DiagnosisDuplicateChargeClusterEvidence {
+  readonly amount: string;
+  readonly occurrences: number;
+  readonly firstDate: string;
+  readonly lastDate: string;
+  readonly transactionIds: readonly string[];
+}
+
+/**
  * Duplicate-cluster evidence preserved from the backend contract
- * (financial-diagnosis T15, S21): the consolidated occurrence count,
- * the cluster boundary dates and the modal category of its charges —
- * null only when every charge is uncategorized, never invented.
+ * (financial-diagnosis T15, S21; consolidated per concept in T19, S26).
+ * `occurrences`/`firstDate`/`lastDate` are the concept-level totals
+ * across every cluster of the same backend group identity; `clusters`
+ * carries the per-cluster breakdown by amount/window/occurrences so
+ * the detail can expose each pattern without losing or ambiguity-
+ * blending evidence. The modal category — null only when every charge
+ * is uncategorized — is never invented.
  */
 export interface DiagnosisDuplicateChargeEvidence {
   readonly type: "duplicate_charge";
@@ -313,6 +333,7 @@ export interface DiagnosisDuplicateChargeEvidence {
   readonly lastDate: string;
   readonly categoryId: string | null;
   readonly categoryLabel: string | null;
+  readonly clusters: readonly DiagnosisDuplicateChargeClusterEvidence[];
 }
 
 /**
@@ -1285,15 +1306,10 @@ function anomalyEvidence(
   anomaly: DiagnosisAnomalyView,
 ): DiagnosisAlertEvidence | null {
   switch (anomaly.type) {
-    case "duplicate_charge":
-      return {
-        type: "duplicate_charge",
-        occurrences: anomaly.occurrences,
-        firstDate: anomaly.firstDate,
-        lastDate: anomaly.lastDate,
-        categoryId: anomaly.categoryId,
-        categoryLabel: anomaly.categoryLabel,
-      };
+    // duplicate_charge never reaches this helper: every duplicate
+    // cluster is consolidated per concept by
+    // consolidateDuplicateChargeGroup (T19, S26), which builds the
+    // breakdown-rich evidence itself.
     case "subscription_price_increase":
       return {
         type: "subscription_price_increase",
@@ -1346,6 +1362,89 @@ function anomalyEvidence(
       // interpret — null, never a fabricated shape.
       return null;
   }
+}
+
+/** Wire severity rank for the consolidated highest-severity rule (T19). */
+const WIRE_SEVERITY_RANK: Readonly<Record<DiagnosisAnomalySeverity, number>> = {
+  low: 0,
+  medium: 1,
+  high: 2,
+};
+
+/**
+ * Consolidates every duplicate_charge cluster of one backend group
+ * identity into the single visible concept alert (financial-diagnosis
+ * T19, S26):
+ *
+ * - severity is the highest underlying cluster severity;
+ * - recency is the most recent cluster end date (`lastDate`), the
+ *   meaningful recency of a duplicate pattern;
+ * - transaction ids concatenate every underlying cluster id in
+ *   endpoint order;
+ * - the aggregate amount stays null for multi-cluster concepts —
+ *   summing charges of different amounts/windows has no unambiguous
+ *   financial meaning (they are distinct patterns whose duplicates are
+ *   only *potential* overcharges), so the per-cluster amounts live in
+ *   the detail breakdown instead of an invented total. A single-cluster
+ *   concept keeps its exact cluster amount, which is unambiguous;
+ * - the evidence exposes the concept-level totals plus the verbatim
+ *   per-cluster breakdown — never averaged or blended;
+ * - the modal category comes from the first cluster that carries one,
+ *   null only when every cluster is uncategorized — never invented.
+ */
+function consolidateDuplicateChargeGroup(
+  clusters: readonly DiagnosisDuplicateChargeAnomalyView[],
+  firstIndex: number,
+): DiagnosisAlert {
+  const first = clusters[0]!;
+  let highestSeverity = first.severity;
+  for (const cluster of clusters) {
+    if (WIRE_SEVERITY_RANK[cluster.severity] > WIRE_SEVERITY_RANK[highestSeverity]) {
+      highestSeverity = cluster.severity;
+    }
+  }
+  const occurrences = clusters.reduce(
+    (sum, cluster) => sum + cluster.occurrences,
+    0,
+  );
+  // ISO calendar dates compare lexicographically.
+  const firstDate = clusters.reduce(
+    (earliest, cluster) =>
+      cluster.firstDate < earliest ? cluster.firstDate : earliest,
+    first.firstDate,
+  );
+  const lastDate = clusters.reduce(
+    (latest, cluster) =>
+      cluster.lastDate > latest ? cluster.lastDate : latest,
+    first.lastDate,
+  );
+  const categorized =
+    clusters.find((cluster) => cluster.categoryId !== null) ?? first;
+  return {
+    id: `anomaly-duplicate_charge-${first.key}-${firstIndex}`,
+    source: "anomaly",
+    type: "duplicate_charge",
+    severity: anomalySeverity(highestSeverity),
+    label: first.label,
+    amount: clusters.length === 1 ? first.amount : null,
+    date: lastDate,
+    transactionIds: clusters.flatMap((cluster) => cluster.transactionIds),
+    evidence: {
+      type: "duplicate_charge",
+      occurrences,
+      firstDate,
+      lastDate,
+      categoryId: categorized.categoryId,
+      categoryLabel: categorized.categoryLabel,
+      clusters: clusters.map((cluster) => ({
+        amount: cluster.amount,
+        occurrences: cluster.occurrences,
+        firstDate: cluster.firstDate,
+        lastDate: cluster.lastDate,
+        transactionIds: cluster.transactionIds,
+      })),
+    },
+  };
 }
 
 // --- Alert priority ordering (financial-diagnosis T14, S9/S20) ------------------
@@ -1564,7 +1663,43 @@ function deriveAlerts(
     }
   }
   if (anomalies.status === "ready" && anomalies.value) {
+    // financial-diagnosis T19 (S21/S26): duplicate_charge clusters of
+    // the same backend group identity (groupKind + key) are the same
+    // visible concept — the backend legitimately emits one cluster per
+    // distinct amount/time window, but the alert surface must show at
+    // most one card per concept. Consolidation happens only for
+    // duplicate_charge: price increases, spikes, ratio alerts and
+    // distinct concepts are never merged. The consolidated unit is
+    // emitted at the first cluster's endpoint position so stable-order
+    // ties keep the derivation order.
+    const duplicateGroups = new Map<
+      string,
+      DiagnosisDuplicateChargeAnomalyView[]
+    >();
+    for (const anomaly of anomalies.value.anomalies) {
+      if (anomaly.type !== "duplicate_charge") continue;
+      const groupKey = `${anomaly.groupKind}:${anomaly.key}`;
+      const group = duplicateGroups.get(groupKey);
+      if (group) {
+        group.push(anomaly);
+      } else {
+        duplicateGroups.set(groupKey, [anomaly]);
+      }
+    }
+    const emittedGroups = new Set<string>();
     for (const [index, anomaly] of anomalies.value.anomalies.entries()) {
+      if (anomaly.type === "duplicate_charge") {
+        const groupKey = `${anomaly.groupKind}:${anomaly.key}`;
+        if (emittedGroups.has(groupKey)) continue;
+        emittedGroups.add(groupKey);
+        alerts.push(
+          consolidateDuplicateChargeGroup(
+            duplicateGroups.get(groupKey)!,
+            index,
+          ),
+        );
+        continue;
+      }
       alerts.push({
         id: `anomaly-${anomaly.type}-${anomaly.key}-${index}`,
         source: "anomaly",

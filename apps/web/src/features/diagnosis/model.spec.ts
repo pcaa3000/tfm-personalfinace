@@ -1258,6 +1258,8 @@ describe("deriveDiagnosisViewModel alert evidence preservation (financial-diagno
     const alert = model.alerts[0]!;
     expect(alert.type).toBe("duplicate_charge");
     // The whole cluster survives: count, both boundary dates and every id.
+    // T19 (S26): the evidence also carries the per-cluster breakdown —
+    // one entry for a single-cluster concept, never blended.
     expect(alert.evidence).toEqual({
       type: "duplicate_charge",
       occurrences: 3,
@@ -1265,6 +1267,15 @@ describe("deriveDiagnosisViewModel alert evidence preservation (financial-diagno
       lastDate: "2026-11-06",
       categoryId: "cat-transport",
       categoryLabel: "Transporte",
+      clusters: [
+        {
+          amount: "18.00",
+          occurrences: 3,
+          firstDate: "2026-11-03",
+          lastDate: "2026-11-06",
+          transactionIds: ["tx-dup-1", "tx-dup-2", "tx-dup-3"],
+        },
+      ],
     });
     expect(alert.transactionIds).toEqual(["tx-dup-1", "tx-dup-2", "tx-dup-3"]);
   });
@@ -2426,5 +2437,348 @@ describe("deriveDiagnosisViewModel evidence-backed action plan (financial-diagno
     );
 
     expect(model.actions).toEqual([]);
+  });
+});
+
+describe("deriveDiagnosisViewModel duplicate charge consolidation by concept (financial-diagnosis T19, S21/S26)", () => {
+  function combiCluster(args: {
+    readonly amount: string;
+    readonly occurrences: number;
+    readonly firstDate: string;
+    readonly lastDate: string;
+    readonly severity: "low" | "medium" | "high";
+    readonly idPrefix: string;
+    readonly conceptKey?: string;
+    readonly conceptLabel?: string;
+    readonly groupKind?: "merchant" | "category";
+    readonly categoryId?: string | null;
+    readonly categoryLabel?: string | null;
+  }) {
+    const ids = Array.from(
+      { length: args.occurrences },
+      (_, index) => `${args.idPrefix}-${index + 1}`,
+    );
+    return {
+      type: "duplicate_charge" as const,
+      groupKind: args.groupKind ?? ("merchant" as const),
+      key: args.conceptKey ?? "combi",
+      label: args.conceptLabel ?? "Combi",
+      severity: args.severity,
+      amount: args.amount,
+      occurrences: args.occurrences,
+      firstTransactionId: ids[0]!,
+      firstDate: args.firstDate,
+      secondTransactionId: ids[1] ?? ids[0]!,
+      secondDate: args.firstDate,
+      lastTransactionId: ids[ids.length - 1]!,
+      lastDate: args.lastDate,
+      daysApart: 1,
+      categoryId: args.categoryId === undefined ? "cat-transport" : args.categoryId,
+      categoryLabel:
+        args.categoryLabel === undefined ? "Transporte" : args.categoryLabel,
+      transactionIds: ids,
+    };
+  }
+
+  /**
+   * The reproduced L79 defect shape: `combi` surfaces as three distinct
+   * duplicate_charge clusters — different amounts and time windows —
+   * 5.00 (low), 19.00 (high) and 16.50 (medium).
+   */
+  function combiThreeClusters() {
+    return [
+      combiCluster({
+        amount: "5.00",
+        occurrences: 2,
+        firstDate: "2026-10-02",
+        lastDate: "2026-10-05",
+        severity: "low",
+        idPrefix: "tx-c5",
+      }),
+      combiCluster({
+        amount: "19.00",
+        occurrences: 3,
+        firstDate: "2026-11-01",
+        lastDate: "2026-11-10",
+        severity: "high",
+        idPrefix: "tx-c19",
+      }),
+      combiCluster({
+        amount: "16.50",
+        occurrences: 2,
+        firstDate: "2026-09-14",
+        lastDate: "2026-09-16",
+        severity: "medium",
+        idPrefix: "tx-c16",
+      }),
+    ];
+  }
+
+  function inputWithAnomalies(anomalies: readonly unknown[]): DiagnosisDerivationInput {
+    return {
+      ...positiveInput(),
+      anomalies: ready({
+        currency: "PEN",
+        window: { from: "2025-12-01", to: "2026-11-30" },
+        lookbackMonths: 12,
+        anomalies: anomalies as never,
+      }),
+    };
+  }
+
+  it("consolidates the three combi-like clusters into exactly one visible duplicate alert for the concept", () => {
+    const model = deriveDiagnosisViewModel(
+      inputWithAnomalies(combiThreeClusters()),
+    );
+
+    const duplicates = model.alerts.filter(
+      (alert) => alert.type === "duplicate_charge",
+    );
+    expect(duplicates).toHaveLength(1);
+    // One alert total — no second or third combi card survives.
+    expect(model.alerts).toHaveLength(1);
+    expect(duplicates[0]!.label).toBe("Combi");
+  });
+
+  it("keeps distinct concepts as separate visible alerts", () => {
+    const model = deriveDiagnosisViewModel(
+      inputWithAnomalies([
+        ...combiThreeClusters(),
+        combiCluster({
+          amount: "8.00",
+          occurrences: 2,
+          firstDate: "2026-11-02",
+          lastDate: "2026-11-03",
+          severity: "low",
+          idPrefix: "tx-taxi",
+          conceptKey: "taxi",
+          conceptLabel: "Taxi",
+        }),
+      ]),
+    );
+
+    const duplicates = model.alerts.filter(
+      (alert) => alert.type === "duplicate_charge",
+    );
+    expect(duplicates).toHaveLength(2);
+    expect(duplicates.map((alert) => alert.label).sort()).toEqual([
+      "Combi",
+      "Taxi",
+    ]);
+  });
+
+  it("never merges non-duplicate types nor different group identities of the same key", () => {
+    const spike = {
+      type: "spending_spike" as const,
+      groupKind: "merchant" as const,
+      key: "combi",
+      label: "Combi",
+      severity: "high" as const,
+      categoryId: "cat-transport",
+      categoryLabel: "Transporte",
+      amount: "90.00",
+      date: "2026-11-12",
+      transactionId: "tx-spike-combi",
+      baselineMedian: "10.00",
+      q1: "8.00",
+      q3: "12.00",
+      iqr: "4.00",
+      upperFence: "18.00",
+      occurrences: 5,
+      transactionIds: ["tx-spike-combi"],
+    };
+    const categoryCluster = combiCluster({
+      amount: "5.00",
+      occurrences: 2,
+      firstDate: "2026-10-02",
+      lastDate: "2026-10-05",
+      severity: "low",
+      idPrefix: "tx-catdup",
+      groupKind: "category",
+    });
+    const model = deriveDiagnosisViewModel(
+      inputWithAnomalies([...combiThreeClusters(), spike, categoryCluster]),
+    );
+
+    // merchant:combi consolidated (1) + category:combi separate identity
+    // (1) + the spike (1) — the spike is never merged into duplicates.
+    expect(model.alerts).toHaveLength(3);
+    expect(
+      model.alerts.filter((alert) => alert.type === "duplicate_charge"),
+    ).toHaveLength(2);
+    expect(
+      model.alerts.filter((alert) => alert.type === "spending_spike"),
+    ).toHaveLength(1);
+  });
+
+  it("takes the highest underlying severity as the consolidated severity", () => {
+    const model = deriveDiagnosisViewModel(
+      inputWithAnomalies(combiThreeClusters()),
+    );
+
+    // low + high + medium → critical (the high cluster dominates).
+    expect(model.alerts[0]!.severity).toBe("critical");
+  });
+
+  it("uses the most recent cluster end date as the consolidated recency", () => {
+    const model = deriveDiagnosisViewModel(
+      inputWithAnomalies(combiThreeClusters()),
+    );
+
+    expect(model.alerts[0]!.date).toBe("2026-11-10");
+  });
+
+  it("carries every underlying transaction id in cluster order", () => {
+    const model = deriveDiagnosisViewModel(
+      inputWithAnomalies(combiThreeClusters()),
+    );
+
+    expect(model.alerts[0]!.transactionIds).toEqual([
+      "tx-c5-1",
+      "tx-c5-2",
+      "tx-c19-1",
+      "tx-c19-2",
+      "tx-c19-3",
+      "tx-c16-1",
+      "tx-c16-2",
+    ]);
+  });
+
+  it("leaves the aggregate amount null for multi-cluster concepts instead of inventing a sum", () => {
+    const model = deriveDiagnosisViewModel(
+      inputWithAnomalies(combiThreeClusters()),
+    );
+
+    // 5.00 + 19.00 + 16.50 clusters have no unambiguous aggregate
+    // semantics — the per-cluster amounts live in the detail breakdown.
+    expect(model.alerts[0]!.amount).toBeNull();
+  });
+
+  it("preserves the per-cluster evidence breakdown by amount, window and occurrences without blending", () => {
+    const model = deriveDiagnosisViewModel(
+      inputWithAnomalies(combiThreeClusters()),
+    );
+
+    const alert = model.alerts[0]!;
+    expect(alert.evidence).toEqual({
+      type: "duplicate_charge",
+      // Totals across the concept: 2 + 3 + 2 occurrences, earliest
+      // first date and latest cluster end.
+      occurrences: 7,
+      firstDate: "2026-09-14",
+      lastDate: "2026-11-10",
+      categoryId: "cat-transport",
+      categoryLabel: "Transporte",
+      clusters: [
+        {
+          amount: "5.00",
+          occurrences: 2,
+          firstDate: "2026-10-02",
+          lastDate: "2026-10-05",
+          transactionIds: ["tx-c5-1", "tx-c5-2"],
+        },
+        {
+          amount: "19.00",
+          occurrences: 3,
+          firstDate: "2026-11-01",
+          lastDate: "2026-11-10",
+          transactionIds: ["tx-c19-1", "tx-c19-2", "tx-c19-3"],
+        },
+        {
+          amount: "16.50",
+          occurrences: 2,
+          firstDate: "2026-09-14",
+          lastDate: "2026-09-16",
+          transactionIds: ["tx-c16-1", "tx-c16-2"],
+        },
+      ],
+    });
+  });
+
+  it("keeps the single-cluster behavior: exact amount preserved and a one-entry breakdown", () => {
+    const model = deriveDiagnosisViewModel(
+      inputWithAnomalies([
+        combiCluster({
+          amount: "18.00",
+          occurrences: 3,
+          firstDate: "2026-11-03",
+          lastDate: "2026-11-06",
+          severity: "high",
+          idPrefix: "tx-dup",
+        }),
+      ]),
+    );
+
+    const alert = model.alerts[0]!;
+    // One cluster is its own unambiguous impact amount — preserved.
+    expect(alert.amount).toBe("18.00");
+    // Recency is the cluster end date, not the first charge.
+    expect(alert.date).toBe("2026-11-06");
+    expect(alert.evidence).toMatchObject({
+      type: "duplicate_charge",
+      occurrences: 3,
+      clusters: [
+        {
+          amount: "18.00",
+          occurrences: 3,
+          firstDate: "2026-11-03",
+          lastDate: "2026-11-06",
+          transactionIds: ["tx-dup-1", "tx-dup-2", "tx-dup-3"],
+        },
+      ],
+    });
+  });
+
+  it("feeds the T14 priority ordering with the consolidated severity, impact and recency", () => {
+    const spike = {
+      type: "spending_spike" as const,
+      groupKind: "merchant" as const,
+      key: "ocio",
+      label: "Gasto inusual en ocio",
+      severity: "medium" as const,
+      categoryId: null,
+      categoryLabel: null,
+      amount: "100.00",
+      date: "2026-11-12",
+      transactionId: "tx-spike",
+      baselineMedian: "40.00",
+      q1: "30.00",
+      q3: "50.00",
+      iqr: "20.00",
+      upperFence: "80.00",
+      occurrences: 6,
+      transactionIds: ["tx-spike"],
+    };
+    const model = deriveDiagnosisViewModel(
+      inputWithAnomalies([spike, ...combiThreeClusters()]),
+    );
+
+    // The consolidated combi alert is critical (high cluster); the
+    // medium spike is attention — severity ordering still leads.
+    expect(model.alerts.map((alert) => alert.type)).toEqual([
+      "duplicate_charge",
+      "spending_spike",
+    ]);
+    expect(model.alerts.map((alert) => alert.severity)).toEqual([
+      "critical",
+      "attention",
+    ]);
+  });
+
+  it("never fabricates a category for the consolidated alert when every cluster lacks one", () => {
+    const model = deriveDiagnosisViewModel(
+      inputWithAnomalies(
+        combiThreeClusters().map((cluster) => ({
+          ...cluster,
+          categoryId: null,
+          categoryLabel: null,
+        })),
+      ),
+    );
+
+    expect(model.alerts[0]!.evidence).toMatchObject({
+      categoryId: null,
+      categoryLabel: null,
+    });
   });
 });
