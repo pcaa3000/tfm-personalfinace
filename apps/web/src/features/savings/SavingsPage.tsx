@@ -55,6 +55,7 @@ import {
   minorToDecimalString,
   todayInTimeZone,
 } from "../ledger/format";
+import { MOBILE_FAB_BOTTOM_CLEARANCE } from "../ledger/mobile-chrome";
 import { MobileNav } from "../ledger/MobileNav";
 import { NewMovementDialog } from "../ledger/NewMovementDialog";
 import { createTransactionOrQueue } from "../ledger/offline/create-or-queue";
@@ -356,35 +357,43 @@ function ConfigDialog({
   return (
     <Dialog open onClose={submitting ? undefined : onClose} maxWidth="xs" fullWidth>
       <DialogTitle>{t("savings.config.title")}</DialogTitle>
-      <DialogContent sx={{ display: "grid", gap: 2, pt: 2 }}>
-        <TextField
-          label={t("savings.config.targetPercent")}
-          value={target}
-          onChange={(event) => {
-            setTarget(event.target.value);
-            setValidationError(null);
-          }}
-          slotProps={{ htmlInput: { inputMode: "decimal" } }}
-        />
-        {accounts.map((account) => (
+      <DialogContent>
+        {/* T8/S8: padding-top directly on DialogContent is overridden after
+            DialogTitle in MUI's cascade; keep the floating-label headroom in
+            this inner grid instead. 12px covers the measured ~9px overhang. */}
+        <Box
+          data-part="savings-config-dialog-fields"
+          sx={{ display: "grid", gap: 2, pt: 1.5 }}
+        >
           <TextField
-            key={account.accountId}
-            label={account.name}
-            value={percents[account.accountId] ?? ""}
+            label={t("savings.config.targetPercent")}
+            value={target}
             onChange={(event) => {
-              setPercents((previous) => ({
-                ...previous,
-                [account.accountId]: event.target.value,
-              }));
+              setTarget(event.target.value);
               setValidationError(null);
             }}
             slotProps={{ htmlInput: { inputMode: "decimal" } }}
           />
-        ))}
-        {validationError ? (
-          <Alert severity="warning">{validationError}</Alert>
-        ) : null}
-        {error ? <Alert severity="error">{error}</Alert> : null}
+          {accounts.map((account) => (
+            <TextField
+              key={account.accountId}
+              label={account.name}
+              value={percents[account.accountId] ?? ""}
+              onChange={(event) => {
+                setPercents((previous) => ({
+                  ...previous,
+                  [account.accountId]: event.target.value,
+                }));
+                setValidationError(null);
+              }}
+              slotProps={{ htmlInput: { inputMode: "decimal" } }}
+            />
+          ))}
+          {validationError ? (
+            <Alert severity="warning">{validationError}</Alert>
+          ) : null}
+          {error ? <Alert severity="error">{error}</Alert> : null}
+        </Box>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose} disabled={submitting}>
@@ -943,7 +952,7 @@ export function SavingsPage() {
             px: { xs: 1.75, md: 2.75 },
             pt: { xs: 1.75, md: 2.25 },
             pb: {
-              xs: "calc(58px + env(safe-area-inset-bottom, 0px) + 24px)",
+              xs: MOBILE_FAB_BOTTOM_CLEARANCE,
               md: 7.5,
             },
           }}

@@ -230,6 +230,18 @@ function renderPage() {
   );
 }
 
+/** jsdom cannot measure clipping; inspect the emotion rule generated for the element. */
+function generatedCssFor(element: Element): string {
+  const cls = [...element.classList].find((item) => item.startsWith("css-"));
+  if (!cls) throw new Error("element has no generated style class");
+  const allCss = [...document.querySelectorAll("style")]
+    .map((style) => style.textContent ?? "")
+    .join("\n");
+  return [...allCss.matchAll(new RegExp(`\\.${cls}\\{[^}]*\\}`, "g"))]
+    .map((match) => match[0])
+    .join("\n");
+}
+
 function mockMatchMedia(matches: boolean) {
   window.matchMedia = vi.fn().mockImplementation(
     (query: string): MediaQueryList => ({
@@ -481,6 +493,20 @@ describe("BudgetsPage summary (annual-budget T6, S3)", () => {
 });
 
 describe("BudgetsPage CRUD (annual-budget T6, S1)", () => {
+  it("reserves real top headroom inside the entry dialog so the Tipo label is not clipped (T8, S7)", async () => {
+    renderPage();
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Nueva partida" }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("combobox", { name: "Tipo" })).toBeTruthy();
+
+    const fields = dialog.querySelector('[data-part="budget-entry-dialog-fields"]');
+    expect(fields).toBeTruthy();
+    expect(generatedCssFor(fields!)).toMatch(/padding-top:[1-9][\d.]*px/);
+  });
+
   it("creates an entry through the dialog", async () => {
     renderPage();
 

@@ -53,6 +53,7 @@ import {
   currencyExponentResolver,
   minorToDecimalString,
 } from "../ledger/format";
+import { MOBILE_FAB_BOTTOM_CLEARANCE } from "../ledger/mobile-chrome";
 import { MobileNav } from "../ledger/MobileNav";
 import { NewMovementDialog } from "../ledger/NewMovementDialog";
 import { createTransactionOrQueue } from "../ledger/offline/create-or-queue";
@@ -181,81 +182,89 @@ function EntryDialog({
       <DialogTitle>
         {entry ? t("budgets.dialog.titleEdit") : t("budgets.dialog.titleNew")}
       </DialogTitle>
-      <DialogContent sx={{ display: "grid", gap: 2, pt: 1 }}>
-        <TextField
-          select
-          label={t("budgets.dialog.type")}
-          value={type}
-          onChange={(event) => setType(event.target.value as BudgetEntryType)}
+      <DialogContent>
+        {/* T8/S7: MUI can zero DialogContent padding-top right after
+            DialogTitle, so the floating-label headroom must live inside the
+            scrollable content. 12px covers the measured ~9px overhang. */}
+        <Box
+          data-part="budget-entry-dialog-fields"
+          sx={{ display: "grid", gap: 2, pt: 1.5 }}
         >
-          {ENTRY_TYPES.map((entryType) => (
-            <MenuItem key={entryType} value={entryType}>
-              {t(`budgets.type.${entryType}`)}
-            </MenuItem>
-          ))}
-        </TextField>
-        <TextField
-          select
-          label={t("budgets.dialog.category")}
-          value={categoryId}
-          onChange={(event) => setCategoryId(event.target.value)}
-        >
-          <MenuItem value="">{t("budgets.dialog.noCategory")}</MenuItem>
-          {categories.map((category) => (
-            <MenuItem key={category.id} value={category.id}>
-              {category.label}
-            </MenuItem>
-          ))}
-        </TextField>
-        <TextField
-          label={t("budgets.dialog.concept")}
-          value={concept}
-          onChange={(event) => {
-            setConcept(event.target.value);
-            setValidationError(false);
-          }}
-        />
-        <TextField
-          select
-          label={t("budgets.dialog.frequency")}
-          value={frequency}
-          onChange={(event) =>
-            setFrequency(event.target.value as BudgetFrequency)
-          }
-        >
-          <MenuItem value="monthly">{t("budgets.frequency.monthly")}</MenuItem>
-          <MenuItem value="annual">{t("budgets.frequency.annual")}</MenuItem>
-        </TextField>
-        <TextField
-          select
-          label={t("budgets.dialog.currency")}
-          value={currency}
-          onChange={(event) => setCurrency(event.target.value)}
-        >
-          {currencies.map((code) => (
-            <MenuItem key={code} value={code}>
-              {code}
-            </MenuItem>
-          ))}
-        </TextField>
-        <TextField
-          label={t("budgets.dialog.amount")}
-          value={amount}
-          onChange={(event) => {
-            setAmount(event.target.value);
-            setValidationError(false);
-          }}
-          slotProps={{ htmlInput: { inputMode: "decimal" } }}
-        />
-        <TextField
-          label={t("budgets.dialog.notes")}
-          value={notes}
-          onChange={(event) => setNotes(event.target.value)}
-        />
-        {validationError ? (
-          <Alert severity="warning">{t("budgets.dialog.invalid")}</Alert>
-        ) : null}
-        {error ? <Alert severity="error">{error}</Alert> : null}
+          <TextField
+            select
+            label={t("budgets.dialog.type")}
+            value={type}
+            onChange={(event) => setType(event.target.value as BudgetEntryType)}
+          >
+            {ENTRY_TYPES.map((entryType) => (
+              <MenuItem key={entryType} value={entryType}>
+                {t(`budgets.type.${entryType}`)}
+              </MenuItem>
+            ))}
+          </TextField>
+          <TextField
+            select
+            label={t("budgets.dialog.category")}
+            value={categoryId}
+            onChange={(event) => setCategoryId(event.target.value)}
+          >
+            <MenuItem value="">{t("budgets.dialog.noCategory")}</MenuItem>
+            {categories.map((category) => (
+              <MenuItem key={category.id} value={category.id}>
+                {category.label}
+              </MenuItem>
+            ))}
+          </TextField>
+          <TextField
+            label={t("budgets.dialog.concept")}
+            value={concept}
+            onChange={(event) => {
+              setConcept(event.target.value);
+              setValidationError(false);
+            }}
+          />
+          <TextField
+            select
+            label={t("budgets.dialog.frequency")}
+            value={frequency}
+            onChange={(event) =>
+              setFrequency(event.target.value as BudgetFrequency)
+            }
+          >
+            <MenuItem value="monthly">{t("budgets.frequency.monthly")}</MenuItem>
+            <MenuItem value="annual">{t("budgets.frequency.annual")}</MenuItem>
+          </TextField>
+          <TextField
+            select
+            label={t("budgets.dialog.currency")}
+            value={currency}
+            onChange={(event) => setCurrency(event.target.value)}
+          >
+            {currencies.map((code) => (
+              <MenuItem key={code} value={code}>
+                {code}
+              </MenuItem>
+            ))}
+          </TextField>
+          <TextField
+            label={t("budgets.dialog.amount")}
+            value={amount}
+            onChange={(event) => {
+              setAmount(event.target.value);
+              setValidationError(false);
+            }}
+            slotProps={{ htmlInput: { inputMode: "decimal" } }}
+          />
+          <TextField
+            label={t("budgets.dialog.notes")}
+            value={notes}
+            onChange={(event) => setNotes(event.target.value)}
+          />
+          {validationError ? (
+            <Alert severity="warning">{t("budgets.dialog.invalid")}</Alert>
+          ) : null}
+          {error ? <Alert severity="error">{error}</Alert> : null}
+        </Box>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose} disabled={submitting}>
@@ -934,7 +943,7 @@ export function BudgetsPage() {
             px: { xs: 1.75, md: 2.75 },
             pt: { xs: 1.75, md: 2.25 },
             pb: {
-              xs: "calc(58px + env(safe-area-inset-bottom, 0px) + 24px)",
+              xs: MOBILE_FAB_BOTTOM_CLEARANCE,
               md: 7.5,
             },
           }}

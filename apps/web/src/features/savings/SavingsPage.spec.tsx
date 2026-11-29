@@ -220,6 +220,18 @@ function renderPage() {
   );
 }
 
+/** jsdom cannot measure clipping; inspect the emotion rule generated for the element. */
+function generatedCssFor(element: Element): string {
+  const cls = [...element.classList].find((item) => item.startsWith("css-"));
+  if (!cls) throw new Error("element has no generated style class");
+  const allCss = [...document.querySelectorAll("style")]
+    .map((style) => style.textContent ?? "")
+    .join("\n");
+  return [...allCss.matchAll(new RegExp(`\\.${cls}\\{[^}]*\\}`, "g"))]
+    .map((match) => match[0])
+    .join("\n");
+}
+
 function mockMatchMedia(matches: boolean) {
   window.matchMedia = vi.fn().mockImplementation(
     (query: string): MediaQueryList => ({
@@ -331,6 +343,20 @@ describe("SavingsPage grid (savings-plan T5, S5)", () => {
 });
 
 describe("SavingsPage actions (savings-plan T5, S6)", () => {
+  it("reserves real top headroom inside the config dialog so the target-percent label is not clipped (T8, S8)", async () => {
+    renderPage();
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Configurar" }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByLabelText("% objetivo de ahorro")).toBeTruthy();
+
+    const fields = dialog.querySelector('[data-part="savings-config-dialog-fields"]');
+    expect(fields).toBeTruthy();
+    expect(generatedCssFor(fields!)).toMatch(/padding-top:[1-9][\d.]*px/);
+  });
+
   it("posts the distribute body on mass transfer confirm", async () => {
     renderPage();
 
