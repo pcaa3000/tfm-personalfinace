@@ -1,16 +1,13 @@
 import {
   Box,
-  MenuItem,
   Paper,
-  TextField,
-  ToggleButton,
-  ToggleButtonGroup,
   Typography,
   useMediaQuery,
   useTheme,
 } from "@mui/material";
 import { useId } from "react";
 
+import { CurrencyScopeControl } from "../analysis/CurrencyScopeControl";
 import { formatReportAmount } from "../reports/format";
 import {
   DIAGNOSIS_SCORE_BANDS,
@@ -177,6 +174,12 @@ export interface HeroSectionProps {
    * more render as a combobox (artboard UX rule, S2).
    */
   readonly currencies: readonly string[];
+  /** Workspace default used only to order the selector options. */
+  readonly defaultCurrency?: string | undefined;
+  /** Optional localized display names keyed by ISO code. */
+  readonly currencyNames?: Readonly<Record<string, string>> | undefined;
+  /** Optional localized marker for the default menu option. */
+  readonly defaultCurrencyBadge?: string | undefined;
   /** Single-currency switch — the view never consolidates (INV-DIN-06). */
   readonly onCurrencyChange: (currency: string) => void;
   readonly facts: HeroFacts;
@@ -191,54 +194,6 @@ function bandRangeLabel(min: number, max: number): string {
   return max >= 100 ? `${min}+` : `${min}–${max}`;
 }
 
-function CurrencyControl({
-  copy,
-  currency,
-  currencies,
-  onCurrencyChange,
-}: {
-  readonly copy: HeroSectionCopy;
-  readonly currency: string;
-  readonly currencies: readonly string[];
-  readonly onCurrencyChange: (currency: string) => void;
-}) {
-  if (currencies.length >= 3) {
-    return (
-      <TextField
-        select
-        size="small"
-        label={copy.currencyControlAriaLabel}
-        value={currency}
-        onChange={(event) => onCurrencyChange(event.target.value)}
-        sx={{ minWidth: 120 }}
-      >
-        {currencies.map((code) => (
-          <MenuItem key={code} value={code}>
-            {code}
-          </MenuItem>
-        ))}
-      </TextField>
-    );
-  }
-  return (
-    <ToggleButtonGroup
-      exclusive
-      size="small"
-      value={currency}
-      aria-label={copy.currencyControlAriaLabel}
-      onChange={(_event, next: string | null) => {
-        if (next !== null) onCurrencyChange(next);
-      }}
-    >
-      {currencies.map((code) => (
-        <ToggleButton key={code} value={code} sx={{ px: 1.5, fontWeight: 800 }}>
-          {code}
-        </ToggleButton>
-      ))}
-    </ToggleButtonGroup>
-  );
-}
-
 /**
  * Presentational hero. It derives nothing: the score, the facts and
  * the currency scope come fully formed from the view model, and copy
@@ -248,6 +203,9 @@ export function HeroSection({
   score,
   currency,
   currencies,
+  defaultCurrency,
+  currencyNames,
+  defaultCurrencyBadge,
   onCurrencyChange,
   facts,
   locale,
@@ -347,10 +305,13 @@ export function HeroSection({
         </Typography>
 
         <Box sx={{ mt: 2 }}>
-          <CurrencyControl
-            copy={copy}
+          <CurrencyScopeControl
             currency={currency}
             currencies={currencies}
+            defaultCurrency={defaultCurrency}
+            currencyNames={currencyNames}
+            defaultBadge={defaultCurrencyBadge}
+            label={copy.currencyControlAriaLabel}
             onCurrencyChange={onCurrencyChange}
           />
           <Typography

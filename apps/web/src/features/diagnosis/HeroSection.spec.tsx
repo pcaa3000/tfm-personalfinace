@@ -273,6 +273,13 @@ describe("HeroSection currency control (S2)", () => {
     expect(screen.getByText(/Diagnóstico por moneda:/)).toBeTruthy();
   });
 
+  it("preserves the existing single-currency selector behavior in Salud", () => {
+    renderHero({ currencies: ["PEN"] });
+
+    expect(screen.getByRole("group", { name: "Seleccionar moneda del diagnóstico" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "PEN" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
   it("uses a combobox when three or more currencies exist", () => {
     renderHero({ currencies: ["PEN", "USD", "EUR"] });
 
