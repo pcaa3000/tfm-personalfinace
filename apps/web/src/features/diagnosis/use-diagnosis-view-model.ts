@@ -5,6 +5,7 @@ import {
   fetchDiagnosisAnomalies,
   fetchDiagnosisAvoidableExpenses,
   fetchDiagnosisBalance,
+  fetchDiagnosisBudgetSummary,
   fetchDiagnosisCashFlowReport,
   fetchDiagnosisExpensesByCategory,
   fetchDiagnosisForecast,
@@ -200,6 +201,18 @@ export function useDiagnosisViewModel(args: {
     queryFn: () => fetchDiagnosisMonthlyBalanceChange({ currency }),
     enabled,
   });
+  // financial-diagnosis T21 (S27): the cross-currency budgets summary
+  // behind the budget-discipline indicator. Like the balance/savings
+  // reads it carries every currency in one response, so it is fetched
+  // once and the pure model selects the scoped currency group — a
+  // currency switch never re-fetches it (INV-DIN-02/06). The query key
+  // matches the budgets page key exactly, so the cache is shared
+  // instead of duplicated.
+  const budgetSummaryQuery = useQuery({
+    queryKey: ["budgets", "summary"],
+    queryFn: fetchDiagnosisBudgetSummary,
+    enabled,
+  });
 
   // The derivation is pure arithmetic over small immutable inputs, so
   // it runs inline: correctness never depends on memo identity, and
@@ -219,6 +232,7 @@ export function useDiagnosisViewModel(args: {
     anomalies: toSource(anomaliesQuery),
     weeklyCashFlow: toSource(weeklyCashFlowQuery),
     monthlyBalanceChange: toSource(monthlyBalanceChangeQuery),
+    budgetSummary: toSource(budgetSummaryQuery),
   });
 
   const expenses = expensesByCategoryQuery.data;

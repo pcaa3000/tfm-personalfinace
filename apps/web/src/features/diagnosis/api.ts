@@ -1,7 +1,12 @@
 import { fetchBalance, request } from "../ledger/api";
 import type { BalanceItemView } from "../ledger/types";
 import {
+  fetchBudgetSummary,
+  type BudgetSummaryView,
+} from "../budgets/api";
+import {
   fetchForecast,
+  type ForecastDayView,
   type ForecastQuery,
   type ForecastView,
   type RecurringFlowGroupView,
@@ -72,6 +77,18 @@ export function fetchDiagnosisSavingsSummary(): Promise<SavingsSummaryView> {
   return fetchSavingsSummary();
 }
 
+/**
+ * `GET /api/v1/budgets/summary` — cross-currency normalized budget
+ * totals behind the budget-discipline indicator (financial-diagnosis
+ * T21, S27). Reused verbatim from the budgets feature client: no
+ * diagnosis-specific backend route, one fetch for every currency —
+ * the pure model selects exactly the scoped currency group, never a
+ * combined or converted scope (INV-DIN-02/06).
+ */
+export function fetchDiagnosisBudgetSummary(): Promise<BudgetSummaryView> {
+  return fetchBudgetSummary();
+}
+
 export function fetchDiagnosisGoals(): Promise<GoalView[]> {
   return fetchGoals();
 }
@@ -95,9 +112,32 @@ export interface DiagnosisForecastZeroCrossingView {
   readonly daysAhead: number;
 }
 
-/** Forecast view plus the additive zero-crossing evidence (T17). */
-export interface DiagnosisForecastView extends ForecastView {
+/**
+ * Cumulative income/expense percentile bands of one simulated horizon
+ * day (financial-diagnosis T21, S28), mirroring the additive backend
+ * contract one-to-one: non-negative decimal strings projected from the
+ * simulation start up to and including the day, computed across the
+ * Monte Carlo trajectories — statistical projection bands, never
+ * certainties (S16).
+ */
+export interface DiagnosisForecastFlowBandsView {
+  readonly p20: string;
+  readonly p50: string;
+  readonly p90: string;
+}
+
+/** One simulated horizon day: balance bands plus the additive
+ * cumulative income/expense bands (T21, S28). */
+export interface DiagnosisForecastDayView extends ForecastDayView {
+  readonly income: DiagnosisForecastFlowBandsView;
+  readonly expense: DiagnosisForecastFlowBandsView;
+}
+
+/** Forecast view plus the additive zero-crossing evidence (T17) and
+ * the additive per-day income/expense bands (T21, S28). */
+export interface DiagnosisForecastView extends Omit<ForecastView, "days"> {
   readonly zeroCrossing: DiagnosisForecastZeroCrossingView | null;
+  readonly days: readonly DiagnosisForecastDayView[];
 }
 
 /** Response envelope with the additive zero-crossing contract. */

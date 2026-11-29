@@ -1,3 +1,4 @@
+import type { BudgetSummaryView } from "../budgets/api";
 import type { BalanceItemView } from "../ledger/types";
 import type {
   AvoidableExpensesView,
@@ -121,6 +122,7 @@ export const DIAGNOSIS_ENDPOINT_KEYS = [
   "anomalies",
   "weeklyCashFlow",
   "monthlyBalanceChange",
+  "budgetSummary",
 ] as const;
 
 export type DiagnosisEndpointKey = (typeof DIAGNOSIS_ENDPOINT_KEYS)[number];
@@ -148,6 +150,12 @@ export interface DiagnosisDerivationInput {
   readonly anomalies?: DiagnosisSource<DiagnosisAnomaliesView>;
   readonly weeklyCashFlow?: DiagnosisSource<DiagnosisWeeklyCashFlowView>;
   readonly monthlyBalanceChange?: DiagnosisSource<DiagnosisMonthlyBalanceChangeView>;
+  /**
+   * Cross-currency budgets summary (financial-diagnosis T21, S27).
+   * One fetch for every currency — the model selects exactly the
+   * scoped currency group, never a combined or converted scope.
+   */
+  readonly budgetSummary?: DiagnosisSource<BudgetSummaryView>;
 }
 
 // --- Output model consumed by T3–T7 -------------------------------------------
@@ -244,12 +252,18 @@ export interface DiagnosisScenario {
   readonly points: readonly DiagnosisScenarioPoint[];
   readonly finalBalance: string;
   /**
-   * The forecast endpoint exposes balance bands, not per-band income or
-   * expense projections. These remain null instead of being reconstructed.
+   * Cumulative projected income/expense at the final sliced 30-day
+   * point, read from the additive forecast bands (financial-diagnosis
+   * T21, S28): optimal = income p90 / expense p20, medium = p50/p50,
+   * bad = income p20 / expense p90 — marginal statistical bands,
+   * never certainties (S16). Null when the bands are missing or
+   * invalid — never a reconstructed or fabricated figure (S15).
    */
-  readonly projectedIncome: null;
-  readonly projectedExpense: null;
-  readonly cashFlowProjectionAvailability: "insufficient";
+  readonly projectedIncome: string | null;
+  readonly projectedExpense: string | null;
+  readonly cashFlowProjectionAvailability: "available" | "insufficient";
+  /** Machine-readable reason of the insufficient state; null when available. */
+  readonly cashFlowProjectionReason: string | null;
 }
 
 export type DiagnosisScenarioReason =
@@ -807,6 +821,23 @@ function resolveCurrencyRows<T extends { readonly currency: string }>(
   return { status: "ready", value: scoped };
 }
 
+/**
+ * Resolves a cross-currency source that carries no single currency of
+ * its own (financial-diagnosis T21, S27 — the budgets summary groups
+ * totals per currency). Currency scoping happens when the consumer
+ * selects its group; a missing group is an honest empty state of that
+ * currency, never a mismatch.
+ */
+function resolvePlainSource<T>(
+  source: DiagnosisSource<T> | undefined,
+): Resolved<T> {
+  if (!source) return { status: "missing", value: null };
+  if (source.status !== "ready") {
+    return { status: source.status, value: null };
+  }
+  return { status: "ready", value: source.value };
+}
+
 // --- Indicator builders -----------------------------------------------------------
 
 function insufficientIndicator(
@@ -1102,6 +1133,83 @@ function buildSavingsRateIndicator(
   });
 }
 
+/**
+ * Budget-discipline indicator (financial-diagnosis T21, S27, decision
+ * L85): the real confirmed expense of the evaluated period — the same
+ * expenses-by-category report total the variable-expenses indicator
+ * and the hero facts already read — compared against the total
+ * monthly budgeted expense of the scoped currency from the real
+ * budgets summary (expense-type `monthlyAmount` normalization,
+ * INV-PRB-02). Score 100 when actual ≤ budgeted, decreasing linearly
+ * to 0 at exactly double the budget and beyond — computed with
+ * integer-scaled decimal arithmetic, never binary floating point
+ * (INV-DIN-03). Without budgets, without budgeted expense > 0 in the
+ * currency or without a computable real expense the indicator is
+ * honestly insufficient (S15) — never proxied, never fabricated.
+ */
+function buildBudgetDisciplineIndicator(
+  budgetSummary: Resolved<BudgetSummaryView>,
+  expenses: Resolved<ExpensesByCategoryView>,
+  currency: string,
+): DiagnosisIndicator {
+  if (budgetSummary.status !== "ready" || !budgetSummary.value) {
+    return insufficientIndicator(
+      "budgetDiscipline",
+      unavailableReason("budgetSummary", budgetSummary.status),
+    );
+  }
+  const group = budgetSummary.value.currencies.find(
+    (candidate) => candidate.currency === currency,
+  );
+  if (!group) return insufficientIndicator("budgetDiscipline", "no_budget");
+  const budgeted = decimal(group.totals.expense.monthly);
+  if (!budgeted) {
+    return insufficientIndicator("budgetDiscipline", "invalid_amount");
+  }
+  if (compareDecimal(budgeted, decimalOfInteger(0)) <= 0) {
+    return insufficientIndicator("budgetDiscipline", "no_budget");
+  }
+  if (expenses.status !== "ready" || !expenses.value) {
+    return insufficientIndicator(
+      "budgetDiscipline",
+      unavailableReason("expensesByCategory", expenses.status),
+    );
+  }
+  const actual = decimal(expenses.value.totalExpenses);
+  if (!actual) {
+    return insufficientIndicator("budgetDiscipline", "invalid_amount");
+  }
+  const percentHundredths = ratioPercentScaled(actual, budgeted, 2);
+  if (percentHundredths === null) {
+    return insufficientIndicator("budgetDiscipline", "invalid_amount");
+  }
+  // percentHundredths is the consumed percent with two decimals:
+  // 10_000 = exactly the budget, 20_000 = exactly double. Between
+  // them the score drops linearly from 100 to 0 — in hundredths the
+  // exact line is 20_000 − consumed.
+  let scoreHundredths: bigint;
+  if (percentHundredths <= 10_000n) {
+    scoreHundredths = 10_000n;
+  } else if (percentHundredths >= 20_000n) {
+    scoreHundredths = 0n;
+  } else {
+    scoreHundredths = 20_000n - percentHundredths;
+  }
+  const score = clampScore(scoreHundredths);
+  const percentConsumed = formatScaled(percentHundredths, 2);
+  return availableIndicator({
+    key: "budgetDiscipline",
+    score,
+    value: percentConsumed,
+    unit: "percent",
+    evidence: {
+      budgetedMonthlyExpense: group.totals.expense.monthly,
+      actualExpense: expenses.value.totalExpenses,
+      percentConsumed,
+    },
+  });
+}
+
 // --- Sections ------------------------------------------------------------------
 
 function bandOf(score: number): DiagnosisScoreBandKey {
@@ -1172,10 +1280,17 @@ function deriveScenarios(
       items: [],
     };
   }
+  // financial-diagnosis T21 (S28): per-scenario income/expense bands.
+  // The balance line of each scenario keeps its sourceBand mapping
+  // (optimal=p90, medium=p50, bad=p20); the cash-flow projection reads
+  // the marginal bands — optimistic income is p90 while optimistic
+  // expense is p20, pessimistic income is p20 while pessimistic
+  // expense is p90 — never reversed, never the same percentile for
+  // both sides of a scenario.
   const mappings = [
-    { key: "optimal", sourceBand: "p90" },
-    { key: "medium", sourceBand: "p50" },
-    { key: "bad", sourceBand: "p20" },
+    { key: "optimal", sourceBand: "p90", incomeBand: "p90", expenseBand: "p20" },
+    { key: "medium", sourceBand: "p50", incomeBand: "p50", expenseBand: "p50" },
+    { key: "bad", sourceBand: "p20", incomeBand: "p20", expenseBand: "p90" },
   ] as const;
   const items: DiagnosisScenario[] = [];
   for (const mapping of mappings) {
@@ -1204,17 +1319,70 @@ function deriveScenarios(
         items: [],
       };
     }
+    // The cash-flow projection reads exactly the final sliced 30-day
+    // point (T21, S28) — never the unsliced horizon end. The wire is
+    // untrusted: absent band objects degrade to the honest missing
+    // state, malformed/negative percentile values to invalid — never a
+    // fabricated figure (S15). `points` indexes mirror `days` exactly,
+    // so the final sliced point is the same index in both.
+    const finalDay = days[projectedPoints.length - 1];
+    const incomeBands: unknown = finalDay?.income;
+    const expenseBands: unknown = finalDay?.expense;
+    let projectedIncome: string | null = null;
+    let projectedExpense: string | null = null;
+    let cashFlowProjectionAvailability: "available" | "insufficient" =
+      "insufficient";
+    let cashFlowProjectionReason: string | null;
+    if (
+      incomeBands === undefined ||
+      incomeBands === null ||
+      expenseBands === undefined ||
+      expenseBands === null
+    ) {
+      cashFlowProjectionReason = "missing_projection_bands";
+    } else {
+      const income = flowBandPercentile(incomeBands, mapping.incomeBand);
+      const expense = flowBandPercentile(expenseBands, mapping.expenseBand);
+      if (income === null || expense === null) {
+        cashFlowProjectionReason = "invalid_projection_bands";
+      } else {
+        projectedIncome = income;
+        projectedExpense = expense;
+        cashFlowProjectionAvailability = "available";
+        cashFlowProjectionReason = null;
+      }
+    }
     items.push({
       key: mapping.key,
       sourceBand: mapping.sourceBand,
       points: projectedPoints,
       finalBalance: finalPoint.balance,
-      projectedIncome: null,
-      projectedExpense: null,
-      cashFlowProjectionAvailability: "insufficient",
+      projectedIncome,
+      projectedExpense,
+      cashFlowProjectionAvailability,
+      cashFlowProjectionReason,
     });
   }
   return { availability: "available", reason: null, items };
+}
+
+/**
+ * Reads one percentile of an untrusted cumulative income/expense band
+ * object (financial-diagnosis T21, S28): the decimal string verbatim
+ * when it parses as a valid non-negative decimal — cumulative
+ * projections can never be negative — null otherwise. Never coerces,
+ * never fabricates.
+ */
+function flowBandPercentile(
+  bands: unknown,
+  percentile: "p20" | "p50" | "p90",
+): string | null {
+  if (typeof bands !== "object" || bands === null) return null;
+  const value = (bands as Record<string, unknown>)[percentile];
+  if (typeof value !== "string") return null;
+  const parsed = decimal(value);
+  if (!parsed || parsed.coefficient < 0n) return null;
+  return value;
 }
 
 function deriveDistribution(
@@ -2173,6 +2341,7 @@ export function deriveDiagnosisViewModel(
     currency,
     (value) => value.period.currency,
   );
+  const budgetSummary = resolvePlainSource(input.budgetSummary);
 
   const resolutions: Record<DiagnosisEndpointKey, Resolved<unknown>> = {
     monthlySavings,
@@ -2188,6 +2357,7 @@ export function deriveDiagnosisViewModel(
     anomalies,
     weeklyCashFlow,
     monthlyBalanceChange,
+    budgetSummary,
   };
   const sources = Object.fromEntries(
     DIAGNOSIS_ENDPOINT_KEYS.map((key) => [key, resolutions[key].status]),
@@ -2214,9 +2384,10 @@ export function deriveDiagnosisViewModel(
   );
   const debt = buildDebtIndicator(optimization, monthlySavings, currency);
   const savingsRate = buildSavingsRateIndicator(monthlySavings);
-  const budgetDiscipline = insufficientIndicator(
-    "budgetDiscipline",
-    "budget_data_unavailable",
+  const budgetDiscipline = buildBudgetDisciplineIndicator(
+    budgetSummary,
+    expensesByCategory,
+    currency,
   );
   const indicators: Record<DiagnosisIndicatorKey, DiagnosisIndicator> = {
     netFlow,

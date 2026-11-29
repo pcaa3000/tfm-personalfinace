@@ -74,7 +74,7 @@ function indicators(
       score: 90,
       state: "ok",
     }),
-    budgetDiscipline: insufficient("budgetDiscipline", "budget_data_unavailable"),
+    budgetDiscipline: insufficient("budgetDiscipline", "no_budget"),
     ...overrides,
   };
 }

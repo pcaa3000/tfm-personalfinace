@@ -8,6 +8,7 @@ import {
   fetchDiagnosisAnomalies,
   fetchDiagnosisAvoidableExpenses,
   fetchDiagnosisBalance,
+  fetchDiagnosisBudgetSummary,
   fetchDiagnosisCashFlowReport,
   fetchDiagnosisExpensesByCategory,
   fetchDiagnosisForecast,
@@ -42,6 +43,7 @@ vi.mock("./api", () => ({
   fetchDiagnosisOptimization: vi.fn(),
   fetchDiagnosisWeeklyCashFlow: vi.fn(),
   fetchDiagnosisMonthlyBalanceChange: vi.fn(),
+  fetchDiagnosisBudgetSummary: vi.fn(),
 }));
 
 const mocked = {
@@ -58,6 +60,7 @@ const mocked = {
   optimization: vi.mocked(fetchDiagnosisOptimization),
   weeklyCashFlow: vi.mocked(fetchDiagnosisWeeklyCashFlow),
   monthlyBalanceChange: vi.mocked(fetchDiagnosisMonthlyBalanceChange),
+  budgetSummary: vi.mocked(fetchDiagnosisBudgetSummary),
 };
 
 function period(currency: string) {
@@ -164,9 +167,30 @@ function forecastPositive(currency: string) {
       fixedProjections: [],
       variableGroups: [],
       days: [
-        { date: "2026-11-16", p20: "4100.00", p50: "4200.00", p90: "4300.00" },
-        { date: "2026-11-30", p20: "3950.00", p50: "4100.00", p90: "4400.00" },
-        { date: "2026-12-15", p20: "3800.00", p50: "4100.00", p90: "4500.00" },
+        {
+          date: "2026-11-16",
+          p20: "4100.00",
+          p50: "4200.00",
+          p90: "4300.00",
+          income: { p20: "90.00", p50: "120.00", p90: "150.00" },
+          expense: { p20: "40.00", p50: "60.00", p90: "80.00" },
+        },
+        {
+          date: "2026-11-30",
+          p20: "3950.00",
+          p50: "4100.00",
+          p90: "4400.00",
+          income: { p20: "1900.00", p50: "2300.00", p90: "2700.00" },
+          expense: { p20: "1400.00", p50: "1700.00", p90: "2000.00" },
+        },
+        {
+          date: "2026-12-15",
+          p20: "3800.00",
+          p50: "4100.00",
+          p90: "4500.00",
+          income: { p20: "4000.00", p50: "4800.00", p90: "5600.00" },
+          expense: { p20: "3000.00", p50: "3600.00", p90: "4200.00" },
+        },
       ],
       negativeTrajectories: 100,
       probabilityBelowZero: "0.1000",
@@ -292,6 +316,31 @@ function mockPositive(currency: string) {
   mocked.monthlyBalanceChange.mockImplementation(async (query) =>
     monthlyBalanceChangePositive(query.currency),
   );
+  // financial-diagnosis T21 (S27): the cross-currency budgets summary —
+  // fetched once, never re-fetched on currency switch; the pure model
+  // selects exactly the scoped currency group.
+  mocked.budgetSummary.mockImplementation(async () => ({
+    currencies: [
+      {
+        currency: "PEN",
+        totals: {
+          income: { monthly: "5200.00", annual: "62400.00" },
+          expense: { monthly: "4000.00", annual: "48000.00" },
+          saving: { monthly: "500.00", annual: "6000.00" },
+          debt: { monthly: "1100.00", annual: "13200.00" },
+        },
+      },
+      {
+        currency: "USD",
+        totals: {
+          income: { monthly: "1000.00", annual: "12000.00" },
+          expense: { monthly: "900.00", annual: "10800.00" },
+          saving: { monthly: "0.00", annual: "0.00" },
+          debt: { monthly: "0.00", annual: "0.00" },
+        },
+      },
+    ],
+  }));
 }
 
 function createWrapper() {
@@ -325,13 +374,32 @@ describe("useDiagnosisViewModel query/derivation wiring (financial-diagnosis T3-
 
     const model = result.current.viewModel;
     expect(model.currency).toBe("PEN");
-    expect(model.score.value).toBe(85);
-    expect(model.score.availability).toBe("partial");
+    expect(model.score.value).toBe(88);
+    expect(model.score.availability).toBe("complete");
     expect(model.indicators.netFlow.availability).toBe("available");
-    expect(model.indicators.budgetDiscipline.availability).toBe(
-      "insufficient",
-    );
+    // financial-diagnosis T21 (S27): the budget-discipline indicator is
+    // wired end-to-end — 3600.00 real expense vs 4000.00 budgeted is
+    // exactly 90.00% consumed.
+    expect(mocked.budgetSummary).toHaveBeenCalled();
+    expect(model.indicators.budgetDiscipline).toMatchObject({
+      availability: "available",
+      value: "90.00",
+      unit: "percent",
+      score: 100,
+    });
     expect(model.scenarios.availability).toBe("available");
+    // financial-diagnosis T21 (S28): the scenario income/expense
+    // projections arrive end-to-end from the additive forecast bands.
+    if (model.scenarios.availability === "available") {
+      const optimal = model.scenarios.items.find(
+        (scenario) => scenario.key === "optimal",
+      )!;
+      expect(optimal).toMatchObject({
+        projectedIncome: "5600.00",
+        projectedExpense: "3000.00",
+        cashFlowProjectionAvailability: "available",
+      });
+    }
     expect(model.distribution.availability).toBe("available");
     // T18 (S25): the composed queries feed the evidence-backed action
     // plan end-to-end — specific object, monthly savings estimate and
@@ -479,6 +547,7 @@ describe("useDiagnosisViewModel query/derivation wiring (financial-diagnosis T3-
     const balanceCallsBefore = mocked.balance.mock.calls.length;
     const summaryCallsBefore = mocked.savingsSummary.mock.calls.length;
     const goalsCallsBefore = mocked.goals.mock.calls.length;
+    const budgetSummaryCallsBefore = mocked.budgetSummary.mock.calls.length;
 
     mocked.monthlySavings.mockClear();
     rerender({ currency: "USD" });
@@ -508,11 +577,15 @@ describe("useDiagnosisViewModel query/derivation wiring (financial-diagnosis T3-
       }
     }
 
-    // Cross-currency endpoints (balance, savings summary, goals) are not
-    // re-fetched by a currency switch: the model re-filters their rows.
+    // Cross-currency endpoints (balance, savings summary, goals, budgets
+    // summary) are not re-fetched by a currency switch: the model
+    // re-filters their rows.
     expect(mocked.balance.mock.calls.length).toBe(balanceCallsBefore);
     expect(mocked.savingsSummary.mock.calls.length).toBe(summaryCallsBefore);
     expect(mocked.goals.mock.calls.length).toBe(goalsCallsBefore);
+    expect(mocked.budgetSummary.mock.calls.length).toBe(
+      budgetSummaryCallsBefore,
+    );
   });
 
   it("exposes hero facts only from real endpoint data", async () => {

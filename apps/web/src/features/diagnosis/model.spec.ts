@@ -125,9 +125,30 @@ function forecastPositive() {
       fixedProjections: [],
       variableGroups: [],
       days: [
-        { date: "2026-11-16", p20: "4100.00", p50: "4200.00", p90: "4300.00" },
-        { date: "2026-11-30", p20: "3950.00", p50: "4100.00", p90: "4400.00" },
-        { date: "2026-12-15", p20: "3800.00", p50: "4100.00", p90: "4500.00" },
+        {
+          date: "2026-11-16",
+          p20: "4100.00",
+          p50: "4200.00",
+          p90: "4300.00",
+          income: { p20: "90.00", p50: "120.00", p90: "150.00" },
+          expense: { p20: "40.00", p50: "60.00", p90: "80.00" },
+        },
+        {
+          date: "2026-11-30",
+          p20: "3950.00",
+          p50: "4100.00",
+          p90: "4400.00",
+          income: { p20: "1900.00", p50: "2300.00", p90: "2700.00" },
+          expense: { p20: "1400.00", p50: "1700.00", p90: "2000.00" },
+        },
+        {
+          date: "2026-12-15",
+          p20: "3800.00",
+          p50: "4100.00",
+          p90: "4500.00",
+          income: { p20: "4000.00", p50: "4800.00", p90: "5600.00" },
+          expense: { p20: "3000.00", p50: "3600.00", p90: "4200.00" },
+        },
       ],
       negativeTrajectories: 100,
       probabilityBelowZero: "0.1000",
@@ -192,10 +213,36 @@ function weeklyCashFlowPositive() {
   };
 }
 
+function budgetSummaryPositive() {
+  return {
+    currencies: [
+      {
+        currency: "PEN",
+        totals: {
+          income: { monthly: "5200.00", annual: "62400.00" },
+          expense: { monthly: "4000.00", annual: "48000.00" },
+          saving: { monthly: "500.00", annual: "6000.00" },
+          debt: { monthly: "1100.00", annual: "13200.00" },
+        },
+      },
+      {
+        currency: "USD",
+        totals: {
+          income: { monthly: "1000.00", annual: "12000.00" },
+          expense: { monthly: "900.00", annual: "10800.00" },
+          saving: { monthly: "0.00", annual: "0.00" },
+          debt: { monthly: "0.00", annual: "0.00" },
+        },
+      },
+    ],
+  };
+}
+
 function positiveInput(): DiagnosisDerivationInput {
   return {
     currency: "PEN",
     monthlySavings: ready(monthlySavingsPositive()),
+    budgetSummary: ready(budgetSummaryPositive()),
     weeklyCashFlow: ready(weeklyCashFlowPositive()),
     cashFlow: ready({
       period,
@@ -365,7 +412,7 @@ describe("diagnosis score constants (financial-diagnosis T2, S14)", () => {
 });
 
 describe("deriveDiagnosisViewModel positive derivation (financial-diagnosis T2, S13-S15-S17)", () => {
-  it("derives the currency-scoped indicators, partial weighted score, scenarios, alerts and actions from real endpoint shapes", () => {
+  it("derives the currency-scoped indicators, complete weighted score, scenarios, alerts and actions from real endpoint shapes", () => {
     const model = deriveDiagnosisViewModel(positiveInput());
 
     expect(model.lifecycle).toBe("ready");
@@ -411,22 +458,31 @@ describe("deriveDiagnosisViewModel positive derivation (financial-diagnosis T2, 
       score: 100,
       weight: 20,
     });
+    // financial-diagnosis T21 (S27): the budget-discipline indicator is
+    // derived from the real budgets summary vs the real confirmed expense
+    // of the evaluated period — 3600.00 actual vs 4000.00 budgeted is
+    // exactly 90.00% consumed, at or under budget, so the score is 100.
     expect(model.indicators.budgetDiscipline).toMatchObject({
-      availability: "insufficient",
-      value: null,
-      score: null,
-      reason: "budget_data_unavailable",
+      availability: "available",
+      value: "90.00",
+      unit: "percent",
+      score: 100,
       weight: 15,
+    });
+    expect(model.indicators.budgetDiscipline.evidence).toEqual({
+      budgetedMonthlyExpense: "4000.00",
+      actualExpense: "3600.00",
+      percentConsumed: "90.00",
     });
 
     expect(model.score).toEqual({
-      value: 85,
+      value: 88,
       band: "solid",
-      availability: "partial",
-      coveredWeight: 85,
-      missingIndicators: ["budgetDiscipline"],
+      availability: "complete",
+      coveredWeight: 100,
+      missingIndicators: [],
     });
-    expect(model.sufficiency).toBe("partial");
+    expect(model.sufficiency).toBe("complete");
 
     expect(model.scenarios.availability).toBe("available");
     expect(model.distribution).toMatchObject({
@@ -522,10 +578,15 @@ describe("deriveDiagnosisViewModel insufficient and unavailable inputs (S15)", (
       value: null,
       score: null,
     });
+    // T21 (S27): with the budget discipline evidence-backed the covered
+    // weight reaches 60 even without income, so the score is honestly
+    // partial over exactly the covered indicators — never a fabricated
+    // zero for the missing ones.
     expect(model.score).toMatchObject({
-      value: null,
-      band: null,
-      availability: "insufficient",
+      value: 62,
+      band: "fragile",
+      availability: "partial",
+      coveredWeight: 60,
     });
   });
 
@@ -551,10 +612,13 @@ describe("deriveDiagnosisViewModel insufficient and unavailable inputs (S15)", (
       reason: "missing_forecast",
       items: [],
     });
+    // T21 (S27): with the budget discipline evidence-backed the covered
+    // weight reaches 60, so the score is honestly partial instead of
+    // insufficient — every covered indicator scores 100 here.
     expect(model.score).toMatchObject({
-      value: null,
-      availability: "insufficient",
-      coveredWeight: 45,
+      value: 100,
+      availability: "partial",
+      coveredWeight: 60,
     });
   });
 
@@ -643,11 +707,31 @@ describe("deriveDiagnosisViewModel scenario bands (S15/S16)", () => {
         { date: "2026-11-30", balance: "4400.00" },
         { date: "2026-12-15", balance: "4500.00" },
       ],
-      projectedIncome: null,
-      projectedExpense: null,
     });
     expect(model.scenarios.items[1]?.finalBalance).toBe("4100.00");
     expect(model.scenarios.items[2]?.finalBalance).toBe("3800.00");
+  });
+
+  it("derives the 30-day scenario income/expense projections from the additive percentile bands (financial-diagnosis T21, S28)", () => {
+    const model = deriveDiagnosisViewModel(positiveInput());
+
+    if (model.scenarios.availability !== "available") {
+      throw new Error("scenarios should be available");
+    }
+    // optimal = income p90 / expense p20 at the final sliced 30-day point;
+    // medium = p50/p50; bad = income p20 / expense p90 — marginal bands,
+    // never reversed, never fabricated.
+    const projections = model.scenarios.items.map((scenario) => [
+      scenario.key,
+      scenario.projectedIncome,
+      scenario.projectedExpense,
+      scenario.cashFlowProjectionAvailability,
+    ]);
+    expect(projections).toEqual([
+      ["optimal", "5600.00", "3000.00", "available"],
+      ["medium", "4800.00", "3600.00", "available"],
+      ["bad", "4000.00", "4200.00", "available"],
+    ]);
   });
 
   it("marks scenarios insufficient when the forecast has no days", () => {
@@ -665,6 +749,298 @@ describe("deriveDiagnosisViewModel scenario bands (S15/S16)", () => {
       availability: "insufficient",
       reason: "empty_forecast",
       items: [],
+    });
+  });
+});
+
+describe("deriveDiagnosisViewModel scenario cash-flow projections (financial-diagnosis T21, S15/S28)", () => {
+  it("keeps the balance scenarios available but marks the per-scenario cash-flow projection insufficient when the additive income/expense bands are absent", () => {
+    const base = forecastPositive();
+    const daysWithoutBands = base.forecast.days.map((day) => {
+      const { income: _income, expense: _expense, ...balanceOnly } = day;
+      return balanceOnly;
+    });
+    const model = deriveDiagnosisViewModel({
+      ...positiveInput(),
+      forecast: ready({
+        ...base,
+        // The wire payload is untrusted: a backend without the additive
+        // contract must degrade honestly even when the static type
+        // claims the bands (mirrors the weekly-series pattern).
+        forecast: { ...base.forecast, days: daysWithoutBands } as never,
+      }),
+    });
+
+    if (model.scenarios.availability !== "available") {
+      throw new Error("balance scenarios should stay available");
+    }
+    for (const scenario of model.scenarios.items) {
+      expect(scenario.cashFlowProjectionAvailability).toBe("insufficient");
+      expect(scenario.cashFlowProjectionReason).toBe(
+        "missing_projection_bands",
+      );
+      expect(scenario.projectedIncome).toBeNull();
+      expect(scenario.projectedExpense).toBeNull();
+    }
+    // The balance lines themselves are unaffected.
+    expect(model.scenarios.items[0]?.finalBalance).toBe("4500.00");
+  });
+
+  it("invalidates only the scenario whose own needed percentile is negative or unparseable, never the others", () => {
+    const base = forecastPositive();
+    const days = base.forecast.days.map((day, index) =>
+      index === base.forecast.days.length - 1
+        ? {
+            ...day,
+            income: { ...day.income, p90: "-5.00" },
+            expense: { ...day.expense, p50: "not-a-decimal" },
+          }
+        : day,
+    );
+    const model = deriveDiagnosisViewModel({
+      ...positiveInput(),
+      forecast: ready({
+        ...base,
+        forecast: { ...base.forecast, days },
+      }),
+    });
+
+    if (model.scenarios.availability !== "available") {
+      throw new Error("scenarios should be available");
+    }
+    // optimal needs income.p90 (negative → invalid); medium needs
+    // expense.p50 (unparseable → invalid); bad needs income.p20 and
+    // expense.p90, both valid — it stays available.
+    const byKey = Object.fromEntries(
+      model.scenarios.items.map((scenario) => [scenario.key, scenario]),
+    );
+    expect(byKey["optimal"]).toMatchObject({
+      cashFlowProjectionAvailability: "insufficient",
+      cashFlowProjectionReason: "invalid_projection_bands",
+      projectedIncome: null,
+      projectedExpense: null,
+    });
+    expect(byKey["medium"]).toMatchObject({
+      cashFlowProjectionAvailability: "insufficient",
+      cashFlowProjectionReason: "invalid_projection_bands",
+    });
+    expect(byKey["bad"]).toMatchObject({
+      cashFlowProjectionAvailability: "available",
+      cashFlowProjectionReason: null,
+      projectedIncome: "4000.00",
+      projectedExpense: "4200.00",
+    });
+  });
+
+  it("validates band values only at the final sliced 30-day point, never at intermediate days", () => {
+    const base = forecastPositive();
+    const days = base.forecast.days.map((day, index) =>
+      index === 0
+        ? {
+            ...day,
+            income: { p20: "garbage", p50: "garbage", p90: "garbage" },
+            expense: { p20: "garbage", p50: "garbage", p90: "garbage" },
+          }
+        : day,
+    );
+    const model = deriveDiagnosisViewModel({
+      ...positiveInput(),
+      forecast: ready({
+        ...base,
+        forecast: { ...base.forecast, days },
+      }),
+    });
+
+    if (model.scenarios.availability !== "available") {
+      throw new Error("scenarios should be available");
+    }
+    for (const scenario of model.scenarios.items) {
+      expect(scenario.cashFlowProjectionAvailability).toBe("available");
+    }
+  });
+});
+
+describe("deriveDiagnosisViewModel budget discipline (financial-diagnosis T21, S27)", () => {
+  function inputWithBudget(args: {
+    readonly budgetedMonthly?: string;
+    readonly actualExpense?: string;
+    readonly summaryCurrencies?: readonly {
+      readonly currency: string;
+      readonly expenseMonthly: string;
+    }[];
+  }): DiagnosisDerivationInput {
+    const currencies =
+      args.summaryCurrencies ??
+      (args.budgetedMonthly === undefined
+        ? []
+        : [{ currency: "PEN", expenseMonthly: args.budgetedMonthly }]);
+    return {
+      ...positiveInput(),
+      budgetSummary: ready({
+        currencies: currencies.map((entry) => ({
+          currency: entry.currency,
+          totals: {
+            income: { monthly: "0.00", annual: "0.00" },
+            expense: {
+              monthly: entry.expenseMonthly,
+              annual: "0.00",
+            },
+            saving: { monthly: "0.00", annual: "0.00" },
+            debt: { monthly: "0.00", annual: "0.00" },
+          },
+        })),
+      }),
+      expensesByCategory: ready({
+        ...expensesPositive(),
+        totalExpenses: args.actualExpense ?? "3600.00",
+      }),
+    };
+  }
+
+  it("scores 100 when the real expense is exactly the budgeted monthly total", () => {
+    const model = deriveDiagnosisViewModel(
+      inputWithBudget({ budgetedMonthly: "3600.00", actualExpense: "3600.00" }),
+    );
+
+    expect(model.indicators.budgetDiscipline).toMatchObject({
+      availability: "available",
+      score: 100,
+      state: "ok",
+      value: "100.00",
+      unit: "percent",
+    });
+    expect(model.indicators.budgetDiscipline.evidence).toEqual({
+      budgetedMonthlyExpense: "3600.00",
+      actualExpense: "3600.00",
+      percentConsumed: "100.00",
+    });
+  });
+
+  it("decreases the score linearly to 0 at exactly double the budget, with exact decimal arithmetic", () => {
+    // 150% consumed → exactly half-way between budget and double → 50.
+    const halfway = deriveDiagnosisViewModel(
+      inputWithBudget({ budgetedMonthly: "2400.00", actualExpense: "3600.00" }),
+    );
+    expect(halfway.indicators.budgetDiscipline).toMatchObject({
+      score: 50,
+      state: "warn",
+      value: "150.00",
+    });
+
+    // Exactly double → 0.
+    const double = deriveDiagnosisViewModel(
+      inputWithBudget({ budgetedMonthly: "1800.00", actualExpense: "3600.00" }),
+    );
+    expect(double.indicators.budgetDiscipline).toMatchObject({
+      score: 0,
+      state: "bad",
+      value: "200.00",
+    });
+
+    // Beyond double stays 0 — never negative.
+    const beyond = deriveDiagnosisViewModel(
+      inputWithBudget({ budgetedMonthly: "1500.00", actualExpense: "3600.00" }),
+    );
+    expect(beyond.indicators.budgetDiscipline).toMatchObject({
+      score: 0,
+      state: "bad",
+      value: "240.00",
+    });
+  });
+
+  it("keeps score 100 for any expense at or under budget, including zero expense", () => {
+    const model = deriveDiagnosisViewModel(
+      inputWithBudget({ budgetedMonthly: "4000.00", actualExpense: "0.00" }),
+    );
+
+    expect(model.indicators.budgetDiscipline).toMatchObject({
+      availability: "available",
+      score: 100,
+      value: "0.00",
+    });
+  });
+
+  it("marks the indicator insufficient with an honest reason when the summary source is missing, loading or in error", () => {
+    const { budgetSummary: _budgetSummary, ...withoutBudget } = positiveInput();
+    const missing = deriveDiagnosisViewModel(withoutBudget);
+    expect(missing.indicators.budgetDiscipline).toMatchObject({
+      availability: "insufficient",
+      reason: "missing_budget_summary",
+      value: null,
+      score: null,
+    });
+    expect(missing.score.missingIndicators).toContain("budgetDiscipline");
+
+    for (const status of ["loading", "error"] as const) {
+      const model = deriveDiagnosisViewModel({
+        ...positiveInput(),
+        budgetSummary: { status },
+      });
+      expect(model.indicators.budgetDiscipline).toMatchObject({
+        availability: "insufficient",
+        reason: "source_unavailable",
+      });
+    }
+  });
+
+  it("marks the indicator insufficient with no_budget when the currency has no budgeted expense above zero", () => {
+    const noGroup = deriveDiagnosisViewModel(
+      inputWithBudget({ summaryCurrencies: [] }),
+    );
+    expect(noGroup.indicators.budgetDiscipline).toMatchObject({
+      availability: "insufficient",
+      reason: "no_budget",
+    });
+
+    const onlyUsd = deriveDiagnosisViewModel(
+      inputWithBudget({
+        summaryCurrencies: [{ currency: "USD", expenseMonthly: "900.00" }],
+      }),
+    );
+    expect(onlyUsd.indicators.budgetDiscipline).toMatchObject({
+      availability: "insufficient",
+      reason: "no_budget",
+    });
+
+    const zeroBudgeted = deriveDiagnosisViewModel(
+      inputWithBudget({ budgetedMonthly: "0.00" }),
+    );
+    expect(zeroBudgeted.indicators.budgetDiscipline).toMatchObject({
+      availability: "insufficient",
+      reason: "no_budget",
+    });
+  });
+
+  it("marks the indicator insufficient when the real expense of the period is not computable", () => {
+    const { expensesByCategory: _expenses, ...withoutExpenses } =
+      positiveInput();
+    const missing = deriveDiagnosisViewModel(withoutExpenses);
+    expect(missing.indicators.budgetDiscipline).toMatchObject({
+      availability: "insufficient",
+      reason: "missing_expenses_by_category",
+    });
+
+    const invalid = deriveDiagnosisViewModel({
+      ...positiveInput(),
+      expensesByCategory: ready({
+        ...expensesPositive(),
+        totalExpenses: "not-a-decimal",
+      }),
+    });
+    expect(invalid.indicators.budgetDiscipline).toMatchObject({
+      availability: "insufficient",
+      reason: "invalid_amount",
+    });
+  });
+
+  it("marks the indicator insufficient on a malformed budgeted monthly amount instead of fabricating a ratio", () => {
+    const model = deriveDiagnosisViewModel(
+      inputWithBudget({ budgetedMonthly: "garbage" }),
+    );
+
+    expect(model.indicators.budgetDiscipline).toMatchObject({
+      availability: "insufficient",
+      reason: "invalid_amount",
     });
   });
 });
@@ -1971,6 +2347,16 @@ describe("deriveDiagnosisViewModel balance alerts (financial-diagnosis T17, S24,
         p20: `${(3900 - index).toFixed(2)}`,
         p50: `${(4100 - index).toFixed(2)}`,
         p90: `${(4300 - index).toFixed(2)}`,
+        income: {
+          p20: `${(100 + index).toFixed(2)}`,
+          p50: `${(120 + index).toFixed(2)}`,
+          p90: `${(140 + index).toFixed(2)}`,
+        },
+        expense: {
+          p20: `${(80 + index).toFixed(2)}`,
+          p50: `${(100 + index).toFixed(2)}`,
+          p90: `${(120 + index).toFixed(2)}`,
+        },
       };
     });
     const model = deriveDiagnosisViewModel({
@@ -1990,6 +2376,14 @@ describe("deriveDiagnosisViewModel balance alerts (financial-diagnosis T17, S24,
       const band = scenario.sourceBand;
       expect(scenario.finalBalance).toBe(days[29]?.[band]);
     }
+    // T21 (S28): the income/expense projections read the bands at the
+    // final SLICED day-30 point, never at the 90-day horizon end.
+    const optimal = model.scenarios.items.find(
+      (scenario) => scenario.key === "optimal",
+    )!;
+    expect(optimal.cashFlowProjectionAvailability).toBe("available");
+    expect(optimal.projectedIncome).toBe(days[29]?.income.p90);
+    expect(optimal.projectedExpense).toBe(days[29]?.expense.p20);
   });
 });
 

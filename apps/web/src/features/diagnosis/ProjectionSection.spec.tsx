@@ -72,6 +72,7 @@ function scenario(
     projectedIncome: null,
     projectedExpense: null,
     cashFlowProjectionAvailability: "insufficient",
+    cashFlowProjectionReason: "missing_projection_bands",
     ...overrides,
   };
 }
@@ -466,6 +467,7 @@ describe("ProjectionSection honest scenario cash-flow fields (S5, S15-S16)", () 
       projectedIncome: "9300.00",
       projectedExpense: "6100.00",
       cashFlowProjectionAvailability: "available",
+      cashFlowProjectionReason: null,
     });
     renderSection({
       scenarios: availableScenarios([
@@ -485,6 +487,29 @@ describe("ProjectionSection honest scenario cash-flow fields (S5, S15-S16)", () 
     expect(optimal.textContent).toContain(`Flujo: +${money("3200.00")}`);
     const medium = screen.getByRole("article", { name: /medio/i });
     expect(medium.textContent).toContain("Ingresos proyectados: No disponible");
+  });
+
+  it("renders a negative net flow signed and honest when the scenario expense exceeds the income (T21, S28)", () => {
+    const bad = scenario("bad", "p20", 4100, -10.3448, {
+      projectedIncome: "4000.00",
+      projectedExpense: "4200.00",
+      cashFlowProjectionAvailability: "available",
+      cashFlowProjectionReason: null,
+    });
+    renderSection({
+      scenarios: availableScenarios([
+        scenario("optimal", "p90", 4300, 6.8966),
+        scenario("medium", "p50", 4200, -3.4483),
+        bad,
+      ]),
+    });
+
+    const card = screen.getByRole("article", { name: /malo/i });
+    // income − expense = 4000.00 − 4200.00 = exactly -200.00 with the
+    // exact decimal subtraction — never a fabricated positive, never a
+    // hidden zero, never a float artifact.
+    expect(card.textContent).toContain(`Flujo: ${money("-200.00")}`);
+    expect(card.textContent).not.toContain(`Flujo: +${money("-200.00")}`);
   });
 });
 

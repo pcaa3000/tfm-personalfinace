@@ -16,6 +16,7 @@ import {
   fetchDiagnosisAnomalies,
   fetchDiagnosisAvoidableExpenses,
   fetchDiagnosisBalance,
+  fetchDiagnosisBudgetSummary,
   fetchDiagnosisCashFlowReport,
   fetchDiagnosisExpensesByCategory,
   fetchDiagnosisForecast,
@@ -97,6 +98,7 @@ vi.mock("./api", () => ({
   fetchDiagnosisOptimization: vi.fn(),
   fetchDiagnosisWeeklyCashFlow: vi.fn(),
   fetchDiagnosisMonthlyBalanceChange: vi.fn(),
+  fetchDiagnosisBudgetSummary: vi.fn(),
 }));
 
 const mocked = {
@@ -113,6 +115,7 @@ const mocked = {
   optimization: vi.mocked(fetchDiagnosisOptimization),
   weeklyCashFlow: vi.mocked(fetchDiagnosisWeeklyCashFlow),
   monthlyBalanceChange: vi.mocked(fetchDiagnosisMonthlyBalanceChange),
+  budgetSummary: vi.mocked(fetchDiagnosisBudgetSummary),
 };
 
 function period(currency: string) {
@@ -267,14 +270,51 @@ function mockPositiveEndpoints() {
       fixedProjections: [],
       variableGroups: [],
       days: [
-        { date: "2026-11-16", p20: "4100.00", p50: "4200.00", p90: "4300.00" },
-        { date: "2026-11-30", p20: "3950.00", p50: "4100.00", p90: "4400.00" },
-        { date: "2026-12-15", p20: "3800.00", p50: "4100.00", p90: "4500.00" },
+        {
+          date: "2026-11-16",
+          p20: "4100.00",
+          p50: "4200.00",
+          p90: "4300.00",
+          income: { p20: "90.00", p50: "120.00", p90: "150.00" },
+          expense: { p20: "40.00", p50: "60.00", p90: "80.00" },
+        },
+        {
+          date: "2026-11-30",
+          p20: "3950.00",
+          p50: "4100.00",
+          p90: "4400.00",
+          income: { p20: "1900.00", p50: "2300.00", p90: "2700.00" },
+          expense: { p20: "1400.00", p50: "1700.00", p90: "2000.00" },
+        },
+        {
+          date: "2026-12-15",
+          p20: "3800.00",
+          p50: "4100.00",
+          p90: "4500.00",
+          income: { p20: "4000.00", p50: "4800.00", p90: "5600.00" },
+          expense: { p20: "3000.00", p50: "3600.00", p90: "4200.00" },
+        },
       ],
       negativeTrajectories: 100,
       probabilityBelowZero: "0.1000",
       zeroCrossing: null,
     },
+  }));
+  // financial-diagnosis T21 (S27): the real budgets summary — PEN
+  // budgets 4000.00/month of expenses against the 3600.00 real expense
+  // of the period (exactly 90.00% consumed).
+  mocked.budgetSummary.mockImplementation(async () => ({
+    currencies: [
+      {
+        currency: "PEN",
+        totals: {
+          income: { monthly: "5200.00", annual: "62400.00" },
+          expense: { monthly: "4000.00", annual: "48000.00" },
+          saving: { monthly: "500.00", annual: "6000.00" },
+          debt: { monthly: "1100.00", annual: "13200.00" },
+        },
+      },
+    ],
   }));
   mocked.recurringFlows.mockImplementation(async (query) => ({
     currency: query.currency,
@@ -463,6 +503,9 @@ function mockEmptyEndpoints() {
     closingBalance: "0.00",
     difference: "0.00",
   }));
+  // No budgets exist in the empty workspace — the budget-discipline
+  // indicator stays honestly insufficient, never fabricated.
+  mocked.budgetSummary.mockImplementation(async () => ({ currencies: [] }));
 }
 
 /**
@@ -886,6 +929,80 @@ describe("DiagnosisPage weekly cash-flow bars (financial-diagnosis T12, S4/S19)"
       ).toBeTruthy();
     });
     expect(container.querySelectorAll('[data-part="driver-bar"]')).toHaveLength(0);
+  });
+});
+
+describe("DiagnosisPage data-driven budget compliance and scenario projections (financial-diagnosis T21, S27/S28)", () => {
+  function moneyEs(decimal: string): string {
+    return new Intl.NumberFormat("es", {
+      style: "currency",
+      currency: "PEN",
+    }).format(Number(decimal));
+  }
+
+  it("renders the real percent of budget consumed in the budget-compliance indicator instead of the retired unavailable state", async () => {
+    mockMatchMedia(true);
+    renderPage();
+    await screen.findAllByText("Índice de salud financiera");
+
+    // S27: the indicator value is the percent of the budget consumed —
+    // 3600.00 real expense vs 4000.00 budgeted is exactly 90%, scored
+    // 100 (at or under budget) with the meter evidence.
+    const card = await screen.findByRole("article", {
+      name: "Presupuesto cumplido",
+    });
+    await waitFor(() => {
+      expect(card.textContent).toContain("90%");
+    });
+    const meter = within(card).getByRole("progressbar", {
+      name: "Presupuesto cumplido: 90%",
+    });
+    expect(meter.getAttribute("aria-valuenow")).toBe("100");
+  });
+
+  it("renders the real 30-day projected income, expense and net flow per scenario instead of the retired permanent No disponible", async () => {
+    mockMatchMedia(true);
+    renderPage();
+    await screen.findAllByText("Índice de salud financiera");
+
+    // S28: optimal = income p90 / expense p20, medium = p50/p50,
+    // bad = income p20 / expense p90 at the final sliced 30-day point;
+    // net flow = income − expense with exact decimal arithmetic.
+    const optimal = await screen.findByRole("article", { name: /óptimo/i });
+    await waitFor(() => {
+      expect(optimal.textContent).toContain(
+        `Ingresos proyectados: ${moneyEs("5600.00")}`,
+      );
+    });
+    expect(optimal.textContent).toContain(
+      `Gastos proyectados: ${moneyEs("3000.00")}`,
+    );
+    expect(optimal.textContent).toContain(`Flujo: +${moneyEs("2600.00")}`);
+
+    const medium = screen.getByRole("article", { name: /medio/i });
+    expect(medium.textContent).toContain(
+      `Ingresos proyectados: ${moneyEs("4800.00")}`,
+    );
+    expect(medium.textContent).toContain(
+      `Gastos proyectados: ${moneyEs("3600.00")}`,
+    );
+    expect(medium.textContent).toContain(`Flujo: +${moneyEs("1200.00")}`);
+
+    const bad = screen.getByRole("article", { name: /malo/i });
+    expect(bad.textContent).toContain(
+      `Ingresos proyectados: ${moneyEs("4000.00")}`,
+    );
+    expect(bad.textContent).toContain(
+      `Gastos proyectados: ${moneyEs("4200.00")}`,
+    );
+    // Negative net flow renders signed and honest — never a fabricated
+    // positive or a hidden zero.
+    expect(bad.textContent).toContain(`Flujo: ${moneyEs("-200.00")}`);
+
+    // The honest statistical-projection labeling (S16) stays intact.
+    for (const card of [optimal, medium, bad]) {
+      expect(card.textContent).not.toContain("No disponible");
+    }
   });
 });
 
@@ -1760,9 +1877,30 @@ describe("DiagnosisPage balance alerts (financial-diagnosis T17, S20/S24, L61)",
         fixedProjections: [],
         variableGroups: [],
         days: [
-          { date: "2026-11-16", p20: "4100.00", p50: "4200.00", p90: "4300.00" },
-          { date: "2026-11-30", p20: "3950.00", p50: "4100.00", p90: "4400.00" },
-          { date: "2026-12-15", p20: "3800.00", p50: "4100.00", p90: "4500.00" },
+          {
+            date: "2026-11-16",
+            p20: "4100.00",
+            p50: "4200.00",
+            p90: "4300.00",
+            income: { p20: "90.00", p50: "120.00", p90: "150.00" },
+            expense: { p20: "40.00", p50: "60.00", p90: "80.00" },
+          },
+          {
+            date: "2026-11-30",
+            p20: "3950.00",
+            p50: "4100.00",
+            p90: "4400.00",
+            income: { p20: "1900.00", p50: "2300.00", p90: "2700.00" },
+            expense: { p20: "1400.00", p50: "1700.00", p90: "2000.00" },
+          },
+          {
+            date: "2026-12-15",
+            p20: "3800.00",
+            p50: "4100.00",
+            p90: "4500.00",
+            income: { p20: "4000.00", p50: "4800.00", p90: "5600.00" },
+            expense: { p20: "3000.00", p50: "3600.00", p90: "4200.00" },
+          },
         ],
         negativeTrajectories: 100,
         probabilityBelowZero: "0.1000",

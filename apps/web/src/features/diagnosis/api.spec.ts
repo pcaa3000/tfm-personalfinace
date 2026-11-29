@@ -4,6 +4,7 @@ import {
   fetchDiagnosisAnomalies,
   fetchDiagnosisAvoidableExpenses,
   fetchDiagnosisBalance,
+  fetchDiagnosisBudgetSummary,
   fetchDiagnosisCashFlowReport,
   fetchDiagnosisExpensesByCategory,
   fetchDiagnosisForecast,
@@ -73,6 +74,12 @@ describe("diagnosis report clients (financial-diagnosis T2, S13)", () => {
     expect(calledUrl(0)).toBe("/api/v1/balance");
     expect(calledUrl(1)).toBe("/api/v1/savings/summary");
     expect(calledUrl(2)).toBe("/api/v1/savings/goals");
+  });
+
+  it("fetches the existing budgets summary endpoint for the budget-discipline indicator (financial-diagnosis T21, S27)", async () => {
+    await fetchDiagnosisBudgetSummary();
+
+    expect(calledUrl()).toBe("/api/v1/budgets/summary");
   });
 });
 
