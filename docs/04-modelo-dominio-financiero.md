@@ -458,6 +458,20 @@ El presupuesto es un **plan financiero declarado por la persona**: un conjunto d
 - Moneda e importe proyectado.
 - Observaciones (opcional).
 
+La frecuencia `mensual` indica que el concepto se repite todos los meses; la frecuencia `anual` indica que **no** se repite todos los meses (ocurrencia anual o no mensual), y su provisión mensual se calcula como importe/12.
+
+### Proyección estadística (sugerencia revisable)
+
+El sistema puede generar una **propuesta de presupuesto** a partir del historial de transacciones confirmadas, nunca aplicada sin revisión de la persona. Reglas:
+
+| ID | Invariante |
+|---|---|
+| INV-PRB-06 | La proyección usa solo transacciones confirmadas y no anuladas sobre una ventana de meses completos (el mes en curso queda excluido); ítems `pendientes de sincronización` y borradores nunca participan |
+| INV-PRB-07 | Conceptos recurrentes que se repiten cada mes (cadencia semanal, quincenal o mensual) se proyectan como partidas `mensual`; los de ocurrencia no mensual (trimestral u otra) como partidas `anual` con total anualizado |
+| INV-PRB-08 | Cada partida sugerida declara su fuente (flujo recurrente o promedio por categoría), su confianza y su tamaño de muestra; sin historia suficiente el resultado es `datos insuficientes`, nunca cifras inventadas |
+| INV-PRB-09 | El ahorro y la deuda no se proyectan desde el historial (los movimientos de ahorro no son ingresos ni gastos); la propuesta lo declara abiertamente |
+| INV-PRB-10 | La propuesta no se persiste como partidas reales sin una acción explícita de la persona, línea por línea o en conjunto; es informativa y nunca bloqueante |
+
 ### Reglas
 
 | ID | Invariante |
