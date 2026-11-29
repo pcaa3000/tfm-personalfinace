@@ -41,6 +41,12 @@ vi.mock("./features/ledger/offline/use-pending-sync", () => ({
   usePendingSync: () => {},
 }));
 
+// panel-summary T1: route dispatch is pinned against a light panel shell;
+// the real PanelPage composition is covered by its own integration spec.
+vi.mock("./features/panel/PanelPage", () => ({
+  PanelPage: () => <div>Panel de resumen ejecutivo</div>,
+}));
+
 // reports-monthly T7: the four report endpoints are stubbed so the
 // #/reports route can render without a network.
 vi.mock("./features/reports/api", () => {
@@ -144,6 +150,7 @@ describe("App auth gate (T6-web)", () => {
       }),
     );
 
+    window.location.hash = "#/movimientos";
     render(<App />);
 
     expect(
@@ -165,6 +172,7 @@ describe("App auth gate (T6-web)", () => {
       }),
     );
 
+    window.location.hash = "#/movimientos";
     render(<App />);
 
     await waitFor(() => {
@@ -179,6 +187,7 @@ describe("App auth gate (T6-web)", () => {
       authValue({ configured: false, misconfigured: false, bypassed: true }),
     );
 
+    window.location.hash = "#/movimientos";
     render(<App />);
 
     await waitFor(() => {
@@ -203,8 +212,31 @@ describe("App auth gate (T6-web)", () => {
     expect(screen.queryByText("Movimientos")).toBeNull();
   });
 
-  // reports-monthly T7 (S7): "#/reports" renders the reports page and
-  // "#/" stays on the ledger — hash routing replaces a router dep.
+  // panel-summary T1 (S11): '#/' is the executive panel while the
+  // operational ledger remains fully available at '#/movimientos'.
+  it("renders PanelPage on '#/' and LedgerPage on '#/movimientos' for a signed-in session", async () => {
+    isAuthConfigured.mockReturnValue(true);
+    useAuth.mockReturnValue(
+      authValue({
+        session: {
+          access_token: "tok",
+          user: { id: "u", email: "a@b.c" },
+        },
+      }),
+    );
+
+    window.location.hash = "#/";
+    const root = render(<App />);
+    expect(await screen.findByText("Panel de resumen ejecutivo")).toBeTruthy();
+    root.unmount();
+
+    window.location.hash = "#/movimientos";
+    render(<App />);
+    expect((await screen.findAllByText("Movimientos")).length).toBeGreaterThan(0);
+  });
+
+  // reports-monthly T7 (S7): "#/reports" renders the reports page;
+  // since panel-summary T1, "#/" is the executive panel instead.
   it("renders ReportsPage on the '#/reports' hash for a signed-in session", async () => {
     window.location.hash = "#/reports";
     isAuthConfigured.mockReturnValue(true);
@@ -268,7 +300,7 @@ describe("App auth gate (T6-web)", () => {
     expect(screen.queryByRole("button", { name: "Iniciar sesión" })).toBeNull();
   });
 
-  it("keeps LedgerPage on the default hash", async () => {
+  it("keeps PanelPage on the default hash", async () => {
     window.location.hash = "#/";
     isAuthConfigured.mockReturnValue(true);
     useAuth.mockReturnValue(
@@ -283,7 +315,7 @@ describe("App auth gate (T6-web)", () => {
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getAllByText("Movimientos").length).toBeGreaterThan(0);
+      expect(screen.getByText("Panel de resumen ejecutivo")).toBeTruthy();
     });
     expect(screen.queryByText("Gastos evitables")).toBeNull();
   });

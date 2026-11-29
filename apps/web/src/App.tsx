@@ -8,6 +8,7 @@ import { LoginPage } from "./features/auth/LoginPage";
 import { BudgetsPage } from "./features/budgets/BudgetsPage";
 import { DiagnosisPage } from "./features/diagnosis/DiagnosisPage";
 import { LedgerPage } from "./features/ledger/LedgerPage";
+import { PanelPage } from "./features/panel/PanelPage";
 import { ReportsPage } from "./features/reports/ReportsPage";
 import { useAppRoute } from "./features/reports/route";
 import { SavingsPage } from "./features/savings/SavingsPage";
@@ -41,7 +42,10 @@ function RoutedPage() {
   // financial-diagnosis T1 (S12): '#/salud' renders the health
   // dashboard shell.
   if (route === "diagnosis") return <DiagnosisPage />;
-  return <LedgerPage />;
+  // panel-summary T1 (S11): the operational ledger keeps its full
+  // behavior behind '#/movimientos'; '#/' is the executive summary.
+  if (route === "movements") return <LedgerPage />;
+  return <PanelPage />;
 }
 
 /**

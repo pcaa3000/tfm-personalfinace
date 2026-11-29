@@ -192,6 +192,25 @@ describe("TopBar user menu (T29, L38)", () => {
     expect(screen.getByLabelText("Confirmar contraseña")).toBeTruthy();
   });
 
+  it("can hide operational actions while preserving account and preference controls (panel-summary T1, S14)", async () => {
+    const client = makeClient();
+    getSupabaseClient.mockReturnValue(client);
+    isAuthConfigured.mockReturnValue(true);
+
+    render(
+      <ThemeModeProvider>
+        <AuthProvider>
+          <TopBar pendingCount={0} desktop />
+        </AuthProvider>
+      </ThemeModeProvider>,
+    );
+
+    expect(await screen.findByRole("button", { name: "Menú de cuenta" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Cambiar a modo oscuro" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Nuevo movimiento" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Gestión" })).toBeNull();
+  });
+
   // demo-seed-six-months T6 (S7): the demo account must not change its
   // password — the menu item is hidden while logout stays available.
   it("hides the change-password item for the demo session but keeps logout (S7)", async () => {
