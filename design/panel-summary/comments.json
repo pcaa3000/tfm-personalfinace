@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "comments": [
+    {
+      "id": "ip8udsjz",
+      "file": "01-panel-resumen.html",
+      "selector": "#main > div > div:nth-of-type(2) > section:nth-of-type(2)",
+      "excerpt": "Distribución del gasto Top categorías de noviembre S/ 6,450 gasto total Vivienda 35% S/ 2,258 Alimentación 24% S/ 1,548 Transporte 13% S/ 839 Salud 10% S/ 645 Otros 18% S/ 1,160",
+      "comment": "Colocar un grafico de barras horizontal",
+      "createdAt": "2026-11-29T05:39:41.802Z",
+      "status": "resolved",
+      "sentAt": "2026-11-29T05:39:41.812Z",
+      "resolvedAt": "2026-11-29T05:40:57.050Z",
+      "resolution": "Reemplacé el donut por un gráfico de barras horizontales proporcional a la categoría mayor, conservando montos y porcentajes."
+    }
+  ]
+}

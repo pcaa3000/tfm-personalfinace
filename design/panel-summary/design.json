@@ -1,0 +1,25 @@
+{
+  "title": "Panel de resumen — home ejecutiva orientada a decisión",
+  "brief": "Rediseño del Panel como home ejecutiva: ya no duplica el registro de Movimientos. En una sola mirada muestra score de salud compacto, flujo neto del mes, liquidez en meses y alertas activas; una zona de atención con alertas priorizadas y acción clara; mini proyección de saldo con escenarios estadísticos p20/p50/p90 y mini distribución de gasto; un plan sugerido de 3 acciones con impacto estimado; una muestra breve de últimos movimientos con CTA hacia el registro completo en Movimientos; y un CTA prominente hacia el diagnóstico profundo en Salud, ahora alineado con cumplimiento de presupuesto y bandas estadísticas. Navegación lateral con roles diferenciados por sección. Datos de demostración en soles (PEN), español es-PE.",
+  "viewportIntent": {
+    "width": 1440,
+    "height": 900,
+    "responsiveBreakpoint": 1024
+  },
+  "artboards": [
+    {
+      "file": "01-panel-resumen.html",
+      "title": "Panel de resumen — home ejecutiva (desktop)",
+      "tradeoff": "Sidebar con secciones de rol diferenciado (Panel=resumen ejecutivo, Movimientos=registro operativo, Reportes=análisis, Ahorro=metas, Salud=diagnóstico) y grid de decisión en dos columnas; máxima claridad ejecutiva a costa de menor densidad operativa, que queda delegada a Movimientos.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "01-panel-resumen.html",
+      "title": "Panel de resumen — vista móvil (390px)",
+      "tradeoff": "Mismo artboard responsivo renderizado a 390px: hero compacto con score en línea, alertas apiladas, minis reordenados y tabbar inferior; sin scroll horizontal.",
+      "width": 390,
+      "height": 844
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "chosen": "01-panel-resumen.html",
+  "handoffs": {
+    "01-panel-resumen.html": {
+      "status": "in_progress",
+      "queued": false,
+      "sentAt": "2026-11-29T05:52:17.048Z",
+      "startedAt": "2026-11-29T05:52:29.047Z",
+      "implementedAt": null,
+      "note": "Iniciando implementación del Panel de resumen en el stack real; primero clasifico y documento el trabajo ODD."
+    }
+  }
+}
