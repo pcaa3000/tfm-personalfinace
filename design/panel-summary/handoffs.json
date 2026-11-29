@@ -3,12 +3,13 @@
   "chosen": "01-panel-resumen.html",
   "handoffs": {
     "01-panel-resumen.html": {
-      "status": "in_progress",
+      "status": "implemented",
       "queued": false,
       "sentAt": "2026-11-29T05:52:17.048Z",
       "startedAt": "2026-11-29T05:52:29.047Z",
-      "implementedAt": null,
-      "note": "Iniciando implementación del Panel de resumen en el stack real; primero clasifico y documento el trabajo ODD."
+      "implementedAt": "2026-11-29T06:49:07.652Z",
+      "note": "Panel ejecutivo implementado en React/MUI y montado en `#/`; el registro operativo quedó en `#/movimientos`. Verificación: 937/937 tests web, lint, typecheck y build verdes; evidencia visual desktop 1440px y móvil 390px contra API dev real.",
+      "previewUrl": "http://localhost:5174/"
     }
   }
 }
