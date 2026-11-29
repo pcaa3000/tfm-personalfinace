@@ -4,6 +4,7 @@ import { z } from "zod";
 import type {
   CreateBudgetEntryUseCase,
   DeleteBudgetEntryUseCase,
+  GetBudgetProjectionUseCase,
   GetBudgetSummaryUseCase,
   ListBudgetEntriesUseCase,
   UpdateBudgetEntryUseCase,
@@ -20,6 +21,14 @@ import { sanitizeZodIssues } from "../middleware/zod-details.js";
 
 const entryType = z.enum(["income", "expense", "saving", "debt"]);
 const frequency = z.enum(["monthly", "annual"]);
+
+// projected-budget T3 (S2): `months` is optional — the use case applies
+// the 6-month default and owns the 3–12 clamp; the route only guarantees
+// a sane positive integer reaches it.
+const projectionQuerySchema = z.object({
+  currency: z.string().length(3),
+  months: z.coerce.number().int().min(1).max(120).optional(),
+});
 
 const createEntrySchema = z.object({
   type: entryType,
@@ -72,6 +81,7 @@ export interface BudgetsRouteDeps extends AuthDeps {
   readonly updateBudgetEntry?: Pick<UpdateBudgetEntryUseCase, "execute">;
   readonly deleteBudgetEntry?: Pick<DeleteBudgetEntryUseCase, "execute">;
   readonly getBudgetSummary?: Pick<GetBudgetSummaryUseCase, "execute">;
+  readonly getBudgetProjection?: Pick<GetBudgetProjectionUseCase, "execute">;
 }
 
 /**
@@ -195,6 +205,34 @@ export function registerBudgetsRoutes(
       return c.json(
         await getBudgetSummary.execute({ workspaceId: workspace.workspaceId }),
       );
+    });
+  }
+
+  // projected-budget T3 (S2/S7): statistical projection proposal — a
+  // read over confirmed history, never persisted (INV-PRB-10). `months`
+  // is optional; the use case owns the 3–12 clamp and the default.
+  if (deps.getBudgetProjection) {
+    const getBudgetProjection = deps.getBudgetProjection;
+    app.get("/api/v1/budgets/projection", auth, async (c) => {
+      const parsed = projectionQuerySchema.safeParse(c.req.query());
+      if (!parsed.success) {
+        throw new HttpError(400, {
+          code: "INVALID_QUERY",
+          message: "Invalid projection filters",
+          details: sanitizeZodIssues(parsed.error.issues),
+        });
+      }
+      const { workspace } = authContext(c);
+      const result = await getBudgetProjection.execute({
+        workspaceId: workspace.workspaceId,
+        currency: parsed.data.currency,
+        timezone: workspace.timezone,
+        ...(parsed.data.months === undefined ? {} : { months: parsed.data.months }),
+      });
+      if (!result.ok) {
+        throw toHttpError(result.error);
+      }
+      return c.json(result.value);
     });
   }
 }

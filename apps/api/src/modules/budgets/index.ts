@@ -54,3 +54,34 @@ export {
   type BudgetCurrencySummaryView,
   type BudgetTypeTotalsView,
 } from "./application/budget-summary.view.js";
+export {
+  composeBudgetProjection,
+  PROJECTION_UNCATEGORIZED_WARNING_PERCENT,
+  type BudgetProjection,
+  type BudgetProjectionEntry,
+  type BudgetProjectionConfidence,
+  type BudgetProjectionSource,
+  type ComposeBudgetProjectionInput,
+  type ProjectionCategoryMonth,
+  type ProjectionFixedFlow,
+} from "./domain/budget-projection.js";
+export {
+  GetBudgetProjectionUseCase,
+  DEFAULT_PROJECTION_MONTHS,
+  MIN_PROJECTION_MONTHS,
+  MAX_PROJECTION_MONTHS,
+  type GetBudgetProjectionCommand,
+} from "./application/get-projection.use-case.js";
+export {
+  toBudgetProjectionView,
+  type BudgetProjectionView,
+  type BudgetProjectionEntryView,
+} from "./application/budget-projection.view.js";
+export {
+  PROJECTION_FLOW_LINES,
+  type ProjectionFlowLinesPort,
+} from "./application/ports/projection-flow-lines.port.js";
+export {
+  PROJECTION_CATEGORY_TOTALS,
+  type ProjectionCategoryTotalsPort,
+} from "./application/ports/projection-category-totals.port.js";

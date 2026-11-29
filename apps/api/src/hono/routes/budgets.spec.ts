@@ -59,6 +59,30 @@ function summaryView(): BudgetSummaryView {
   };
 }
 
+function projectionView() {
+  return {
+    currency: "PEN",
+    windowMonths: 6,
+    window: { from: "2026-01-01", to: "2026-06-30" },
+    insufficientData: false,
+    uncategorizedRatioPercent: 0,
+    warnings: ["savings_debt_not_projected"],
+    entries: [
+      {
+        type: "expense",
+        categoryId: "cat-housing",
+        concept: "Alquiler",
+        frequency: "monthly",
+        currency: "PEN",
+        amount: "1500.00",
+        source: "recurring",
+        confidence: "high",
+        sampleSize: 6,
+      },
+    ],
+  };
+}
+
 /** Minimal deps: only the budgets routes plus the auth middleware. */
 function makeDeps(options: { authenticated?: boolean } = {}) {
   const authenticated = options.authenticated ?? true;
@@ -74,6 +98,7 @@ function makeDeps(options: { authenticated?: boolean } = {}) {
     updateBudgetEntry: { execute: vi.fn(async () => ok(entryView())) },
     deleteBudgetEntry: { execute: vi.fn(async () => ok(undefined)) },
     getBudgetSummary: { execute: vi.fn(async () => summaryView()) },
+    getBudgetProjection: { execute: vi.fn(async () => ok(projectionView())) },
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } as any;
 }
@@ -216,5 +241,60 @@ describe("budgets routes (annual-budget T5, S1/S3)", () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as BudgetSummaryView;
     expect(body.currencies[0]!.totals.income.monthly).toBe("3000.00");
+  });
+});
+
+describe("GET /api/v1/budgets/projection route (projected-budget T3, S2/S7)", () => {
+  it("answers the projection view with workspace + timezone from auth context", async () => {
+    const deps = makeDeps();
+    const app = createApp(deps);
+    const res = await app.request("/api/v1/budgets/projection?currency=PEN&months=3");
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { windowMonths: number; entries: unknown[] };
+    expect(body.windowMonths).toBe(6);
+    expect(deps.getBudgetProjection.execute).toHaveBeenCalledWith({
+      workspaceId: WS,
+      currency: "PEN",
+      timezone: "UTC",
+      months: 3,
+    });
+  });
+
+  it("omits months when the client does not send it", async () => {
+    const deps = makeDeps();
+    const app = createApp(deps);
+    const res = await app.request("/api/v1/budgets/projection?currency=PEN");
+    expect(res.status).toBe(200);
+    expect(deps.getBudgetProjection.execute).toHaveBeenCalledWith({
+      workspaceId: WS,
+      currency: "PEN",
+      timezone: "UTC",
+    });
+  });
+
+  it("rejects invalid query params with INVALID_QUERY", async () => {
+    const app = createApp(makeDeps());
+    for (const query of ["", "?currency=PE", "?currency=PEN&months=abc"]) {
+      const res = await app.request(`/api/v1/budgets/projection${query}`);
+      expect(res.status).toBe(400);
+      expect(((await res.json()) as { code: string }).code).toBe("INVALID_QUERY");
+    }
+  });
+
+  it("maps domain errors to the {code,message} envelope", async () => {
+    const deps = makeDeps();
+    deps.getBudgetProjection.execute = vi.fn(async () =>
+      err(new DomainError("TIMEZONE_INVALID", "bad timezone")),
+    );
+    const app = createApp(deps);
+    const res = await app.request("/api/v1/budgets/projection?currency=PEN");
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { code: string }).code).toBe("TIMEZONE_INVALID");
+  });
+
+  it("answers 401 UNAUTHENTICATED when the caller cannot be resolved", async () => {
+    const app = createApp(makeDeps({ authenticated: false }));
+    const res = await app.request("/api/v1/budgets/projection?currency=PEN");
+    expect(res.status).toBe(401);
   });
 });

@@ -147,6 +147,7 @@ import { ListBudgetEntriesUseCase } from "../modules/budgets/application/list-en
 import { UpdateBudgetEntryUseCase } from "../modules/budgets/application/update-entry.use-case.js";
 import { DeleteBudgetEntryUseCase } from "../modules/budgets/application/delete-entry.use-case.js";
 import { GetBudgetSummaryUseCase } from "../modules/budgets/application/get-summary.use-case.js";
+import { GetBudgetProjectionUseCase } from "../modules/budgets/application/get-projection.use-case.js";
 import type { SavingsTransferRunnerPort } from "../modules/savings/application/ports/savings-transfer-runner.port.js";
 import {
   DomainError,
@@ -635,6 +636,15 @@ export function buildApp(env: AppEnv): BuiltApp {
     updateBudgetEntry: new UpdateBudgetEntryUseCase(budgetEntries),
     deleteBudgetEntry: new DeleteBudgetEntryUseCase(budgetEntries),
     getBudgetSummary: new GetBudgetSummaryUseCase(budgetEntries),
+    // projected-budget T3 (S2/S7): statistical projection proposal —
+    // composes the insights detection machinery through the narrow
+    // budgets ports, satisfied here by the same drizzle adapters the
+    // insights module uses (read-only, split-aware where it matters).
+    getBudgetProjection: new GetBudgetProjectionUseCase(
+      new DrizzleRecurringFlowsQueryAdapter(db),
+      new DrizzleCategoryMonthlyTotalsAdapter(db),
+      clock,
+    ),
     // analytics-insights T1 (S1+S3): liquidity radar + the on-demand
     // forecast snapshot cache (no worker dependency).
     recurringFlows,

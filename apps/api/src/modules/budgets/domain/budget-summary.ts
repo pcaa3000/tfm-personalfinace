@@ -10,7 +10,7 @@ import type { BudgetEntry, BudgetEntryType } from "./budget-entry.js";
  *
  * Derivation: floor(n/d + 1/2) = floor((2n + d) / 2d) for n,d > 0.
  */
-function divideHalfUp(numerator: bigint, divisor: bigint): bigint {
+export function divideHalfUpMinor(numerator: bigint, divisor: bigint): bigint {
   return (2n * numerator + divisor) / (2n * divisor);
 }
 
@@ -25,7 +25,7 @@ export function monthlyEquivalentMinor(entry: BudgetEntry): bigint {
   if (entry.frequency === "monthly") {
     return entry.amount.minorUnits;
   }
-  return divideHalfUp(entry.amount.minorUnits, MONTHS_PER_YEAR);
+  return divideHalfUpMinor(entry.amount.minorUnits, MONTHS_PER_YEAR);
 }
 
 /**
