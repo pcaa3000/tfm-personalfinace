@@ -11,9 +11,10 @@ import {
   useTheme,
 } from "@mui/material";
 import { alpha } from "@mui/material/styles";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { CurrencyScopeControl } from "../analysis/CurrencyScopeControl";
 import { buildDiagnosisCopy } from "../diagnosis/copy";
 import {
   buildDiagnosisAlertDetailArgs,
@@ -59,6 +60,23 @@ const DESKTOP_QUERY = "(min-width:1024px)";
 const AUTO_MINI_QUERY = "(min-width:1024px) and (max-width:1179.98px)";
 const PANEL_ACTION_LIMIT = 3;
 const RECENT_MOVEMENTS_LIMIT = 5;
+const PANEL_CURRENCY_STORAGE_KEY = "tfm.panel.currency";
+
+function readStoredPanelCurrency(): string | null {
+  try {
+    return window.sessionStorage.getItem(PANEL_CURRENCY_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredPanelCurrency(currency: string): void {
+  try {
+    window.sessionStorage.setItem(PANEL_CURRENCY_STORAGE_KEY, currency);
+  } catch {
+    // Storage is a convenience only; the in-memory selection still works.
+  }
+}
 
 function money(
   amount: string | null,
@@ -159,10 +177,12 @@ function ExecutiveHero({
   viewModel,
   currency,
   locale,
+  currencyControl,
 }: {
   readonly viewModel: DiagnosisViewModel;
   readonly currency: string;
   readonly locale: string;
+  readonly currencyControl: ReactNode;
 }) {
   const { t } = useTranslation();
   const score = viewModel.score.value;
@@ -202,15 +222,23 @@ function ExecutiveHero({
     >
       {/* Artboard order: thesis, score, then the full-width fact strip. */}
       <Box sx={{ minWidth: 0 }}>
-        <Typography color="primary" sx={{ fontSize: 11, letterSpacing: "0.09em", textTransform: "uppercase", fontWeight: 850 }}>
-          {t("panel.hero.eyebrow")}
-        </Typography>
+        <Box sx={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: 1.25 }}>
+          <Typography color="primary" sx={{ fontSize: 11, letterSpacing: "0.09em", textTransform: "uppercase", fontWeight: 850 }}>
+            {t("panel.hero.eyebrow")}
+          </Typography>
+          {currencyControl}
+        </Box>
         <Typography component="h1" sx={{ mt: 0.75, fontSize: { xs: 23, md: 29 }, lineHeight: 1.15, letterSpacing: "-0.02em", fontWeight: 850 }}>
           {insufficient ? t("panel.hero.insufficientTitle") : t("panel.hero.title")}
         </Typography>
         <Typography color="text.secondary" sx={{ mt: 0.75, maxWidth: 680, fontSize: { xs: 13, md: 14.5 } }}>
           {insufficient ? t("panel.hero.insufficientBody") : t("panel.hero.lede")}
         </Typography>
+        {currency !== "" ? (
+          <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.75, fontWeight: 700 }}>
+            {t("panel.hero.currencyScope", { currency })}
+          </Typography>
+        ) : null}
       </Box>
       <Box sx={{ display: "flex", alignItems: "center", gap: 1.75 }}>
         <ScoreRing score={score} label={t("panel.hero.scoreCaption")} />
@@ -565,11 +593,48 @@ export function PanelPage() {
   const workspaceQuery = useQuery({ queryKey: ["workspace"], queryFn: getWorkspace });
   const currenciesQuery = useQuery({ queryKey: ["currencies"], queryFn: listCurrencies });
   const workspace = workspaceQuery.data;
-  const currencyCodes = (currenciesQuery.data ?? []).filter((item) => item.archivedAt === null).map((item) => item.code);
-  const currency = workspace?.defaultCurrency ?? currencyCodes[0] ?? "";
+  const locale = i18n.language;
+  const activeCurrencies = useMemo(
+    () => (currenciesQuery.data ?? []).filter((item) => item.archivedAt === null),
+    [currenciesQuery.data],
+  );
+  const currencyCodes = activeCurrencies.map((item) => item.code);
+  const [selectedCurrency, setSelectedCurrency] = useState<string | null>(readStoredPanelCurrency);
+  const workspaceDefaultCurrency = workspace?.defaultCurrency;
+  // A missing catalog must not disable every query forever: the
+  // workspace default remains the only honest scope when the catalog
+  // cannot prove alternatives. Once a non-empty catalog arrives, only
+  // active codes are selectable and an archived/default-missing code is
+  // never chosen merely because workspace metadata still names it.
+  const catalogUnavailable = currenciesQuery.isError
+    || (currenciesQuery.data !== undefined && currencyCodes.length === 0);
+  const defaultCurrency = workspaceDefaultCurrency !== undefined
+    && (catalogUnavailable || currencyCodes.includes(workspaceDefaultCurrency))
+    ? workspaceDefaultCurrency
+    : currencyCodes[0] ?? "";
+  // sessionStorage is only a convenience scope memory. A code that left
+  // the active catalog is ignored rather than silently queried (S15).
+  const currency = selectedCurrency !== null && currencyCodes.includes(selectedCurrency)
+    ? selectedCurrency
+    : defaultCurrency;
+  const chooseCurrency = (next: string) => {
+    setSelectedCurrency(next);
+    writeStoredPanelCurrency(next);
+  };
+  const currencyNames = useMemo(
+    () => Object.fromEntries(activeCurrencies.map((item) => [
+      item.code,
+      locale.startsWith("es") ? item.nameEs : item.nameEn,
+    ])),
+    [activeCurrencies, locale],
+  );
+  const selectorCurrencies = currencyCodes.length > 0
+    ? currencyCodes
+    : currency !== ""
+      ? [currency]
+      : [];
   const { year, month } = diagnosisPeriod(workspace?.timezone, new Date());
   const { viewModel } = useDiagnosisViewModel({ currency, year, month });
-  const locale = i18n.language;
   const diagnosisCopy = useMemo(() => buildDiagnosisCopy(t), [t]);
   const planActions: readonly ActionPlanAction[] = viewModel.actions.slice(0, PANEL_ACTION_LIMIT).map((action) => ({
     ...action,
@@ -581,6 +646,18 @@ export function PanelPage() {
     hint: t("panel.plan.hint"),
   };
   const lifecycle = viewModel.lifecycle;
+  const currencyControl = currency === "" ? null : (
+    <CurrencyScopeControl
+      currency={currency}
+      currencies={selectorCurrencies}
+      defaultCurrency={workspace?.defaultCurrency}
+      currencyNames={currencyNames}
+      defaultBadge={t("panel.currencyDefaultBadge")}
+      presentation="analysis-scope"
+      label={t("panel.currencySelectorLabel")}
+      onCurrencyChange={chooseCurrency}
+    />
+  );
 
   return (
     <Box sx={{ display: "flex", minHeight: "100vh", alignItems: "stretch" }}>
@@ -646,7 +723,7 @@ export function PanelPage() {
           ) : (
             <>
               {lifecycle === "error" ? <Alert severity="error" sx={{ mb: 2 }}>{t("panel.errorBanner")}</Alert> : null}
-              <ExecutiveHero viewModel={viewModel} currency={currency} locale={locale} />
+              <ExecutiveHero viewModel={viewModel} currency={currency} locale={locale} currencyControl={currencyControl} />
               <Box
                 sx={{
                   display: "grid",

@@ -2,8 +2,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   cleanup,
+  fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -15,7 +17,7 @@ import type {
   DiagnosisIndicator,
   DiagnosisViewModel,
 } from "../diagnosis/model";
-import { listTransactions } from "../ledger/api";
+import { listCurrencies, listTransactions } from "../ledger/api";
 import type { TransactionView } from "../ledger/types";
 import { PanelPage } from "./PanelPage";
 
@@ -318,11 +320,24 @@ function transaction(
   };
 }
 
+function workspaceCurrency(code: string, nameEs = code) {
+  return {
+    id: `cur-${code.toLowerCase()}`,
+    workspaceId: "ws-1",
+    code,
+    nameEn: code,
+    nameEs,
+    minorUnitExponent: 2,
+    archivedAt: null,
+  };
+}
+
 beforeAll(async () => {
   await i18n.changeLanguage("es");
 });
 
 beforeEach(() => {
+  sessionStorage.clear();
   useDiagnosisViewModelMock.mockReturnValue({
     viewModel: viewModel(),
     heroFacts: { income: "8900.00", essential: "3050.00", variable: "1200.00" },
@@ -440,6 +455,138 @@ describe("PanelPage executive summary (panel-summary)", () => {
     expect(
       screen.getByRole("link", { name: "Ver diagnóstico completo" }).getAttribute("href"),
     ).toBe("#/salud");
+  });
+
+  it("shows a non-interactive visible scope when only one currency is active", async () => {
+    renderPage();
+
+    const hero = await screen.findByRole("region", { name: "Tu mes en una mirada" });
+    expect(await within(hero).findByText(/Todas las cifras están en PEN/)).toBeTruthy();
+    expect(within(hero).queryByRole("group", { name: "Moneda del panel" })).toBeNull();
+    expect(within(hero).queryByRole("combobox", { name: "Moneda del panel" })).toBeNull();
+    expect(within(hero).queryByRole("button", { name: "PEN" })).toBeNull();
+  });
+
+  it("uses segmented control for two currencies and scopes panel data to the selection", async () => {
+    vi.mocked(listCurrencies).mockResolvedValue([
+      workspaceCurrency("PEN", "Sol peruano"),
+      workspaceCurrency("USD", "Dólar estadounidense"),
+    ]);
+    renderPage();
+
+    const hero = await screen.findByRole("region", { name: "Tu mes en una mirada" });
+    expect(await within(hero).findByRole("group", { name: "Moneda del panel" })).toBeTruthy();
+    fireEvent.click(within(hero).getByRole("button", { name: "USD" }));
+
+    await waitFor(() => {
+      expect(useDiagnosisViewModelMock).toHaveBeenLastCalledWith(
+        expect.objectContaining({ currency: "USD" }),
+      );
+    });
+    await waitFor(() => {
+      expect(vi.mocked(listTransactions)).toHaveBeenCalledWith(
+        expect.objectContaining({ currency: "USD", limit: 5 }),
+      );
+    });
+    expect(sessionStorage.getItem("tfm.panel.currency")).toBe("USD");
+  });
+
+  it("restores a valid session currency as the initial panel scope", async () => {
+    sessionStorage.setItem("tfm.panel.currency", "USD");
+    vi.mocked(listCurrencies).mockResolvedValue([
+      workspaceCurrency("PEN", "Sol peruano"),
+      workspaceCurrency("USD", "Dólar estadounidense"),
+    ]);
+    renderPage();
+
+    const hero = await screen.findByRole("region", { name: "Tu mes en una mirada" });
+    await within(hero).findByRole("group", { name: "Moneda del panel" });
+    expect(within(hero).getByRole("button", { name: "USD" }).getAttribute("aria-pressed")).toBe("true");
+    await waitFor(() => {
+      expect(useDiagnosisViewModelMock).toHaveBeenLastCalledWith(
+        expect.objectContaining({ currency: "USD" }),
+      );
+    });
+  });
+
+  it("uses a combobox when more than two currencies are active", async () => {
+    vi.mocked(listCurrencies).mockResolvedValue([
+      workspaceCurrency("PEN", "Sol peruano"),
+      workspaceCurrency("USD", "Dólar estadounidense"),
+      workspaceCurrency("EUR", "Euro"),
+    ]);
+    renderPage();
+
+    const hero = await screen.findByRole("region", { name: "Tu mes en una mirada" });
+    expect(await within(hero).findByRole("combobox", { name: "Moneda del panel" })).toBeTruthy();
+    expect(within(hero).queryByRole("button", { name: "USD" })).toBeNull();
+  });
+
+  it("falls back to the workspace default when the currencies catalog fails", async () => {
+    vi.mocked(listCurrencies).mockRejectedValue(new Error("boom"));
+    renderPage();
+
+    await screen.findByRole("region", { name: "Tu mes en una mirada" });
+    await waitFor(() => {
+      expect(useDiagnosisViewModelMock).toHaveBeenLastCalledWith(
+        expect.objectContaining({ currency: "PEN" }),
+      );
+    });
+    expect(useDiagnosisViewModelMock).not.toHaveBeenLastCalledWith(
+      expect.objectContaining({ currency: "" }),
+    );
+  });
+
+  it("falls back to the workspace default when the currencies catalog is empty", async () => {
+    vi.mocked(listCurrencies).mockResolvedValue([]);
+    renderPage();
+
+    await screen.findByRole("region", { name: "Tu mes en una mirada" });
+    await waitFor(() => {
+      expect(useDiagnosisViewModelMock).toHaveBeenLastCalledWith(
+        expect.objectContaining({ currency: "PEN" }),
+      );
+    });
+    expect(useDiagnosisViewModelMock).not.toHaveBeenLastCalledWith(
+      expect.objectContaining({ currency: "" }),
+    );
+  });
+
+  it("does not select an archived workspace default currency", async () => {
+    vi.mocked(listCurrencies).mockResolvedValue([
+      { ...workspaceCurrency("PEN", "Sol peruano"), archivedAt: "2026-01-01T00:00:00.000Z" },
+      workspaceCurrency("USD", "Dólar estadounidense"),
+    ]);
+    renderPage();
+
+    await screen.findByRole("region", { name: "Tu mes en una mirada" });
+    await waitFor(() => {
+      expect(useDiagnosisViewModelMock).toHaveBeenLastCalledWith(
+        expect.objectContaining({ currency: "USD" }),
+      );
+    });
+    expect(useDiagnosisViewModelMock).not.toHaveBeenCalledWith(
+      expect.objectContaining({ currency: "PEN" }),
+    );
+  });
+
+  it("ignores a stored currency that is no longer active instead of silently using it", async () => {
+    sessionStorage.setItem("tfm.panel.currency", "EUR");
+    vi.mocked(listCurrencies).mockResolvedValue([
+      workspaceCurrency("PEN", "Sol peruano"),
+      workspaceCurrency("USD", "Dólar estadounidense"),
+    ]);
+    renderPage();
+
+    await screen.findByRole("region", { name: "Tu mes en una mirada" });
+    expect(useDiagnosisViewModelMock).not.toHaveBeenCalledWith(
+      expect.objectContaining({ currency: "EUR" }),
+    );
+    await waitFor(() => {
+      expect(useDiagnosisViewModelMock).toHaveBeenLastCalledWith(
+        expect.objectContaining({ currency: "PEN" }),
+      );
+    });
   });
 
   it("shows honest insufficient states instead of fabricated figures", async () => {

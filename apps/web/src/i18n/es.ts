@@ -23,6 +23,8 @@ export const es = {
     skipLink: "Saltar al panel",
     loading: "Cargando panel de resumen",
     errorBanner: "No se pudieron cargar algunos datos reales del panel.",
+    currencySelectorLabel: "Moneda del panel",
+    currencyDefaultBadge: "predeterminada",
     hero: {
       eyebrow: "Resumen ejecutivo del mes",
       title: "Tu mes en una mirada",
@@ -38,6 +40,7 @@ export const es = {
       liquidityUnit: "meses",
       alertsActive: "Alertas activas",
       unavailable: "No disponible",
+      currencyScope: "Todas las cifras están en {{currency}} · Sin conversión entre monedas",
     },
     attention: {
       title: "Zona de atención",

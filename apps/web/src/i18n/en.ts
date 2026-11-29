@@ -27,6 +27,8 @@ export const en: TranslationShape = {
     skipLink: "Skip to dashboard",
     loading: "Loading summary dashboard",
     errorBanner: "Some real dashboard data could not be loaded.",
+    currencySelectorLabel: "Panel currency",
+    currencyDefaultBadge: "default",
     hero: {
       eyebrow: "Executive month summary",
       title: "Your month at a glance",
@@ -42,6 +44,7 @@ export const en: TranslationShape = {
       liquidityUnit: "months",
       alertsActive: "Active alerts",
       unavailable: "Unavailable",
+      currencyScope: "All figures are in {{currency}} · No currency conversion",
     },
     attention: {
       title: "Attention zone",
