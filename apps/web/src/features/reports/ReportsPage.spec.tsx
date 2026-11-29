@@ -958,7 +958,7 @@ describe("ReportsPage mobile layout (reports-monthly T13, S12)", () => {
 });
 
 describe("ReportsPage shared chrome (reports-monthly T16, S15)", () => {
-  it("navigates back to the ledger list from the mobile bottom nav", async () => {
+  it("navigates to the movements register from the mobile bottom nav", async () => {
     mockViewportWidth(390);
     mockReports();
     renderPage();
@@ -969,7 +969,7 @@ describe("ReportsPage shared chrome (reports-monthly T16, S15)", () => {
     fireEvent.click(
       within(nav).getByRole("button", { name: "Movimientos" }),
     );
-    expect(window.location.hash).toBe("#/");
+    expect(window.location.hash).toBe("#/movimientos");
   });
 
   it("opens the shared new-movement dialog from the mobile nav FAB", async () => {
@@ -1026,7 +1026,7 @@ describe("ReportsPage shared chrome (reports-monthly T16, S15)", () => {
     expect(within(dialog).getByText("Cuentas")).toBeTruthy();
   });
 
-  it("navigates back to the ledger list from the desktop sidebar", async () => {
+  it("navigates to the movements register from the desktop sidebar", async () => {
     mockViewportWidth(1400);
     mockReports();
     renderPage();
@@ -1035,7 +1035,7 @@ describe("ReportsPage shared chrome (reports-monthly T16, S15)", () => {
     fireEvent.click(
       within(aside).getByRole("button", { name: "Movimientos" }),
     );
-    expect(window.location.hash).toBe("#/");
+    expect(window.location.hash).toBe("#/movimientos");
   });
 
   it("renders a single theme switcher — the shared TopBar carries it", async () => {

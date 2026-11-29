@@ -11,6 +11,8 @@ import { HealthIcon } from "../diagnosis/icons";
 import {
   navigateToBudgets,
   navigateToDiagnosis,
+  navigateToMovements,
+  navigateToPanel,
   navigateToSavings,
 } from "../reports/route";
 import { BrandMark } from "./BrandMark";
@@ -66,7 +68,12 @@ interface Props {
    * the management dialogs live on the ledger page.
    */
   onOpenManagement?: (section: ManagementSection) => void;
-  onNavigateList: () => void;
+  /**
+   * Operational movements target. Kept under the historical prop name
+   * because existing pages already wire it; when omitted the shared
+   * '#/movimientos' helper is used (panel-summary T1, S11).
+   */
+  onNavigateList?: () => void;
   /** reports-monthly T7: navigates to the '#/reports' route. */
   onNavigateReports?: () => void;
   /**
@@ -87,7 +94,13 @@ interface Props {
    */
   onNavigateDiagnosis?: () => void;
   /** Nav item rendered as current; defaults to the ledger panel. */
-  active?: "panel" | "reports" | "savings" | "budgets" | "diagnosis";
+  active?:
+    | "panel"
+    | "movements"
+    | "reports"
+    | "savings"
+    | "budgets"
+    | "diagnosis";
 }
 
 interface NavItem {
@@ -124,13 +137,14 @@ export function Sidebar({
       icon: <HomeIcon fontSize="small" />,
       label: t("nav.panel"),
       current: active === "panel",
-      onClick: onNavigateList,
+      onClick: navigateToPanel,
     },
     {
       key: "movements",
       icon: <ListIcon fontSize="small" />,
       label: t("nav.movements"),
-      onClick: onNavigateList,
+      current: active === "movements",
+      onClick: onNavigateList ?? navigateToMovements,
     },
     {
       key: "reports",

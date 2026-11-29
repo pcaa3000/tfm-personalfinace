@@ -53,4 +53,25 @@ describe("MobileNav diagnosis item (financial-diagnosis T1, S12)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Ahorro" }));
     expect(window.location.hash).toBe("#/ahorro");
   });
+
+  it("marks only Movimientos current when active='movements'", () => {
+    render(<MobileNav {...baseProps()} active="movements" />);
+
+    expect(
+      screen.getByRole("button", { name: "Movimientos" }).getAttribute("aria-current"),
+    ).toBe("page");
+    expect(
+      screen.getByRole("button", { name: "Panel" }).getAttribute("aria-current"),
+    ).toBeNull();
+  });
+
+  it("navigates Panel and Movimientos to different hashes by default", () => {
+    render(<MobileNav active="reports" />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Panel" }));
+    expect(window.location.hash).toBe("#/");
+
+    fireEvent.click(screen.getByRole("button", { name: "Movimientos" }));
+    expect(window.location.hash).toBe("#/movimientos");
+  });
 });

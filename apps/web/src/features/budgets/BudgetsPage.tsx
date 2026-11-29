@@ -74,7 +74,7 @@ import type {
   ReviseAccountInput,
 } from "../ledger/types";
 import { formatReportAmount } from "../reports/format";
-import { navigateToPanel, navigateToReports } from "../reports/route";
+import { navigateToMovements, navigateToReports } from "../reports/route";
 import {
   createBudgetEntry,
   deleteBudgetEntry,
@@ -854,7 +854,7 @@ export function BudgetsPage() {
           collapsed={effectiveRailCollapsed}
           onToggleCollapsed={toggleRail}
           onOpenManagement={setManagement}
-          onNavigateList={navigateToPanel}
+          onNavigateList={navigateToMovements}
           onNavigateReports={navigateToReports}
           active="budgets"
         />
@@ -985,7 +985,7 @@ export function BudgetsPage() {
 
       {desktop ? null : (
         <MobileNav
-          onNavigateList={navigateToPanel}
+          onNavigateList={navigateToMovements}
           onNavigateReports={navigateToReports}
           onNewMovement={() => setMovementOpen(true)}
           active="budgets"

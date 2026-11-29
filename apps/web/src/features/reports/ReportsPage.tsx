@@ -109,7 +109,7 @@ import {
   formatReportPercent,
   monthName,
 } from "./format";
-import { navigateToPanel, navigateToReports } from "./route";
+import { navigateToMovements, navigateToReports } from "./route";
 
 /** Desktop breakpoint shared with the ledger artboard (S12-6). */
 const DESKTOP_QUERY = "(min-width:960px)";
@@ -1249,7 +1249,7 @@ export function ReportsPage() {
           collapsed={effectiveRailCollapsed}
           onToggleCollapsed={toggleRail}
           onOpenManagement={setManagement}
-          onNavigateList={navigateToPanel}
+          onNavigateList={navigateToMovements}
           onNavigateReports={navigateToReports}
           active="reports"
         />
@@ -1486,7 +1486,7 @@ export function ReportsPage() {
 
       {desktop ? null : (
         <MobileNav
-          onNavigateList={navigateToPanel}
+          onNavigateList={navigateToMovements}
           onNavigateReports={navigateToReports}
           onNewMovement={() => setMovementOpen(true)}
           active="reports"

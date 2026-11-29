@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   currentAppRoute,
   navigateToDiagnosis,
+  navigateToMovements,
   navigateToPanel,
   navigateToReports,
   navigateToSavings,
@@ -22,6 +23,15 @@ describe("hash route (reports-monthly T7, S7)", () => {
     window.location.hash = "";
     expect(currentAppRoute()).toBe("panel");
     window.location.hash = "#/";
+    expect(currentAppRoute()).toBe("panel");
+  });
+
+  it("resolves 'movements' for '#/movimientos' and navigates both ways", () => {
+    navigateToMovements();
+    expect(window.location.hash).toBe("#/movimientos");
+    expect(currentAppRoute()).toBe("movements");
+
+    navigateToPanel();
     expect(currentAppRoute()).toBe("panel");
   });
 

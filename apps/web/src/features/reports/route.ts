@@ -2,19 +2,24 @@ import { useSyncExternalStore } from "react";
 
 /**
  * Minimal hash routing (reports-monthly T7, S7): the app has no router
- * dependency, so the two top-level views switch on `location.hash` —
- * `#/` (or empty) renders the ledger, `#/reports` renders the reports
- * page. Kept dependency-free so `LedgerPage` can import it without a
- * module cycle (ReportsPage imports ledger chrome).
+ * dependency, so the top-level views switch on `location.hash` —
+ * `#/` (or empty) renders the executive panel, `#/movimientos` the
+ * operational ledger, and the Spanish feature hashes render their
+ * pages. Kept dependency-free so `LedgerPage` can import it without a
+ * module cycle (feature pages import ledger chrome).
  */
 export type AppRoute =
   | "panel"
+  | "movements"
   | "reports"
   | "savings"
   | "budgets"
   | "diagnosis";
 
 const REPORTS_HASH = "#/reports";
+// panel-summary T1 (S11): the operational ledger lives at
+// '#/movimientos'; '#/' is reserved for the executive summary panel.
+const MOVEMENTS_HASH = "#/movimientos";
 // savings-plan T5: the six-account savings plan lives at '#/ahorro'.
 const SAVINGS_HASH = "#/ahorro";
 // annual-budget T6: the planning budget lives at '#/presupuesto',
@@ -26,11 +31,16 @@ const DIAGNOSIS_HASH = "#/salud";
 
 export function currentAppRoute(): AppRoute {
   if (typeof window === "undefined") return "panel";
+  if (window.location.hash === MOVEMENTS_HASH) return "movements";
   if (window.location.hash === REPORTS_HASH) return "reports";
   if (window.location.hash === SAVINGS_HASH) return "savings";
   if (window.location.hash === BUDGETS_HASH) return "budgets";
   if (window.location.hash === DIAGNOSIS_HASH) return "diagnosis";
   return "panel";
+}
+
+export function navigateToMovements(): void {
+  window.location.hash = "/movimientos";
 }
 
 export function navigateToReports(): void {

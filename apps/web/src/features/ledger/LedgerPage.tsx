@@ -416,6 +416,7 @@ export function LedgerPage() {
           onOpenManagement={setManagement}
           onNavigateList={scrollToList}
           onNavigateReports={navigateToReports}
+          active="movements"
         />
       ) : null}
 
@@ -428,6 +429,7 @@ export function LedgerPage() {
         }}
       >
         <TopBar
+          crumbKey="nav.movements"
           pendingCount={pendingRows.length}
           desktop={desktop}
           onNewMovement={() => setMovementOpen(true)}
@@ -541,6 +543,7 @@ export function LedgerPage() {
           onNavigateList={scrollToList}
           onNavigateReports={navigateToReports}
           onNewMovement={() => setMovementOpen(true)}
+          active="movements"
         />
       )}
 

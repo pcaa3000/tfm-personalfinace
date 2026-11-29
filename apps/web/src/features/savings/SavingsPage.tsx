@@ -79,7 +79,7 @@ import {
   formatReportAmount,
   formatReportPercent,
 } from "../reports/format";
-import { navigateToPanel, navigateToReports } from "../reports/route";
+import { navigateToMovements, navigateToReports } from "../reports/route";
 import {
   createGoal,
   deleteGoal,
@@ -860,7 +860,7 @@ export function SavingsPage() {
           collapsed={effectiveRailCollapsed}
           onToggleCollapsed={toggleRail}
           onOpenManagement={setManagement}
-          onNavigateList={navigateToPanel}
+          onNavigateList={navigateToMovements}
           onNavigateReports={navigateToReports}
           active="savings"
         />
@@ -1352,7 +1352,7 @@ export function SavingsPage() {
 
       {desktop ? null : (
         <MobileNav
-          onNavigateList={navigateToPanel}
+          onNavigateList={navigateToMovements}
           onNavigateReports={navigateToReports}
           onNewMovement={() => setMovementOpen(true)}
           active="savings"

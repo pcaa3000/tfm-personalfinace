@@ -54,7 +54,7 @@ import type {
   CreateCategoryInput,
   ReviseAccountInput,
 } from "../ledger/types";
-import { navigateToPanel, navigateToReports, navigateToSavings } from "../reports/route";
+import { navigateToMovements, navigateToReports, navigateToSavings } from "../reports/route";
 import { ActionPlanSection, type ActionPlanAction } from "./ActionPlanSection";
 import { buildDiagnosisCopy } from "./copy";
 import { CriticalAlertHighlight } from "./CriticalAlertHighlight";
@@ -329,7 +329,7 @@ export function DiagnosisPage() {
           collapsed={effectiveRailCollapsed}
           onToggleCollapsed={toggleRail}
           onOpenManagement={setManagement}
-          onNavigateList={navigateToPanel}
+          onNavigateList={navigateToMovements}
           onNavigateReports={navigateToReports}
           onNavigateSavings={navigateToSavings}
           active="diagnosis"
@@ -546,7 +546,7 @@ export function DiagnosisPage() {
 
       {desktop ? null : (
         <MobileNav
-          onNavigateList={navigateToPanel}
+          onNavigateList={navigateToMovements}
           onNavigateReports={navigateToReports}
           onNavigateSavings={navigateToSavings}
           onNewMovement={() => setMovementOpen(true)}

@@ -5,6 +5,8 @@ import { HealthIcon } from "../diagnosis/icons";
 import {
   navigateToBudgets,
   navigateToDiagnosis,
+  navigateToMovements,
+  navigateToPanel,
   navigateToSavings,
 } from "../reports/route";
 import {
@@ -17,7 +19,12 @@ import {
 } from "./icons";
 
 interface Props {
-  onNavigateList: () => void;
+  /**
+   * Operational movements target. Historical prop name retained;
+   * omitted it falls back to the shared '#/movimientos' helper
+   * (panel-summary T1, S11).
+   */
+  onNavigateList?: () => void;
   /**
    * reports-monthly T7: optional — the FAB is only rendered when a
    * handler exists, so the reports page (no movement dialog) hides it.
@@ -35,7 +42,13 @@ interface Props {
    * shared-hash-helper fallback as savings). */
   onNavigateDiagnosis?: () => void;
   /** Nav item rendered as current; defaults to the ledger panel. */
-  active?: "panel" | "reports" | "savings" | "budgets" | "diagnosis";
+  active?:
+    | "panel"
+    | "movements"
+    | "reports"
+    | "savings"
+    | "budgets"
+    | "diagnosis";
 }
 
 /**
@@ -109,13 +122,15 @@ export function MobileNav({
           <HomeIcon sx={{ fontSize: 20 }} />,
           t("nav.panel"),
           active === "panel",
-          active === "panel" ? undefined : onNavigateList,
+          active === "panel" ? undefined : navigateToPanel,
         )}
         {item(
           <ListIcon sx={{ fontSize: 20 }} />,
           t("nav.movements"),
-          false,
-          onNavigateList,
+          active === "movements",
+          active === "movements"
+            ? undefined
+            : (onNavigateList ?? navigateToMovements),
         )}
         {item(
           <ChartIcon sx={{ fontSize: 20 }} />,
