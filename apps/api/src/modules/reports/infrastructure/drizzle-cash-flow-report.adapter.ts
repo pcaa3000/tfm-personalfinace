@@ -3,9 +3,16 @@ import { sql } from "drizzle-orm";
 import type { DrizzleDb } from "../../../drizzle/db.js";
 import type { WorkspaceId } from "../../shared-kernel/index.js";
 import type {
+  AccountClosingBalance,
   CashFlowAccountTotals,
   CashFlowReportQueryPort,
 } from "../application/ports/cash-flow-report.port.js";
+
+interface RawClosingRow {
+  [key: string]: unknown;
+  account_id: string;
+  closing_minor: string | number;
+}
 
 interface RawRow {
   [key: string]: unknown;
@@ -92,6 +99,62 @@ export class DrizzleCashFlowReportAdapter implements CashFlowReportQueryPort {
       expenseMinor: BigInt(row.expense_minor),
       transfersInMinor: BigInt(row.transfers_in_minor),
       transfersOutMinor: BigInt(row.transfers_out_minor),
+    }));
+  }
+
+  /**
+   * Closing balance per account through `to` inclusive (reports-monthly
+   * T17, S16): each account's `initialBalanceMinor` plus the signed
+   * confirmed movements with no lower date bound — income and transfer
+   * in positive, expense and transfer out negative. Accountless rows
+   * aggregate under a NULL key that never joins an account, so the
+   * unassigned group simply has no closing balance. The account scan
+   * is restricted to the report currency: INV-CTA-01 ties a
+   * transaction's currency to its account's, so every account the
+   * report rows can reference is covered.
+   */
+  async closingBalancesPerAccount(
+    workspaceId: WorkspaceId,
+    currency: string,
+    to: string,
+  ): Promise<AccountClosingBalance[]> {
+    const result = await this.db.execute<RawClosingRow>(sql`
+      SELECT a.id AS account_id,
+             a."initialBalanceMinor" + COALESCE(SUM(mov.signed_minor), 0)::bigint AS closing_minor
+      FROM accounts_accounts a
+      LEFT JOIN (
+        SELECT t."accountId" AS account_key,
+               CASE WHEN t.type = 'income' THEN t."amountMinor" ELSE -t."amountMinor" END AS signed_minor
+        FROM ledger_transactions t
+        WHERE t."workspaceId" = ${workspaceId.value}
+          AND t.currency = ${currency}
+          AND t.status = 'confirmed'
+          AND t.type IN ('income', 'expense')
+          AND t."businessDate" <= ${to}::date
+        UNION ALL
+        SELECT t."accountId", -t."amountMinor"
+        FROM ledger_transactions t
+        WHERE t."workspaceId" = ${workspaceId.value}
+          AND t.currency = ${currency}
+          AND t.status = 'confirmed'
+          AND t.type = 'transfer'
+          AND t."businessDate" <= ${to}::date
+        UNION ALL
+        SELECT t."destinationAccountId", t."amountMinor"
+        FROM ledger_transactions t
+        WHERE t."workspaceId" = ${workspaceId.value}
+          AND t.currency = ${currency}
+          AND t.status = 'confirmed'
+          AND t.type = 'transfer'
+          AND t."businessDate" <= ${to}::date
+      ) mov ON mov.account_key = a.id
+      WHERE a."workspaceId" = ${workspaceId.value}
+        AND a.currency = ${currency}
+      GROUP BY a.id, a."initialBalanceMinor"
+    `);
+    return result.rows.map((row) => ({
+      accountId: row.account_id,
+      closingBalanceMinor: BigInt(row.closing_minor),
     }));
   }
 }

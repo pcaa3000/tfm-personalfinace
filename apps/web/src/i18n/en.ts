@@ -581,6 +581,7 @@ export const en: TranslationShape = {
       transfersIn: "Transfers in",
       transfersOut: "Transfers out",
       netFlow: "Net flow",
+      closingBalance: "Closing balance",
       empty: "No confirmed movements in the period.",
     },
     categories: {

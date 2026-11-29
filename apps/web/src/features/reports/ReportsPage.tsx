@@ -278,6 +278,14 @@ function CashFlowSection({
                   label={t("reports.cashFlow.transfersOut")}
                   value={money(account.transfersOut)}
                 />
+                <RowStat
+                  label={t("reports.cashFlow.closingBalance")}
+                  value={
+                    account.closingBalance !== null
+                      ? money(account.closingBalance)
+                      : "—"
+                  }
+                />
               </Paper>
             ))}
           </StackedRows>
@@ -301,6 +309,9 @@ function CashFlowSection({
                   </TableCell>
                   <TableCell align="right">
                     {t("reports.cashFlow.netFlow")}
+                  </TableCell>
+                  <TableCell align="right">
+                    {t("reports.cashFlow.closingBalance")}
                   </TableCell>
                 </TableRow>
               </TableHead>
@@ -333,6 +344,11 @@ function CashFlowSection({
                     </TableCell>
                     <TableCell sx={{ ...amountCellSx, fontWeight: 650 }}>
                       {money(account.netFlow)}
+                    </TableCell>
+                    <TableCell sx={amountCellSx}>
+                      {account.closingBalance !== null
+                        ? money(account.closingBalance)
+                        : "—"}
                     </TableCell>
                   </TableRow>
                 ))}

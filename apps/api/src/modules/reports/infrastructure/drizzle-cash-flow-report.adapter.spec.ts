@@ -89,7 +89,9 @@ async function seedAccounts(db: DrizzleDb): Promise<void> {
       name: "Source account",
       currency: "EUR",
       kind: "bank",
-      initialBalanceMinor: 0n,
+      // Non-zero initial balance so the closing-balance specs (S16)
+      // prove it participates in the accumulation.
+      initialBalanceMinor: 100000n,
     },
     {
       id: ACC_DST,
@@ -145,6 +147,9 @@ beforeAll(async () => {
     tx({ type: "expense", amountMinor: 7000n, businessDate: "2026-09-15", accountId: ACC_SRC, status: "voided" }),
     tx({ type: "income", amountMinor: 5500n, businessDate: "2026-08-31", accountId: ACC_SRC }),
     tx({ type: "income", amountMinor: 500n, businessDate: "2026-09-15", accountId: "acc-cf-b", workspaceId: WS_B }),
+    // After the September window: excluded from the period totals AND
+    // from a closing balance resolved at the window end (S16).
+    tx({ type: "income", amountMinor: 9900n, businessDate: "2026-10-05", accountId: ACC_SRC }),
   ]);
 });
 
@@ -207,6 +212,45 @@ describe("DrizzleCashFlowReportAdapter", () => {
       transfersInMinor: 800n,
       transfersOutMinor: 0n,
     });
+  });
+
+  it("computes the closing balance as initial balance plus every confirmed movement through the period end (S16)", async () => {
+    const rows = await adapter.closingBalancesPerAccount(
+      workspaceId(WS_A),
+      "EUR",
+      "2026-09-30",
+    );
+
+    const byAccount = new Map(rows.map((r) => [r.accountId, r]));
+
+    // ACC_SRC: 100000 initial + 5500 pre-period income (2026-08-31)
+    // + 10000 income − 4050 expense − 3000 transfer out − 800 transfer
+    // out. The voided 7000 expense and the post-period 9900 income
+    // (2026-10-05) never participate.
+    expect(byAccount.get(ACC_SRC)?.closingBalanceMinor).toBe(107650n);
+    // ACC_DST: 0 initial + 20000 income + 3000 transfer in — the
+    // direction of the transfer decides the sign per account.
+    expect(byAccount.get(ACC_DST)?.closingBalanceMinor).toBe(23000n);
+    // The unassigned group is not an account: no row for it at all.
+    expect(byAccount.has(null as unknown as string)).toBe(false);
+    expect(rows.every((r) => r.accountId !== null)).toBe(true);
+    // Other-currency accounts and other workspaces stay out.
+    expect(byAccount.has(ACC_USD)).toBe(false);
+    expect(byAccount.has("acc-cf-b")).toBe(false);
+  });
+
+  it("includes movements exactly on the period end but none after it (S16)", async () => {
+    const rows = await adapter.closingBalancesPerAccount(
+      workspaceId(WS_A),
+      "EUR",
+      "2026-09-12",
+    );
+
+    const byAccount = new Map(rows.map((r) => [r.accountId, r]));
+    // Through 2026-09-12 inclusive: 100000 + 5500 + 10000 − 4050 −
+    // 3000 (transfer out exactly on the boundary day counts).
+    expect(byAccount.get(ACC_SRC)?.closingBalanceMinor).toBe(108450n);
+    expect(byAccount.get(ACC_DST)?.closingBalanceMinor).toBe(3000n);
   });
 
   it("excludes voided, other-currency, out-of-window and other-workspace rows", async () => {

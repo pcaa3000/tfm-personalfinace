@@ -578,6 +578,7 @@ export const es = {
       transfersIn: "Transf. entrantes",
       transfersOut: "Transf. salientes",
       netFlow: "Flujo neto",
+      closingBalance: "Saldo al cierre",
       empty: "Sin movimientos confirmados en el período.",
     },
     categories: {

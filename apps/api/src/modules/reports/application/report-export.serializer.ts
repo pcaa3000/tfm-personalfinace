@@ -74,6 +74,7 @@ export function reportExportTables(
         "transfersIn",
         "transfersOut",
         "netFlow",
+        "closingBalance",
       ],
       rows: bundle.cashFlow.accounts.map((account) => [
         account.name ?? UNASSIGNED_ACCOUNT,
@@ -82,6 +83,9 @@ export function reportExportTables(
         account.transfersIn,
         account.transfersOut,
         account.netFlow,
+        // S16: null (unassigned group) exports as an empty cell, the
+        // same convention the nullable savings fields already use.
+        account.closingBalance ?? "",
       ]),
     },
     {

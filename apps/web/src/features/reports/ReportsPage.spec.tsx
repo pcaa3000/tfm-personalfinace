@@ -129,6 +129,7 @@ const cashFlow: CashFlowReportView = {
       transfersIn: "0.00",
       transfersOut: "300.00",
       netFlow: "3500.00",
+      closingBalance: "4200.00",
     },
     {
       accountId: null,
@@ -139,6 +140,7 @@ const cashFlow: CashFlowReportView = {
       transfersIn: "0.00",
       transfersOut: "0.00",
       netFlow: "-50.00",
+      closingBalance: null,
     },
   ],
 };
@@ -878,6 +880,21 @@ describe("ReportsPage mobile layout (reports-monthly T13, S12)", () => {
     expect(within(section).getByText(/-50,00\s?PEN/)).toBeTruthy();
   });
 
+  it("shows the closing balance labeled on each stacked card, with a dash for the unassigned group (S16)", async () => {
+    mockReports();
+    renderPage();
+
+    const section = await screen.findByRole("region", {
+      name: "Flujo de caja por cuenta",
+    });
+    await within(section).findByText("BCP Soles");
+    // Every card carries the localized closing-balance label.
+    expect(within(section).getAllByText("Saldo al cierre")).toHaveLength(2);
+    expect(within(section).getByText(/4200,00\s?PEN/)).toBeTruthy();
+    // The unassigned group has no balance: a dash, never a zero.
+    expect(within(section).getByText("—")).toBeTruthy();
+  });
+
   it("stacks the category table with nature, total, share and count", async () => {
     mockReports();
     renderPage();
@@ -954,6 +971,21 @@ describe("ReportsPage mobile layout (reports-monthly T13, S12)", () => {
     expect(
       section.querySelector('[data-part="report-stacked-rows"]'),
     ).toBeNull();
+  });
+
+  it("renders the closing-balance column in the desktop cash-flow table (S16)", async () => {
+    mockViewportWidth(1400);
+    mockReports();
+    renderPage();
+
+    const section = await screen.findByRole("region", {
+      name: "Flujo de caja por cuenta",
+    });
+    await within(section).findByText("BCP Soles");
+    expect(within(section).getByText("Saldo al cierre")).toBeTruthy();
+    expect(within(section).getByText(/4200,00\s?PEN/)).toBeTruthy();
+    // The unassigned row shows a dash instead of a balance.
+    expect(within(section).getByText("—")).toBeTruthy();
   });
 });
 

@@ -256,6 +256,7 @@ function positiveInput(): DiagnosisDerivationInput {
           transfersIn: "0.00",
           transfersOut: "0.00",
           netFlow: "1400.00",
+          closingBalance: "2400.00",
         },
       ],
     }),

@@ -2,7 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 
 import { WorkspaceId } from "../../shared-kernel/index.js";
 import { PeriodClose } from "../domain/period-close.js";
-import type { CashFlowAccountTotals } from "./ports/cash-flow-report.port.js";
+import type {
+  AccountClosingBalance,
+  CashFlowAccountTotals,
+} from "./ports/cash-flow-report.port.js";
 import { GetCashFlowReportUseCase } from "./get-cash-flow-report.use-case.js";
 
 const wsResult = WorkspaceId.create("ws-1");
@@ -54,9 +57,14 @@ const baseCommand = {
   timezone: "UTC",
 };
 
-function useCaseWith(rows: CashFlowAccountTotals[], closes: PeriodClose[] = []) {
+function useCaseWith(
+  rows: CashFlowAccountTotals[],
+  closes: PeriodClose[] = [],
+  closingBalances: AccountClosingBalance[] = [],
+) {
   const query = {
     totalsPerAccount: vi.fn(async () => rows),
+    closingBalancesPerAccount: vi.fn(async () => closingBalances),
   };
   const useCase = new GetCashFlowReportUseCase(
     closesReturning(closes),
@@ -68,22 +76,29 @@ function useCaseWith(rows: CashFlowAccountTotals[], closes: PeriodClose[] = []) 
 
 describe("GetCashFlowReportUseCase", () => {
   it("aggregates each account into income/expense/transfers and net flow as decimal strings", async () => {
-    const { useCase } = useCaseWith([
-      totals({
-        accountId: "acc-1",
-        accountName: "Checking",
-        incomeMinor: 10000n,
-        expenseMinor: 4050n,
-        transfersInMinor: 0n,
-        transfersOutMinor: 3800n,
-      }),
-      totals({
-        accountId: "acc-2",
-        accountName: "Savings",
-        incomeMinor: 20000n,
-        transfersInMinor: 3000n,
-      }),
-    ]);
+    const { useCase } = useCaseWith(
+      [
+        totals({
+          accountId: "acc-1",
+          accountName: "Checking",
+          incomeMinor: 10000n,
+          expenseMinor: 4050n,
+          transfersInMinor: 0n,
+          transfersOutMinor: 3800n,
+        }),
+        totals({
+          accountId: "acc-2",
+          accountName: "Savings",
+          incomeMinor: 20000n,
+          transfersInMinor: 3000n,
+        }),
+      ],
+      [],
+      [
+        { accountId: "acc-1", closingBalanceMinor: 107650n },
+        { accountId: "acc-2", closingBalanceMinor: 23000n },
+      ],
+    );
 
     const result = await useCase.execute(baseCommand);
 
@@ -105,11 +120,13 @@ describe("GetCashFlowReportUseCase", () => {
       transfersIn: "0.00",
       transfersOut: "38.00",
       netFlow: "21.50",
+      closingBalance: "1076.50",
     });
     expect(savings).toMatchObject({
       accountId: "acc-2",
       transfersIn: "30.00",
       netFlow: "230.00",
+      closingBalance: "230.00",
     });
   });
 
@@ -142,7 +159,51 @@ describe("GetCashFlowReportUseCase", () => {
       transfersIn: "8.00",
       transfersOut: "0.00",
       netFlow: "-7.25",
+      closingBalance: null,
     });
+  });
+
+  it("resolves closing balances through the end of the resolved period (S16)", async () => {
+    const { useCase, query } = useCaseWith([totals()]);
+
+    const result = await useCase.execute(baseCommand);
+
+    expect(result.ok).toBe(true);
+    // The period resolves to the full September 2026 month; the closing
+    // balance accumulates every confirmed movement up to its end — the
+    // query receives only the `to` bound, never the `from` bound, so
+    // pre-period movements are part of the balance.
+    expect(query.closingBalancesPerAccount).toHaveBeenCalledWith(
+      ws,
+      "EUR",
+      "2026-09-30",
+    );
+  });
+
+  it("exposes closingBalance null only for the unassigned group (S16)", async () => {
+    const { useCase } = useCaseWith(
+      [
+        totals({ accountId: "acc-1", accountName: "Checking" }),
+        totals({ accountId: null, accountName: null, accountKind: null }),
+      ],
+      [],
+      [{ accountId: "acc-1", closingBalanceMinor: -1250n }],
+    );
+
+    const result = await useCase.execute(baseCommand);
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const checking = result.value.accounts.find(
+      (a) => a.accountId === "acc-1",
+    );
+    const unassigned = result.value.accounts.find(
+      (a) => a.accountId === null,
+    );
+    // Negative balances are legitimate decimal strings, and the
+    // unassigned group never gets a balance at all.
+    expect(checking?.closingBalance).toBe("-12.50");
+    expect(unassigned?.closingBalance).toBeNull();
   });
 
   it("echoes a closed period when the month has an active close", async () => {

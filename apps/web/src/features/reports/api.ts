@@ -34,6 +34,8 @@ export interface CashFlowAccountView {
   readonly transfersIn: string;
   readonly transfersOut: string;
   readonly netFlow: string;
+  /** S16: balance at the period end; null only for the unassigned group. */
+  readonly closingBalance: string | null;
 }
 
 export interface CashFlowReportView {

@@ -41,6 +41,7 @@ const CASH_FLOW: CashFlowReportView = {
       transfersIn: "0.00",
       transfersOut: "38.00",
       netFlow: "21.50",
+      closingBalance: "1076.50",
     },
   ],
 };
