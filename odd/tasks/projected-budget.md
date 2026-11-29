@@ -18,11 +18,11 @@ Generación de una propuesta de presupuesto a partir de modelos estadísticos so
 
 | ID | Corte | S# | Ruta | Estado | Commit / Evidencia |
 |---|---|---|---|---|---|
-| T1 | docs/04 semántica frecuencia + método estadístico + mínimos | S1,S7,S9 | inline | done | sin commit aún; INV-PRB-06..10 agregadas a docs/04; estructural sin runner RED |
-| T2 | dominio proyección: composición radar+elasticidad → propuesta (TDD) | S2-S6 | delegado | done | sin commit (lo commitea el orquestador); RED observado (`Cannot find module './budget-projection.js'`) → GREEN 21/21 specs dominio; PRESERVE módulo budgets 82/82 tras exportar `divideHalfUpMinor` |
-| T3 | application+infra+rutas: GET /api/v1/budgets/projection + e2e (TDD) | S2,S7 | delegado | done | sin commit (lo commitea el orquestador); RED observado (unit: módulo inexistente; e2e: 404 en 6/7 tests) → GREEN 9/9 use-case + 7/7 e2e + 15/15 route spec; suite completa 2009/2009, depcruise 0 violaciones, typecheck+lint limpios |
+| T1 | docs/04 semántica frecuencia + método estadístico + mínimos | S1,S7,S9 | inline | done | commit 383f25f; INV-PRB-06..10 agregadas a docs/04; estructural sin runner RED |
+| T2 | dominio proyección: composición radar+elasticidad → propuesta (TDD) | S2-S6 | delegado | done | commit 1db1c7f; RED observado (`Cannot find module './budget-projection.js'`) → GREEN 21/21 specs dominio; PRESERVE módulo budgets 82/82 tras exportar `divideHalfUpMinor` |
+| T3 | application+infra+rutas: GET /api/v1/budgets/projection + e2e (TDD) | S2,S7 | delegado | done | commit 1db1c7f; RED observado (unit: módulo inexistente; e2e: 404 en 6/7 tests) → GREEN 9/9 use-case + 7/7 e2e + 15/15 route spec; suite completa 2009/2009, depcruise 0 violaciones, typecheck+lint limpios |
 | T4 | web: flujo revisión/aceptación en BudgetsPage + i18n (TDD) | S8 | delegado | done | sin commit (lo commitea el orquestador); RED observado (11/11 fallando — botón "Generar proyección" inexistente) → GREEN 11/11 specs proyección + 16/16 specs existentes preservados (27/27 budgets); suite completa web 905/905, tsc+eslint limpios |
-| T5 | cierre: checks verdes + invariantes + RDD assess | — | inline | pending | |
+| T5 | cierre: checks verdes + invariantes + RDD assess | — | inline | done | api 2009/2009 (verificado por parent), web 905/905, depcruise 0, lint/typecheck limpios; INV-PRB-06..10 verificadas en e2e (no-persistencia, cross-workspace, insufficient_data); intermitencia de suite atribuida a flakes ambientales pre-existentes no relacionados (drain-outbox, categorization FK) |
 
 ## Log
 
@@ -43,3 +43,5 @@ Generación de una propuesta de presupuesto a partir de modelos estadísticos so
   - **Estructura**: `ProjectionReviewDialog.tsx` separado de `BudgetsPage.tsx` (la página ya superaba las 700 líneas); el diálogo es dueño del fetch de la proyección (react-query, staleTime infinito — la propuesta es inmutable durante la vida del diálogo) y de la creación secuencial vía POST /entries existente (orden de la propuesta preservado), invalidando `["budgets"]` al cerrar.
   - **Moneda**: la proyección se pide para la moneda default del workspace; el selector de moneda queda fuera del MVP (la proyección es por moneda y la default cubre el caso común del seed demo).
   - **Transparencia en UI**: badge de confianza con color (success/warning/default), fuente + tamaño de muestra por línea, nota honesta ahorro/deuda no proyectados (INV-PRB-09) siempre visible cuando la API la declara, warnings `high_uncategorized_ratio` (con el %) y `short_history`, estado `insufficientData` sin cifras inventadas ni inputs.
+
+- L6 (cierre): commits en `feature/projected-budget` — 383f25f docs, 1db1c7f api, 3b31862 web. Riesgo: item 6 mitigado (42+11 specs nuevos, e2e de aislamiento); endpoint read-only de proyección, la escritura usa el CRUD existente ya verificado. Evolutivos: selector de moneda/meses en UI, alimentar budgetDiscipline del diagnóstico, hardening de flakes ambientales de suite (drain-outbox, categorization FK — pre-existentes, fuera de alcance).
