@@ -760,11 +760,11 @@ describe("DiagnosisPage composition (financial-diagnosis T3-T7 integration)", ()
     ].map((link) => link.getAttribute("href"));
     // Every action lands on an existing hash route — never a mutation.
     for (const href of hrefs) {
-      expect(["#/ahorro", "#/", "#/reports"]).toContain(href);
+      expect(["#/ahorro", "#/movimientos", "#/reports"]).toContain(href);
     }
     expect(
       screen.getByRole("link", { name: "Revisar deuda" }).getAttribute("href"),
-    ).toBe("#/");
+    ).toBe("#/movimientos");
     expect(
       screen.getByRole("link", { name: "Revisar gastos" }).getAttribute("href"),
     ).toBe("#/reports");

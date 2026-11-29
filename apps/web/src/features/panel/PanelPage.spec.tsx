@@ -419,6 +419,19 @@ describe("PanelPage executive summary (panel-summary)", () => {
     );
   });
 
+  it("omits voided transactions from the executive movements preview (S5, S13)", async () => {
+    vi.mocked(listTransactions).mockResolvedValue([
+      { ...transaction("tx-void", "expense", "99.00", "Cargo anulado"), status: "voided" },
+      transaction("tx-ok", "expense", "12.00", "Cargo confirmado"),
+    ]);
+
+    renderPage();
+
+    const panel = await screen.findByRole("region", { name: "Últimos movimientos" });
+    expect(await within(panel).findByText("Cargo confirmado")).toBeTruthy();
+    expect(within(panel).queryByText("Cargo anulado")).toBeNull();
+  });
+
   it("renders the suggested plan and the diagnosis CTA", async () => {
     renderPage();
 

@@ -84,7 +84,7 @@ const AUTO_MINI_QUERY = "(min-width:960px) and (max-width:1179.98px)";
 const DIAGNOSIS_ACTION_HREFS: Readonly<
   Record<DiagnosisAction["kind"], string>
 > = {
-  debt_interest: "#/",
+  debt_interest: "#/movimientos",
   avoidable_expense: "#/reports",
   recurring_fixed_charge: "#/reports",
   restaurant_delivery_ratio: "#/reports",

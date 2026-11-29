@@ -452,7 +452,13 @@ function MovementsPreview({ currency, locale }: { readonly currency: string; rea
   const categoriesQuery = useQuery({ queryKey: ["categories"], queryFn: listCategories });
   const accounts = new Map((accountsQuery.data ?? []).map((account) => [account.id, account.name]));
   const categories = new Map((categoriesQuery.data ?? []).map((category) => [category.id, category.label]));
-  const rows = (transactionsQuery.data ?? []).slice(0, RECENT_MOVEMENTS_LIMIT);
+  // panel-summary verification B2 (S5/S13): the executive preview is a
+  // current-position sample, so voided ledger history never appears as a
+  // normal signed movement. The operational register remains the place
+  // where voided rows stay visible for auditability.
+  const rows = (transactionsQuery.data ?? [])
+    .filter((row) => row.status === "confirmed")
+    .slice(0, RECENT_MOVEMENTS_LIMIT);
   return (
     <Paper component="section" variant="outlined" aria-label={t("panel.movements.title")} sx={{ borderRadius: "20px", p: { xs: 1.75, md: 2.25 } }}>
       <SectionHead title={t("panel.movements.title")} hint={t("panel.movements.hint")} tag={t("panel.movements.previewTag")} />
