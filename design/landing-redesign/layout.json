@@ -1,0 +1,21 @@
+{
+  "arrangement": "free",
+  "positions": {
+    "01-narrativa-scroll.html": {
+      "x": 0,
+      "y": 14
+    },
+    "02-hero-bento.html": {
+      "x": 1520,
+      "y": 14
+    },
+    "03-demo-first.html": {
+      "x": 3065,
+      "y": 0
+    },
+    "04-narrativa-demo.html": {
+      "x": 4560,
+      "y": 14
+    }
+  }
+}
