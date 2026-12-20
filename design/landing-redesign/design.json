@@ -1,0 +1,10 @@
+{
+  "title": "Landing pública — rediseño UX/UI",
+  "brief": "Reemplazar la cartilla estática actual por una landing orientada a la acción «probar la app», inspirada en la estructura narrativa de copilot.money pero ajustada a las capacidades reales implementadas (panel ejecutivo, libro multi-moneda, tickets por foto, voz, offline, presupuestos, ahorro, reportes, salud financiera). Sin conectación bancaria, sin testimonios inventados; CTA a #/login y demo cuando VITE_DEMO_EMAIL está configurado.",
+  "artboards": [
+    { "file": "01-narrativa-scroll.html", "title": "Narrativa con scroll (estilo Copilot)", "tradeoff": "Máxima cercanía a la referencia: cuenta una historia por capacidad con mockups del producto; página más larga y exige producción de mockups por sección", "width": 1440, "height": 900 },
+    { "file": "02-hero-bento.html", "title": "Hero + bento de capacidades", "tradeoff": "Todo el mensaje y el CTA en el primer viewport, escaneo rápido; menos recorrido narrativo, menos profundidad", "width": 1440, "height": 900 },
+    { "file": "03-demo-first.html", "title": "Demo-first: probar antes de decidir", "tradeoff": "El CTA es probar, no registrarse; reduce fricción al máximo pero depende de que el despliegue tenga cuenta demo configurada", "width": 1440, "height": 900 },
+    { "file": "04-narrativa-demo.html", "title": "Narrativa con scroll + tono demo-first (ELEGIDA)", "tradeoff": "Estructura narrativa de 01 con el tono de 03: CTA principal es probar la demo; mantiene la historia por capacidad y la banda de confianza", "width": 1440, "height": 900 }
+  ]
+}

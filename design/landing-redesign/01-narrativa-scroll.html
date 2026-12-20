@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tus finanzas, en una mirada — Landing narrativa</title>
+<style>
+  :root{
+    --accent:#7c3aed; --accent-dark:#4c1d95; --accent-soft:#ede9fe;
+    --ink:#1b1533; --muted:#5d6472; --bg:#f7f7fb; --surface:#ffffff;
+    --border:#e2e6ec; --income:#0d7a4c; --expense:#b3261e; --mint:#2cc795;
+    --warn:#9a6200; --radius:20px; --radius-sm:12px;
+    --grad:linear-gradient(135deg,#4c1d95 0%,#7c3aed 55%,#9333ea 100%);
+    --shadow:0 14px 34px -20px rgb(30 20 60/.22);
+    --shadow-soft:0 20px 50px -30px rgb(76 29 149/.28);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+  a{color:var(--accent-dark)}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+  :focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:6px}
+
+  /* header */
+  header{position:sticky;top:0;z-index:20;background:rgb(255 255 255/.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--border)}
+  .nav{display:flex;align-items:center;justify-content:space-between;height:64px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:750;font-size:17px;text-decoration:none;color:var(--ink)}
+  .brand-mark{width:30px;height:30px;border-radius:9px;background:var(--grad);display:grid;place-items:center;color:#fff;font-weight:800;font-size:15px}
+  .nav-links{display:flex;align-items:center;gap:22px}
+  .nav-links a:not(.btn){color:var(--ink);text-decoration:none;font-size:14.5px;font-weight:650}
+  .nav-links a:not(.btn):hover{color:var(--accent-dark)}
+  .nav-links a.btn{color:#fff}
+  .btn{display:inline-flex;align-items:center;gap:8px;border-radius:999px;font-weight:700;text-decoration:none;cursor:pointer;border:none;font-size:15px;padding:12px 26px;transition:transform .15s ease,box-shadow .15s ease}
+  .btn-primary{background:var(--grad);color:#fff;box-shadow:var(--shadow-soft)}
+  .btn-primary:hover{transform:translateY(-1px)}
+  .btn-ghost{background:transparent;color:var(--accent-dark);border:1.5px solid var(--accent);padding:10px 22px}
+  .btn-sm{padding:9px 18px;font-size:14px}
+
+  /* hero */
+  .hero{padding:84px 0 64px;display:grid;grid-template-columns:1.05fr .95fr;gap:56px;align-items:center}
+  .eyebrow{display:inline-flex;align-items:center;gap:8px;background:var(--accent-soft);color:var(--accent-dark);font-size:13px;font-weight:700;padding:6px 14px;border-radius:999px;margin-bottom:20px}
+  h1{font-size:52px;line-height:1.08;letter-spacing:-.025em;font-weight:800}
+  h1 em{font-style:normal;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .lede{margin-top:18px;font-size:18px;color:var(--muted);max-width:46ch}
+  .hero-cta{margin-top:30px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+  .hero-note{margin-top:14px;font-size:13.5px;color:var(--muted)}
+
+  /* mockup app chrome */
+  .mock{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
+  .mock-bar{display:flex;align-items:center;gap:6px;padding:10px 14px;border-bottom:1px solid var(--border);background:#fbfbfd}
+  .dot{width:10px;height:10px;border-radius:50%}
+  .mock-body{padding:18px}
+
+  .hero-mock .mock-body{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .kpi{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:14px}
+  .kpi .lbl{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+  .kpi .val{font-size:24px;font-weight:800;margin-top:4px;letter-spacing:-.02em}
+  .kpi .val.income{color:var(--income)} .kpi .val.expense{color:var(--expense)}
+  .kpi .sub{font-size:12px;color:var(--muted);margin-top:2px}
+  .score{grid-column:1/-1;display:flex;align-items:center;gap:16px;background:var(--accent-soft);border-radius:var(--radius-sm);padding:14px}
+  .ring{width:64px;height:64px;flex:none}
+  .score b{font-size:15px}
+  .score p{font-size:13px;color:var(--muted)}
+  .alert-row{grid-column:1/-1;display:flex;gap:10px;align-items:flex-start;background:#fff4d6;border-radius:var(--radius-sm);padding:12px 14px;font-size:13px}
+  .alert-row .sev{flex:none;font-size:11px;font-weight:800;color:var(--warn);background:#fff;border-radius:6px;padding:2px 8px}
+
+  /* story sections */
+  .story{padding:72px 0}
+  .story-grid{display:grid;grid-template-columns:1fr 1fr;gap:64px;align-items:center}
+  .story:nth-of-type(even) .story-grid .story-copy{order:2}
+  .story h2{font-size:34px;letter-spacing:-.02em;font-weight:800;line-height:1.15}
+  .story .kicker{font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin-bottom:12px}
+  .story p.desc{margin-top:14px;color:var(--muted);font-size:16px;max-width:46ch}
+  .story ul{margin-top:16px;list-style:none;display:grid;gap:10px}
+  .story ul li{display:flex;gap:10px;font-size:14.5px;align-items:flex-start}
+  .story ul li::before{content:"✓";flex:none;width:20px;height:20px;border-radius:50%;background:var(--accent-soft);color:var(--accent-dark);font-weight:800;font-size:12px;display:grid;place-items:center;margin-top:2px}
+
+  /* mock pieces */
+  .tx{display:flex;align-items:center;gap:12px;padding:11px 4px;border-bottom:1px solid var(--border);font-size:14px}
+  .tx:last-child{border-bottom:none}
+  .tx .ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-size:15px;background:var(--accent-soft)}
+  .tx .meta{flex:1;min-width:0}
+  .tx .meta b{display:block;font-size:14px;font-weight:650}
+  .tx .meta span{font-size:12px;color:var(--muted)}
+  .tx .amt{font-weight:750;font-variant-numeric:tabular-nums}
+  .amt.in{color:var(--income)} .amt.out{color:var(--expense)}
+  .chip{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent-dark)}
+  .chip.mint{background:#e7f7ef;color:var(--income)}
+  .chip.pending{background:#fff4d6;color:var(--warn)}
+
+  .bars{display:grid;gap:10px}
+  .bar-row{display:grid;grid-template-columns:110px 1fr 64px;gap:10px;align-items:center;font-size:13px}
+  .bar{height:10px;border-radius:999px;background:var(--bg);overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:999px;background:var(--grad)}
+  .bar-row .pct{color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+
+  .receipt{border:1.5px dashed var(--border);border-radius:var(--radius-sm);padding:16px;background:#fbfbfd;font-size:13.5px}
+  .receipt .line{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dotted var(--border)}
+  .receipt .line:last-child{border:none;font-weight:750}
+  .scan-ok{margin-top:12px;display:flex;gap:8px;align-items:center;font-size:13px;color:var(--income);font-weight:650}
+
+  .voice{display:flex;flex-direction:column;gap:10px}
+  .bubble{max-width:88%;padding:11px 15px;border-radius:16px;font-size:14px;background:var(--bg);border:1px solid var(--border)}
+  .bubble.me{align-self:flex-end;background:var(--accent-soft);border-color:transparent}
+  .mic{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+  .mic i{width:10px;height:10px;border-radius:50%;background:var(--expense);display:inline-block}
+
+  /* trust band */
+  .trust{background:var(--ink);color:#fff;border-radius:var(--radius);padding:44px;display:grid;grid-template-columns:repeat(3,1fr);gap:32px;margin:24px 0 0}
+  .trust h3{font-size:16px;margin-bottom:8px}
+  .trust p{font-size:14px;color:#c9c4dd}
+  .trust .ic{font-size:22px;margin-bottom:10px}
+
+  /* final cta */
+  .final{margin:88px 0 0;background:var(--grad);border-radius:var(--radius);padding:64px 40px;text-align:center;color:#fff}
+  .final h2{font-size:36px;letter-spacing:-.02em}
+  .final p{margin-top:12px;color:#e6defc;font-size:17px}
+  .final .btn{margin-top:28px;background:#fff;color:var(--accent-dark)}
+  footer{padding:36px 0 48px;text-align:center;color:var(--muted);font-size:13.5px}
+
+  @media (max-width:960px){
+    .hero,.story-grid{grid-template-columns:1fr;gap:36px}
+    .story:nth-of-type(even) .story-grid .story-copy{order:0}
+    h1{font-size:38px}
+    .trust{grid-template-columns:1fr;padding:32px}
+    .nav-links a:not(.btn){display:none}
+  }
+</style>
+</head>
+<body>
+<a class="btn btn-sm" href="#contenido" style="position:absolute;left:-9999px" onfocus="this.style.left='12px';this.style.top='12px';this.style.zIndex=99" onblur="this.style.left='-9999px'">Saltar al contenido</a>
+
+<header>
+  <div class="wrap nav">
+    <a class="brand" href="#"><span class="brand-mark" aria-hidden="true">F</span>Finanzas Personales</a>
+    <nav class="nav-links" aria-label="Principal">
+      <a href="#capacidades">Capacidades</a>
+      <a href="#confianza">Tus datos</a>
+      <a class="btn btn-primary btn-sm" href="#probar">Probar la app</a>
+    </nav>
+  </div>
+</header>
+
+<main id="contenido">
+  <!-- HERO -->
+  <section class="wrap hero" aria-labelledby="hero-title">
+    <div>
+      <span class="eyebrow">✦ Funciona sin conectar tu banco</span>
+      <h1 id="hero-title">Sabé en un vistazo <em>a dónde va tu dinero</em></h1>
+      <p class="lede">Registrá tus movimientos —a mano, por foto de ticket o por voz— y recibí un panel claro: saldo real, alertas, escenarios y un plan de acción concreto para el mes.</p>
+      <div class="hero-cta">
+        <a class="btn btn-primary" href="#probar">Probar la aplicación</a>
+        <a class="btn btn-ghost" href="#capacidades">Ver qué hace</a>
+      </div>
+      <p class="hero-note">Con datos de demostración para conocerla de inmediato · SIN tarjeta</p>
+    </div>
+    <div class="mock hero-mock" role="img" aria-label="Vista del panel: salud financiera 78, ingresos del mes, gastos del mes, una alerta de atención">
+      <div class="mock-bar"><span class="dot" style="background:#ff5f57"></span><span class="dot" style="background:#febc2e"></span><span class="dot" style="background:#28c840"></span></div>
+      <div class="mock-body">
+        <div class="score">
+          <svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" fill="none" stroke="#ddd3f7" stroke-width="5"/><circle cx="18" cy="18" r="15" fill="none" stroke="#7c3aed" stroke-width="5" stroke-dasharray="73 100" stroke-linecap="round" transform="rotate(-90 18 18)"/><text x="18" y="22" text-anchor="middle" font-size="11" font-weight="800" fill="#4c1d95">78</text></svg>
+          <div><b>Tu salud financiera: bien</b><p>Estable este mes · 1 alerta activa</p></div>
+        </div>
+        <div class="kpi"><div class="lbl">Ingresos del mes</div><div class="val income">S/ 5,400</div><div class="sub">PEN · 2 fuentes</div></div>
+        <div class="kpi"><div class="lbl">Gastos del mes</div><div class="val expense">S/ 3,860</div><div class="sub">82% del ingreso</div></div>
+        <div class="alert-row"><span class="sev">Atención</span><span>Restaurantes supera su presupuesto en S/ 240 — revisá la categoría</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- STORIES -->
+  <div class="wrap" id="capacidades">
+
+    <section class="story" aria-labelledby="s1">
+      <div class="story-grid">
+        <div class="story-copy">
+          <div class="kicker">Libro de movimientos</div>
+          <h2 id="s1">Registralo como quieras: a mano, por foto o por voz</h2>
+          <p class="desc">Cada movimiento queda con su cuenta, categoría y fecha real. Sin conectividad bancaria: vos cargás, la app organiza.</p>
+          <ul>
+            <li>Ticket en foto: escaneo con borrador de importe, merchant y categoría para confirmar</li>
+            <li>Nota de voz: dictás el gasto y llega como borrador revisable</li>
+            <li>Transferencias entre tus cuentas y monedas PEN/USD sin mezclar saldos</li>
+          </ul>
+        </div>
+        <div class="mock" role="img" aria-label="Lista de movimientos con un ticket escaneado y una nota de voz">
+          <div class="mock-body">
+            <div class="tx"><span class="ic" aria-hidden="true">🛒</span><div class="meta"><b>Supermercado Wong</b><span>Hoy · BCP soles</span></div><span class="amt out">−S/ 186.40</span></div>
+            <div class="tx"><span class="ic" aria-hidden="true">🧾</span><div class="meta"><b>Ticket escaneado · Farmacias</b><span>Borrador listo para confirmar</span></div><span class="chip pending">Revisar</span></div>
+            <div class="tx"><span class="ic" aria-hidden="true">🎙️</span><div class="meta"><b>« taxi al trabajo 12 soles »</b><span>Borrador por voz</span></div><span class="chip">Voz</span></div>
+            <div class="tx"><span class="ic" aria-hidden="true">💼</span><div class="meta"><b>Salario mensual</b><span>1 dic · Interbank dólares</span></div><span class="amt in">+$1,450.00</span></div>
+            <div class="tx"><span class="ic" aria-hidden="true">🔁</span><div class="meta"><b>Transferencia BCP → Interbank</b><span>Misma moneda · neto 0</span></div><span class="chip mint">Transfer</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="story" aria-labelledby="s2">
+      <div class="story-grid">
+        <div class="story-copy">
+          <div class="kicker">Reportes que resuelven</div>
+          <h2 id="s2">Descubrí qué podés evitar, no solo qué gastaste</h2>
+          <p class="desc">Flujo de caja por cuenta, gasto por categoría y un reporte de gastos evitables con suscripciones y fugas detectadas entre meses.</p>
+          <ul>
+            <li>Suscripciones recurrentes detectadas solas (Spotify, Netflix…)</li>
+            <li>Merchant normalizado: la misma fuga agrupa cobros parecidos</li>
+            <li>Exportá todo a CSV/XLSX para tu propio análisis</li>
+          </ul>
+        </div>
+        <div class="mock" role="img" aria-label="Reporte de gastos evitables con barras por categoría">
+          <div class="mock-body">
+            <p style="font-size:13px;color:var(--muted);margin-bottom:12px">Gastos evitables de noviembre · <b style="color:var(--expense)">S/ 312 potenciales</b></p>
+            <div class="bars">
+              <div class="bar-row"><span>Suscripciones</span><div class="bar"><i style="width:86%"></i></div><span class="pct">S/ 128</span></div>
+              <div class="bar-row"><span>Delivery</span><div class="bar"><i style="width:64%"></i></div><span class="pct">S/ 96</span></div>
+              <div class="bar-row"><span>Transporte menor</span><div class="bar"><i style="width:41%"></i></div><span class="pct">S/ 61</span></div>
+              <div class="bar-row"><span>Café diario</span><div class="bar"><i style="width:18%"></i></div><span class="pct">S/ 27</span></div>
+            </div>
+            <p style="margin-top:14px;font-size:13px"><span class="chip mint">Recurrente</span> Netflix + Spotify: mismo merchant en 2 meses → suscripción mensual</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="story" aria-labelledby="s3">
+      <div class="story-grid">
+        <div class="story-copy">
+          <div class="kicker">Salud financiera</div>
+          <h2 id="s3">Escenarios y un plan, no solo gráficos</h2>
+          <p class="desc">Score por dimensión, bandas estadísticas p20/p50/p90 a 30 días y un plan de acción priorizado con impacto estimado.</p>
+          <ul>
+            <li>Bandas honestas: «estadística, no certeza» — nunca cifras inventadas</li>
+            <li>Alertas accionables con severidad y destino concreto</li>
+            <li>Presupuesto mensual y metas de ahorro con seguimiento real</li>
+          </ul>
+        </div>
+        <div class="mock" role="img" aria-label="Escenarios a 30 días: óptimo, medio y malo, con saldo actual anclado">
+          <div class="mock-body">
+            <p style="font-size:13px;color:var(--muted);margin-bottom:12px">Saldo y escenarios a 30 días · banda estadística, no certeza</p>
+            <svg viewBox="0 0 320 130" style="width:100%;height:auto" role="presentation">
+              <rect x="0" y="0" width="200" height="130" fill="#f7f7fb"/>
+              <line x1="200" y1="0" x2="200" y2="130" stroke="#e2e6ec" stroke-dasharray="4 4"/>
+              <polyline points="10,65 200,65" fill="none" stroke="#7c3aed" stroke-width="2.5"/>
+              <polyline points="200,65 310,30" fill="none" stroke="#0d7a4c" stroke-width="2.5"/>
+              <polyline points="200,65 310,55" fill="none" stroke="#9a6200" stroke-width="2.5"/>
+              <polyline points="200,65 310,105" fill="none" stroke="#b3261e" stroke-width="2.5"/>
+              <circle cx="200" cy="65" r="4" fill="#4c1d95"/>
+              <text x="8" y="58" font-size="10" fill="#5d6472">Hoy · S/ 1,540</text>
+              <text x="266" y="24" font-size="10" fill="#0d7a4c">p90</text>
+              <text x="266" y="49" font-size="10" fill="#9a6200">p50</text>
+              <text x="266" y="120" font-size="10" fill="#b3261e">p20</text>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="story" aria-labelledby="s4">
+      <div class="story-grid">
+        <div class="story-copy">
+          <div class="kicker">Offline-first</div>
+          <h2 id="s4">Sin señal también cargás</h2>
+          <p class="desc">La app es una PWA: si no hay conexión, los movimientos quedan encolados de forma segura y sincronizan solos cuando volvés.</p>
+          <ul>
+            <li>Chip visible de «pendiente de sincronización» — nunca silencio</li>
+            <li>Sincronización idempotente: un movimiento, un registro</li>
+          </ul>
+        </div>
+        <div class="mock" role="img" aria-label="Movimiento pendiente de sincronización sin conexión">
+          <div class="mock-body">
+            <div class="tx"><span class="ic" aria-hidden="true">📡</span><div class="meta"><b>Sin conexión</b><span>3 movimientos encolados localmente</span></div><span class="chip pending">Pendiente</span></div>
+            <div class="tx"><span class="ic" aria-hidden="true">🚌</span><div class="meta"><b>Colectivo</b><span>Registrado sin señal</span></div><span class="amt out">−S/ 2.50</span></div>
+            <div class="tx"><span class="ic" aria-hidden="true">☕</span><div class="meta"><b>Café</b><span>Registrado sin señal</span></div><span class="amt out">−S/ 8.00</span></div>
+            <div class="scan-ok">⟳ Se sincronizarán al volver la conexión</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- TRUST -->
+  <div class="wrap">
+    <section class="trust" id="confianza" aria-labelledby="trust-title">
+      <h2 id="trust-title" style="grid-column:1/-1;font-size:26px">Tus datos son tuyos</h2>
+      <div><div class="ic" aria-hidden="true">🔒</div><h3>Sin conectación bancaria</h3><p>La app nunca se conecta a tu banco. Vos cargás tus movimientos; no cedemos credenciales a nadie.</p></div>
+      <div><div class="ic" aria-hidden="true">🚫</div><h3>Sin publicidad ni venta de datos</h3><p>No hay anuncios, no se vende información financiera ni se entrena modelos externos con tus datos.</p></div>
+      <div><div class="ic" aria-hidden="true">🌐</div><h3>Tu idioma y tu moneda</h3><p>Español e inglés, PEN y USD con saldos por moneda. Sin conversión silenciosa entre monedas.</p></div>
+    </section>
+  </div>
+
+  <!-- FINAL CTA -->
+  <div class="wrap" id="probar">
+    <section class="final" aria-labelledby="final-title">
+      <h2 id="final-title">Probala con datos de ejemplo</h2>
+      <p>Entrá con una cuenta de demostración y recorré el panel completo: movimientos, reportes, salud y planes.</p>
+      <a class="btn" href="#">Probar la aplicación</a>
+    </section>
+    <footer>Finanzas Personales · Hecho para uso personal · <a href="#probar">Empezar ahora</a></footer>
+  </div>
+</main>
+</body>
+</html>

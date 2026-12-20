@@ -1,7 +1,7 @@
 export const es = {
   app: {
     title: "Finanzas Personales — Libro",
-    brand: "TFM Finanzas",
+    brand: "FinPulse",
     tagline: "Libro de ingresos y gastos",
   },
   nav: {
@@ -526,6 +526,95 @@ export const es = {
         title: "Demo con datos de ejemplo",
         body: "Explorá la app con los datos de María; nada de lo que cambies persiste.",
       },
+      // T5 (S5): demo-first narrative redesign (artboard
+      // design/landing-redesign/04-narrativa-demo.html). The old
+      // cartilla keys above are kept untouched (no other file
+      // references them) so the landing can migrate off them later.
+    },
+    v2: {
+      skipLink: "Saltar al contenido",
+      navEnterApp: "Entrar a la app",
+      capabilitiesTitle: "Capacidades",
+      // hero
+      heroEyebrow: "Libro de ingresos y gastos · PWA offline-first",
+      heroEyebrowDemo: "✦ Cuenta de demostración disponible — probá sin registro",
+      heroTitle: "No te lo cuento: ",
+      heroTitleEm: "probá",
+      heroLede: "Entrá con datos de ejemplo y recorré la app completa: panel ejecutivo, movimientos por foto y voz, reportes de gastos evitables y un plan de acción para tu mes.",
+      heroCta: "Entrar a la app",
+      heroCtaDemo: "Probar con datos de demo",
+      heroSecondary: "Ver qué hace la app",
+      heroNote: "1. Entrás · 2. Explorás el panel con datos de muestra · 3. Si te suma, creás tu cuenta",
+      heroNoteDemo: "1. Entrás · 2. Explorás el panel con datos de ejemplo · 3. Si te suma, creás tu cuenta",
+      // story 1 — registration
+      story1Kicker: "Libro de movimientos",
+      story1Title: "Registralo como quieras: a mano, por foto o por voz",
+      story1Desc: "Cada movimiento queda con su cuenta, categoría y fecha real. Sin conectidad bancaria: vos cargás, la app organiza.",
+      story1Item1: "Ticket en foto: escaneo con borrador de importe, merchant y categoría para confirmar",
+      story1Item2: "Nota de voz: dictás el gasto y llega como borrador revisable",
+      story1Item3: "Transferencias entre tus cuentas y monedas PEN/USD sin mezclar saldos",
+      story1Aria: "Lista de movimientos con un ticket escaneado y una nota de voz",
+      // story 2 — avoidable expenses
+      story2Kicker: "Reportes que resuelven",
+      story2Title: "Descubrí qué podés evitar, no solo qué gastaste",
+      story2Desc: "Flujo de caja por cuenta, gasto por categoría y un reporte de gastos evitables con suscripciones y fugas detectadas entre meses.",
+      story2Item1: "Suscripciones recurrentes detectadas solas (Spotify, Netflix…)",
+      story2Item2: "Merchant normalizado: la misma fuga agrupa cobros parecidos",
+      story2Item3: "Exportá todo a CSV/XLSX para tu propio análisis",
+      story2Aria: "Reporte de gastos evitables con barras por categoría",
+      // story 3 — financial health
+      story3Kicker: "Salud financiera",
+      story3Title: "Tu salud financiera, explicada",
+      story3Desc: "Diagnóstico ponderado de liquidez, deuda, ahorro y disciplina presupuestal, con indicadores claros y alertas accionables.",
+      story3Item1: "Indicadores con severidad y un siguiente paso concreto",
+      story3Item2: "Alertas accionables, nunca ruido",
+      story3Item3: "Evaluación parcial honesta cuando faltan datos",
+      story3Aria: "Diagnóstico de salud financiera con indicadores y alertas accionables",
+      // story 3b — 30-day scenarios
+      storyEscKicker: "Proyección",
+      storyEscTitle: "Escenarios a 30 días, sin certeza falsa",
+      storyEscDesc: "Saldo actual anclado y bandas estadísticas p20/p50/p90: tres futuros posibles para decidir, nunca una predicción.",
+      storyEscItem1: "Bandas estadísticas, no certeza — nunca cifras inventadas",
+      storyEscItem2: "Saldo real anclado como punto de partida",
+      storyEscItem3: "Cada moneda evalúa por separado: sin mezclar saldos",
+      storyEscAria: "Gráfico de escenarios a 30 días con bandas p20, p50 y p90 sobre el saldo real",
+      // real app screenshots (S6)
+      shotAltPanel: "Panel ejecutivo de FinPulse con resumen del mes y últimos movimientos",
+      shotAltMovimientos: "Movimientos reales de la app, con gastos e ingresos por cuenta",
+      shotAltReportes: "Reportes mensuales con gastos evitables y exportación a CSV/Excel",
+      shotAltSalud: "Diagnóstico de salud financiera con indicadores y alertas accionables",
+      shotAltEscenarios: "Escenarios a 30 días con bandas estadísticas p20, p50 y p90",
+      shotAltAhorro: "Plan de ahorro de FinPulse: distribución del ahorro en seis cuentas de ahorro con porcentajes configurables y transferencia masiva",
+      // story — seven-account savings plan (S7)
+      storyAhoKicker: "Plan de ahorro",
+      storyAhoTitle: "Tu ahorro, repartido en seis cuentas de ahorro",
+      storyAhoDesc: "Una cuenta de ingresos o corriente y seis cuentas de ahorro con porcentajes ajustables: Independencia Financiera, Millonaria, Año Sabático, Compras Grandes, Generosidad e Impuestos.",
+      storyAhoItem1: "Porcentajes configurables por cuenta — la plantilla 40/30/10/10/5/5 es punto de partida",
+      storyAhoItem2: "Sugerido del mes y transferido del mes, por cuenta",
+      storyAhoItem3: "Transferencia masiva en un paso",
+      storyAhoAria: "Plan de ahorro: distribución del ahorro en seis cuentas de ahorro con porcentajes configurables",
+      // story 4 — offline
+      story4Kicker: "Offline-first",
+      story4Title: "Sin señal también cargás",
+      story4Desc: "La app es una PWA: si no hay conexión, los movimientos manuales quedan encolados de forma segura y sincronizan solos cuando vuelves.",
+      story4Item1: "Chip visible de «pendiente de sincronización» — nunca silencio",
+      story4Item2: "Sincronización idempotente: un movimiento, un registro",
+      story4Aria: "Movimiento pendiente de sincronización sin conexión",
+      // trust band
+      trustTitle: "Tus datos son tuyos",
+      trustNoBank: "Sin conexión bancaria",
+      trustNoBankBody: "La app nunca se conecta a tu banco. Vos cargás tus movimientos; no entregamos credenciales a nadie.",
+      trustNoAds: "Sin publicidad ni venta de datos",
+      trustNoAdsBody: "No hay anuncios, no se vende información financiera ni se entrena modelos externos con tus datos.",
+      trustLanguage: "Tu idioma y tu moneda",
+      trustLanguageBody: "Español e inglés, PEN y USD con saldos por moneda. Sin conversión silenciosa entre monedas.",
+      // final CTA
+      finalTitle: "Tres clics y la estás usando",
+      finalBody: "Sin datos cargados empieza cualquiera. Creá tu cuenta y conectá tus movimientos en minutos.",
+      finalBodyDemo: "La demo trae datos de ejemplo para que explorés sin cargar nada. Cuando quieras, creás tu cuenta real.",
+      finalCta: "Entrar a la app",
+      finalCtaDemo: "Entrar a la demostración",
+      footer: "FinPulse · Hecho para uso personal",
     },
   },
   account: {

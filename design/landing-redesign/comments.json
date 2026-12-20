@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "comments": [
+    {
+      "id": "uvbb3o5n",
+      "file": "01-narrativa-scroll.html",
+      "selector": "body > header > div",
+      "excerpt": "F Finanzas Personales Capacidades Tus datos Probar la app",
+      "comment": "verica el color de la fuente que se pierde con el fondo",
+      "createdAt": "2026-12-20T00:42:19.144Z",
+      "status": "resolved",
+      "sentAt": "2026-12-20T00:42:19.152Z",
+      "resolvedAt": "2026-12-20T00:42:36.080Z",
+      "resolution": "Enlaces del header de --muted a --ink (contraste alto sobre el fondo blanco del sticky header); hover pasa a violeta oscuro."
+    },
+    {
+      "id": "g32xctes",
+      "file": "01-narrativa-scroll.html",
+      "selector": "body > header > div > nav > a:nth-of-type(3)",
+      "excerpt": "Probar la app",
+      "comment": "el colo de fuente debe ser clara para que haga contraste con el fondo.",
+      "createdAt": "2026-12-20T00:44:22.402Z",
+      "status": "resolved",
+      "sentAt": "2026-12-20T00:44:22.410Z",
+      "resolvedAt": "2026-12-20T00:44:29.885Z",
+      "resolution": "El CTA del header recuperó texto blanco sobre el gradiente: la regla de links se acotó con :not(.btn) y se fijó color:#fff explícito para a.btn."
+    }
+  ]
+}

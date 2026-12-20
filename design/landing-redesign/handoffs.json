@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "chosen": "04-narrativa-demo.html",
+  "handoffs": {
+    "03-demo-first.html": {
+      "status": "in_progress",
+      "queued": false,
+      "sentAt": "2026-12-20T00:40:54.861Z",
+      "startedAt": "2026-12-20T00:41:02.671Z",
+      "implementedAt": null,
+      "note": "Implementando la dirección demo-first en apps/web (LandingPage + i18n), TDD estricto."
+    },
+    "04-narrativa-demo.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-12-20T00:46:18.317Z",
+      "startedAt": null,
+      "implementedAt": "2026-12-20T01:13:35.732Z",
+      "note": "Implementada en apps/web (LandingPage.tsx + i18n landing.v2.*). Suite 991/991, tsc y eslint limpios. Correcciones visuales inline aplicadas tras capturas headless.",
+      "previewUrl": "http://localhost:5199/#/"
+    }
+  }
+}
