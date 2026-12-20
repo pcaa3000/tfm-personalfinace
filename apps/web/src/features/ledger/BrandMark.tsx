@@ -21,7 +21,7 @@ export function BrandMark() {
         boxShadow: "0 8px 18px -8px rgb(111 45 244 / 0.6)",
       }}
     >
-      TF
+      FP
     </Box>
   );
 }

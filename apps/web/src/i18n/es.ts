@@ -1,7 +1,7 @@
 export const es = {
   app: {
     title: "Finanzas Personales — Libro",
-    brand: "TFM Finanzas",
+    brand: "FinPulse",
     tagline: "Libro de ingresos y gastos",
   },
   nav: {

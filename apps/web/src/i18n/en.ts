@@ -5,7 +5,7 @@ type TranslationShape = typeof es;
 export const en: TranslationShape = {
   app: {
     title: "Personal Finance — Ledger",
-    brand: "TFM Finance",
+    brand: "FinPulse",
     tagline: "Income & expense ledger",
   },
   nav: {
